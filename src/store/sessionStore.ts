@@ -1,29 +1,109 @@
 import { create } from 'zustand';
+import {
+  BatteryLevel,
+  CompletedSetRecord,
+  generateSessionPlan,
+  getCurrentPlannedSet,
+  nextWorkoutId,
+  ProgramId,
+  SessionPlan,
+  WorkoutId,
+} from '../program/programEngine';
 
 export type SmokePhase = 'launch' | 'active' | 'banked';
 
-export interface SessionSmokeState {
+export interface SessionStoreState {
   phase: SmokePhase;
-  liftName: string;
+  programId: ProgramId;
+  workoutId: WorkoutId;
+  battery: BatteryLevel;
   targetWeightKg: number;
-  targetReps: number;
   sessionsBanked: number;
+  completedSets: CompletedSetRecord[];
   startEmptyBar: () => void;
-  completeEmptyBarSet: () => void;
+  completeCurrentSet: () => void;
+  setBattery: (battery: BatteryLevel) => void;
+  bankSession: () => void;
   resetToLaunch: () => void;
 }
 
-export const useSessionStore = create<SessionSmokeState>((set) => ({
+export function selectSessionPlan(
+  state: Pick<SessionStoreState, 'programId' | 'workoutId' | 'battery'>
+): SessionPlan {
+  return generateSessionPlan(state.programId, state.workoutId, state.battery);
+}
+
+export const useSessionStore = create<SessionStoreState>((set) => ({
   phase: 'launch',
-  liftName: 'Squat',
+  programId: 'stronglifts-5x5',
+  workoutId: 'A',
+  battery: 'full',
   targetWeightKg: 20,
-  targetReps: 5,
   sessionsBanked: 0,
-  startEmptyBar: () => set({ phase: 'active' }),
-  completeEmptyBarSet: () =>
+  completedSets: [],
+
+  startEmptyBar: () =>
+    set({
+      phase: 'active',
+      completedSets: [],
+    }),
+
+  completeCurrentSet: () =>
+    set((state) => {
+      if (state.phase !== 'active') {
+        return state;
+      }
+
+      const plan = selectSessionPlan(state);
+      const currentSet = getCurrentPlannedSet(plan, state.completedSets);
+      if (!currentSet) {
+        return state;
+      }
+
+      const completedSets: CompletedSetRecord[] = [
+        ...state.completedSets,
+        {
+          liftId: currentSet.liftId,
+          role: currentSet.role,
+          ordinal: currentSet.ordinal,
+          reps: currentSet.reps,
+        },
+      ];
+
+      const nextSet = getCurrentPlannedSet(plan, completedSets);
+      if (!nextSet) {
+        return {
+          completedSets,
+          phase: 'banked',
+          sessionsBanked: state.sessionsBanked + 1,
+        };
+      }
+
+      return { completedSets };
+    }),
+
+  // Changing battery level never touches completedSets: progress is preserved,
+  // whether the user scales down mid-session or bumps back up.
+  setBattery: (battery) => set({ battery }),
+
+  bankSession: () =>
+    set((state) => {
+      if (state.phase !== 'active' || state.completedSets.length === 0) {
+        return state;
+      }
+      return {
+        phase: 'banked',
+        sessionsBanked: state.sessionsBanked + 1,
+      };
+    }),
+
+  resetToLaunch: () =>
     set((state) => ({
-      phase: 'banked',
-      sessionsBanked: state.sessionsBanked + 1,
+      phase: 'launch',
+      completedSets: [],
+      workoutId:
+        state.phase === 'banked'
+          ? nextWorkoutId(state.workoutId)
+          : state.workoutId,
     })),
-  resetToLaunch: () => set({ phase: 'launch' }),
 }));

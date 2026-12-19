@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextProps,
+  TextStyle,
   View,
   ViewStyle,
 } from 'react-native';
@@ -71,21 +72,21 @@ export function AppText({
     onAccent: colors.inkOnAccent,
   };
 
+  const textStyle: TextStyle = {
+    fontFamily: token.fontFamily,
+    fontSize: token.fontSize,
+    lineHeight: token.lineHeight,
+    letterSpacing: token.letterSpacing,
+    color: colorMap[color],
+    // React Native's processFontVariant assumes a string/array and crashes on
+    // null or undefined, so only add the key when tabular numerals are needed.
+    ...(tabular
+      ? { fontVariant: ['tabular-nums'] as TextStyle['fontVariant'] }
+      : {}),
+  };
+
   return (
-    <Text
-      style={[
-        {
-          fontFamily: token.fontFamily,
-          fontSize: token.fontSize,
-          lineHeight: token.lineHeight,
-          letterSpacing: token.letterSpacing,
-          color: colorMap[color],
-          fontVariant: tabular ? ['tabular-nums'] : undefined,
-        },
-        style,
-      ]}
-      {...rest}
-    >
+    <Text style={[textStyle, style]} {...rest}>
       {children}
     </Text>
   );

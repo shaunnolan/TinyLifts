@@ -24,14 +24,16 @@ describe('Empty Bar smoke path', () => {
   beforeEach(() => {
     useSessionStore.setState({
       phase: 'launch',
-      liftName: 'Squat',
+      programId: 'stronglifts-5x5',
+      workoutId: 'A',
+      battery: 'full',
       targetWeightKg: 20,
-      targetReps: 5,
       sessionsBanked: 0,
+      completedSets: [],
     });
   });
 
-  it('completes Launch -> Active Set -> Banked confirmation flow', async () => {
+  it('starts the empty bar warm-up and banks right after the first set', async () => {
     const { getByTestId, getByText } = await renderWithProviders('light');
 
     expect(getByTestId('launch-screen')).toBeTruthy();
@@ -42,15 +44,22 @@ describe('Empty Bar smoke path', () => {
 
     expect(getByTestId('active-set-screen')).toBeTruthy();
     expect(getByText('5 reps × 20 kg')).toBeTruthy();
+    expect(getByText('Squat • Warm-up • Set 1 of 1')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
+
+    // The Empty Bar contract allows banking immediately after the first set.
+    expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
+    await fireEvent.press(getByTestId('bank-today-button'));
 
     expect(getByTestId('banked-screen')).toBeTruthy();
     expect(getByText('Workout saved! You banked it.')).toBeTruthy();
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
+    expect(useSessionStore.getState().completedSets).toHaveLength(1);
 
     await fireEvent.press(getByTestId('return-home-button'));
     expect(getByTestId('launch-screen')).toBeTruthy();
+    expect(getByText('StrongLifts 5x5 • Workout B')).toBeTruthy();
   });
 
   it('renders cleanly in dark theme', async () => {

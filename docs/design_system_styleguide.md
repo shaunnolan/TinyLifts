@@ -104,10 +104,10 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **State Transition:** Tapping "All ready" or completing the checklist smoothly collapses the container into an unobtrusive confirmation pill: `✓ Prep complete • Water, shoes, audio, rack ready`.
 
 ### 5.2. Battery Level Selector (Task Triage)
-* **Metaphor Enforcement:** Strictly governed by a proportional 3-segment battery cell icon metaphor. No lightning bolts or mixed power icons.
-  * **Low Battery:** Single active bar `[█░░]` (1 of 3 cells filled) / `🪫`
-  * **Half Battery:** Two active bars `[██░]` (2 of 3 cells filled) / `🔋` (half charge)
-  * **Full Battery:** Three active bars `[███]` (3 of 3 cells filled) / `🔋` (full charge)
+* **Metaphor Enforcement:** Strictly governed by a proportional 4-segment battery cell icon metaphor across the three selector options (Low, Half, Full). No lightning bolts or mixed power icons.
+  * **Low Battery:** Single active bar `[█░░░]` (1 of 4 cells filled) / `🪫`
+  * **Half Battery:** Two active bars `[██░░]` (2 of 4 cells filled) / `🔋` (half charge)
+  * **Full Battery:** Four active bars `[████]` (4 of 4 cells filled) / `🔋` (full charge)
 * **Visual States:**
   * **Selected:** `Selected Tint` background, `Selected Border` (`1.5px`), bold primary text, and a small green check badge.
   * **Unselected:** Subtle border (`1px`), muted proportional battery icon, and `caption` metadata (`1 Lift • ~10m`, `3×5 • ~25m`, `5×5 • ~50m`).

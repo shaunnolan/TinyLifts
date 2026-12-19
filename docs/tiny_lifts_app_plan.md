@@ -132,7 +132,7 @@
    - Program context: `StrongLifts 5x5 • Workout A`
    - App branding: `Tiny Lifts`
    - Subtitle: *"Welcome back. Zero pressure today."*
-3. **Energy Triage Row (3-Column Segmented Select):**
+3. **Energy Triage Row (3-Option Selector with 4-Segment Battery Cells):**
    - `Low Battery`: 1 Lift • ~10 min • 1 top set • Go home guilt-free
    - `Half Battery`: 3×5 Reduced • ~25 min • 3 sets • Half fatigue
    - `Full Battery`: 5×5 Standard • ~50 min • Full program
