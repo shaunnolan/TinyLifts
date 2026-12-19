@@ -78,11 +78,28 @@
   - *"Focus: Where are your eyes looking on rep 1?"*
 * **Controls:** Explicit global toggle for sound and haptics.
 
-### G. Station Shift & Unload Safety
-* **Mechanism:** Transition step when moving between exercises (e.g., Squat → Bench Press):
-  - Primary instruction: Unload the current bar safely.
-  - Reassurance: *"Plates go right back on at the next station."*
-  - **"Transfer loaded if safe" shortcut:** Fast bypass if using the exact same rack with the same plate load.
+### G. Station Shift & Transition Scenarios
+* **Purpose:** Guide physical transition between exercises with zero guess-work or cognitive fatigue, specifically tailored to weight disparities and gym environments.
+* **Environmental Toggle (sticky user preference):**
+  - `[ Same Rack / Home Gym ]` vs `[ Separate Station / Gym Floor ]`
+* **Scenario 1: Weight Drop / Strip Down (e.g., Squat → Bench or Overhead Press)**
+  - Context: Target exercise starts much lighter or as an Empty Bar.
+  - Directive: "Drop weight down: Strip bar to empty" (or "Remove heavy plates: Take off the 20 kg pairs").
+  - Action steps:
+    1. Unload plates: "Remove all plates. Return heavy plates to tree."
+    2. Adjust pins: "Lower J-cups to #9, Safeties to #5."
+    3. Setup: "Roll flat bench in." (if Same Rack) or "Walk to Bench station" (if Separate Station).
+* **Scenario 2: Moving to Floor / Platform (e.g., Bench/Squat → Deadlift or Barbell Row)**
+  - Directive: "Transition to ground platform."
+  - Action steps:
+    1. "Unload rack bar completely (leave station tidy)."
+    2. "Move to floor platform. Set up ground bar."
+    3. Plate check: "Next target: 60 kg (standard 20 kg plates on floor)".
+* **Scenario 3: Direct Transfer / Re-use (e.g., Warm-up weight or Bench → Row)**
+  - Directive: "Keep plates loaded (weight matches next target)."
+  - Action steps: "Keep current plates on. Adjust J-cups / setup for next lift."
+* **Scenario 4: Moving from Bench to Overhead Press (Rack setup shift)**
+  - Directive: "Raise J-cups to collarbone height (#11). Empty bar setup."
 
 ### H. Shame-Free Failure Handling & RSD Reframing
 * **Rule:** Never use judgmental words like "FAILED", "MISSED", or "STALLED".
@@ -166,17 +183,22 @@
    - Silent transition. No haptics, no audio alerts.
    - The app quietly displays Screen 2 (Active Set), resting waiting for the lifter to finish their set and return to tap completion.
 
-### Screen 4: Station Shift & Unload Checklist
-1. **Context:** Transitioning between exercises (e.g., Squat → Bench Press).
-2. **Instruction:** `Station Shift: Unload Squat → Moving to Bench Press`
-3. **Unload Prompt:**
-   - Clear directive: `Unload Squat bar`
-   - Reassurance: *"Plates go right back on at the next station."*
-4. **Next Lift Preview:**
-   - `Bench Press Setup: Empty Bar (20 kg × 5)`
-   - `Bench Rack: J-Cups #9 · Safeties #5`
-5. **Shortcut Toggle:** `[x] Transfer loaded if safe` (bypass if reusing plate load directly).
-6. **Primary Action:** `CONTINUE TO BENCH`
+### Screen 4: Station Shift & Transition
+1. **Context:** Moving between exercises (e.g., Squat → Bench Press).
+2. **Header:** `Station Shift: Moving from Squat to Bench Press`
+3. **Environment Segment Selector:** `[ Same Rack ]` | `[ Separate Station ]`
+4. **Contextual Action Plan (Based on scenario):**
+   - *If Drop-Down (e.g., Squat 70 kg → Bench Press Empty Bar 20 kg):*
+     - Clear Unload: `"Strip Squat bar to Empty Bar"`
+     - Plate guidance: `"Remove heavy plates (slide off 20 kg and 5 kg pairs) · return to tree."`
+     - Physical adjustments:
+       - `"Lower J-cups to #9 · Safeties to #5"`
+       - `"Roll flat bench into rack"` *(if Same Rack)* or `"Move to Flat Bench station"` *(if Separate Station)*
+   - *If Floor Transition (e.g., Bench/Squat → Deadlift/Row):*
+     - Clear Unload: `"Unload rack bar completely · leave station tidy"`
+     - Platform guidance: `"Move to deadlift platform on floor"`
+     - Weight prep: `"Next target: Deadlift Empty Bar / 60 kg (20 kg big plates on ground bar)"`
+5. **Primary Action:** `CONTINUE TO BENCH`
 
 ### Screen 5: Session Complete & "Future You" Bookmark
 1. **Title:** `Workout saved! You banked it.`
