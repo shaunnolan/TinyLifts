@@ -88,13 +88,13 @@
   - Action steps:
     1. Unload plates: "Remove all plates. Return heavy plates to tree."
     2. Adjust pins: "Lower J-cups to #9, Safeties to #5."
-    3. Setup: "Roll flat bench in." (if Same Rack) or "Walk to Bench station" (if Separate Station).
+    3. Setup: "Roll flat bench into rack" (if Same Rack) or "Walk to Bench station" (if Separate Station).
 * **Scenario 2: Moving to Floor / Platform (e.g., Bench/Squat → Deadlift or Barbell Row)**
   - Directive: "Transition to ground platform."
   - Action steps:
     1. "Unload rack bar completely (leave station tidy)."
     2. "Move to floor platform. Set up ground bar."
-    3. Plate check: "Next target: 60 kg (standard 20 kg plates on floor)".
+    3. Plate check: "Next target: Deadlift Empty Bar / 60 kg (20 kg big plates on ground bar)".
 * **Scenario 3: Direct Transfer / Re-use (e.g., Warm-up weight or Bench → Row)**
   - Directive: "Keep plates loaded (weight matches next target)."
   - Action steps: "Keep current plates on. Adjust J-cups / setup for next lift."
@@ -200,13 +200,15 @@
      - Weight prep: `"Next target: Deadlift Empty Bar / 60 kg (20 kg big plates on ground bar)"`
 5. **Primary Action:** `CONTINUE TO BENCH`
 
-### Screen 5: Session Complete & "Future You" Bookmark
+### Screen 5: Session Complete & "Future You" Wrap-up
 1. **Title:** `Workout saved! You banked it.`
 2. **Supported Response:** *"Every single rep you did today counts. You broke inertia."*
-3. **Fast 2-Tap Logging:**
+3. **Behavioral Record:**
+   - App automatically bookmarks current spot in background so the Android widget and launch screen instantly pick up at the exact next physical action (`Next: Bench Press — Empty Bar`) for your next visit.
+4. **Fast 2-Tap Logging:**
    - Effort feeling: `Easy` | `Solid` | `Grind`
    - Notes: Quick optional text field
-4. **Primary CTA:** `SAVE BOOKMARK & CLOSE`
+5. **Primary CTA:** `BANK WORKOUT & CLOSE`
 
 ---
 
