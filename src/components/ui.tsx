@@ -1,0 +1,279 @@
+import React from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleProp,
+  StyleSheet,
+  Text,
+  TextProps,
+  View,
+  ViewStyle,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '../theme/ThemeProvider';
+import {
+  radii,
+  spacing,
+  touchTargets,
+  typography,
+  TypographyVariant,
+} from '../theme/tokens';
+
+export function ScreenContainer({
+  children,
+  testID,
+}: {
+  children: React.ReactNode;
+  testID?: string;
+}) {
+  const { colors } = useTheme();
+
+  return (
+    <SafeAreaView
+      testID={testID}
+      style={[styles.safeArea, { backgroundColor: colors.canvas }]}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {children}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+export type TextColorRole = 'primary' | 'secondary' | 'muted' | 'accent' | 'onAccent';
+
+interface AppTextProps extends TextProps {
+  variant?: TypographyVariant;
+  color?: TextColorRole;
+  tabular?: boolean;
+}
+
+export function AppText({
+  variant = 'body-md',
+  color = 'primary',
+  tabular = false,
+  style,
+  children,
+  ...rest
+}: AppTextProps) {
+  const { colors } = useTheme();
+  const token = typography[variant];
+
+  const colorMap: Record<TextColorRole, string> = {
+    primary: colors.inkPrimary,
+    secondary: colors.inkSecondary,
+    muted: colors.inkMuted,
+    accent: colors.accentPrimary,
+    onAccent: colors.inkOnAccent,
+  };
+
+  return (
+    <Text
+      style={[
+        {
+          fontFamily: token.fontFamily,
+          fontSize: token.fontSize,
+          lineHeight: token.lineHeight,
+          letterSpacing: token.letterSpacing,
+          color: colorMap[color],
+          fontVariant: tabular ? ['tabular-nums'] : undefined,
+        },
+        style,
+      ]}
+      {...rest}
+    >
+      {children}
+    </Text>
+  );
+}
+
+export function SurfaceCard({
+  children,
+  selected = false,
+  compact = false,
+  style,
+}: {
+  children: React.ReactNode;
+  selected?: boolean;
+  compact?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors } = useTheme();
+
+  return (
+    <View
+      style={[
+        {
+          backgroundColor: selected ? colors.selectedTint : colors.card,
+          borderColor: selected ? colors.selectedBorder : colors.border,
+          borderWidth: selected ? 1.5 : 1,
+          borderRadius: radii.card,
+          padding: compact ? spacing.cardPaddingCompact : spacing.cardPadding,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+export function PrimaryButton({
+  label,
+  onPress,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  testID?: string;
+}) {
+  const { colors } = useTheme();
+
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.primaryButton,
+        {
+          backgroundColor: colors.accentPrimary,
+          opacity: pressed ? 0.9 : 1,
+        },
+      ]}
+    >
+      <AppText variant="body-lg" color="onAccent">
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+export function SecondaryButton({
+  label,
+  onPress,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  testID?: string;
+}) {
+  const { colors } = useTheme();
+
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.secondaryButton,
+        {
+          backgroundColor: colors.card,
+          borderColor: colors.border,
+          opacity: pressed ? 0.85 : 1,
+        },
+      ]}
+    >
+      <AppText variant="body-lg" color="primary">
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+export function QuietButton({
+  label,
+  onPress,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  testID?: string;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.quietButton,
+        { opacity: pressed ? 0.7 : 1 },
+      ]}
+    >
+      <AppText variant="body-md" color="secondary">
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+export function StatusPill({
+  label,
+  accent = false,
+}: {
+  label: string;
+  accent?: boolean;
+}) {
+  const { colors } = useTheme();
+
+  return (
+    <View
+      style={[
+        styles.statusPill,
+        {
+          backgroundColor: accent ? colors.selectedTint : colors.card,
+          borderColor: accent ? colors.selectedBorder : colors.border,
+        },
+      ]}
+    >
+      <AppText variant="body-sm" color={accent ? 'primary' : 'secondary'}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    padding: spacing.outerMargin,
+    gap: spacing.sectionGap,
+  },
+  primaryButton: {
+    width: '100%',
+    minHeight: touchTargets.primaryButton,
+    borderRadius: radii.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  secondaryButton: {
+    width: '100%',
+    minHeight: touchTargets.primaryButton,
+    borderRadius: radii.button,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  quietButton: {
+    minHeight: touchTargets.min,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  statusPill: {
+    alignSelf: 'flex-start',
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+});

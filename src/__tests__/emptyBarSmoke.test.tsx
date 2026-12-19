@@ -1,0 +1,60 @@
+import React from 'react';
+import { fireEvent, render } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import EmptyBarSmokeScreen from '../../app/index';
+import { useSessionStore } from '../store/sessionStore';
+import { ThemeProvider } from '../theme/ThemeProvider';
+
+const initialMetrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 44, left: 0, right: 0, bottom: 34 },
+};
+
+async function renderWithProviders(theme: 'light' | 'dark' = 'dark') {
+  return render(
+    <SafeAreaProvider initialMetrics={initialMetrics}>
+      <ThemeProvider initialPreference={theme}>
+        <EmptyBarSmokeScreen />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+describe('Empty Bar smoke path', () => {
+  beforeEach(() => {
+    useSessionStore.setState({
+      phase: 'launch',
+      liftName: 'Squat',
+      targetWeightKg: 20,
+      targetReps: 5,
+      sessionsBanked: 0,
+    });
+  });
+
+  it('completes Launch -> Active Set -> Banked confirmation flow', async () => {
+    const { getByTestId, getByText } = await renderWithProviders('light');
+
+    expect(getByTestId('launch-screen')).toBeTruthy();
+    expect(getByText('Squat — Empty bar')).toBeTruthy();
+    expect(getByText('5 reps × 20 kg')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('start-empty-bar-button'));
+
+    expect(getByTestId('active-set-screen')).toBeTruthy();
+    expect(getByText('5 reps × 20 kg')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('done-reps-button'));
+
+    expect(getByTestId('banked-screen')).toBeTruthy();
+    expect(getByText('Workout saved! You banked it.')).toBeTruthy();
+    expect(useSessionStore.getState().sessionsBanked).toBe(1);
+
+    await fireEvent.press(getByTestId('return-home-button'));
+    expect(getByTestId('launch-screen')).toBeTruthy();
+  });
+
+  it('renders cleanly in dark theme', async () => {
+    const { getByTestId } = await renderWithProviders('dark');
+    expect(getByTestId('launch-screen')).toBeTruthy();
+  });
+});

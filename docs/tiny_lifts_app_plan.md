@@ -138,7 +138,7 @@
    - `Full Battery`: 5×5 Standard • ~50 min • Full program
 4. **The Empty Bar Contract Card:**
    - Title: `Squat — Empty Bar`
-   - Target: `20 kg × 5 reps` (Set 1)
+   - Target: `5 reps × 20 kg` (Set 1)
    - Graphic: Empty Olympic barbell sleeve (0 plates).
    - Reassurance: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
    - Equipment: `Rack: J-Cups #12 · Safeties #7` | `Edit equipment`
