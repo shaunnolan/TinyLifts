@@ -28,7 +28,6 @@ function ActiveSetScreen() {
     targetWeightKg,
     completedSets,
     completeCurrentSet,
-    setBattery,
     bankSession,
     resetToLaunch,
   } = useSessionStore();
@@ -42,42 +41,20 @@ function ActiveSetScreen() {
     [plan, completedSets]
   );
 
-  const batterySection = (
-    <View style={styles.batterySection}>
-      <AppText variant="body-sm" color="secondary">
-        Battery level
-      </AppText>
-      <BatterySelector
-        value={battery}
-        onChange={setBattery}
-        compact
-        showDetail={false}
-      />
-      <AppText variant="caption" color="muted">
-        Scale down anytime — completed sets stay done.
-      </AppText>
-    </View>
-  );
-
   if (!currentSet) {
     return (
-      <ScreenContainer testID="active-plan-complete-screen">
+      <ScreenContainer testID="active-set-screen">
         <StatusPill label={`${plan.programName} • Workout ${workoutId}`} />
 
         <SurfaceCard selected>
           <View style={styles.cardStack}>
-            <StatusPill label="Plan complete" accent />
-            <AppText variant="h2">
-              You&apos;ve done enough for today&apos;s plan.
-            </AppText>
+            <AppText variant="h2">Session ready to bank.</AppText>
             <AppText variant="body-md" color="secondary">
-              Your completed sets are still logged. Bank it whenever you&apos;re
+              Your completed sets are logged. Bank it whenever you&apos;re
               ready.
             </AppText>
           </View>
         </SurfaceCard>
-
-        {batterySection}
 
         <View style={styles.actions}>
           <PrimaryButton
@@ -114,8 +91,6 @@ function ActiveSetScreen() {
           <EmptyBarSleeve weightKg={targetWeightKg} />
         </View>
       </SurfaceCard>
-
-      {batterySection}
 
       <View style={styles.actions}>
         <PrimaryButton
@@ -252,9 +227,6 @@ const styles = StyleSheet.create({
   },
   cardStack: {
     gap: 10,
-  },
-  batterySection: {
-    gap: 8,
   },
   actions: {
     gap: 8,

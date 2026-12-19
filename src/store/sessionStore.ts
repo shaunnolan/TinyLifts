@@ -82,9 +82,10 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       return { completedSets };
     }),
 
-  // Changing battery level never touches completedSets: progress is preserved,
-  // whether the user scales down mid-session or bumps back up.
-  setBattery: (battery) => set({ battery }),
+  // Battery is chosen once on Launch. Once a session starts, ignore attempts
+  // to change it so active lifting stays single-action and low-input.
+  setBattery: (battery) =>
+    set((state) => (state.phase === 'launch' ? { battery } : state)),
 
   bankSession: () =>
     set((state) => {

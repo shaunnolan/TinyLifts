@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import { useSessionStore } from '../store/sessionStore';
@@ -90,47 +90,36 @@ describe('Battery Level triage', () => {
     expect(useSessionStore.getState().battery).toBe('half');
   });
 
-  it('allows mid-session down-scaling without losing completed sets or showing penalty copy', async () => {
+  it('keeps the Active Set screen free of energy check-ins and ignores mid-session battery changes', async () => {
     resetStore({ battery: 'full' });
-    const { getByTestId, getByText, queryByText, queryByTestId } =
+    const { getByTestId, getByText, queryByTestId, queryByText } =
       await renderScreen();
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
-
-    // Complete Squat warm-up + 2 work sets at Full Battery volume.
-    await fireEvent.press(getByTestId('done-reps-button'));
-    await fireEvent.press(getByTestId('done-reps-button'));
-    await fireEvent.press(getByTestId('done-reps-button'));
-
-    expect(useSessionStore.getState().completedSets).toHaveLength(3);
-    expect(getByText('Squat • Work set 3 of 5')).toBeTruthy();
-
-    // Scale down mid-session to Half Battery (3 work sets).
-    await fireEvent.press(getByTestId('battery-option-half'));
-    expect(useSessionStore.getState().battery).toBe('half');
-    expect(useSessionStore.getState().completedSets).toHaveLength(3);
     expect(getByTestId('active-set-screen')).toBeTruthy();
-    expect(getByText('Squat • Work set 3 of 3')).toBeTruthy();
 
-    // Scale all the way down to Low Battery (1 work set); completed work remains.
-    await fireEvent.press(getByTestId('battery-option-low'));
-    expect(useSessionStore.getState().battery).toBe('low');
-    expect(useSessionStore.getState().completedSets).toHaveLength(3);
-    expect(getByTestId('active-plan-complete-screen')).toBeTruthy();
-    expect(
-      getByText("You've done enough for today's plan.")
-    ).toBeTruthy();
-    expect(
-      getByText(/Your completed sets are still logged/)
-    ).toBeTruthy();
+    // No battery selector or energy prompt on Screen 2.
+    expect(queryByTestId('battery-option-low')).toBeNull();
+    expect(queryByTestId('battery-option-half')).toBeNull();
+    expect(queryByTestId('battery-option-full')).toBeNull();
+    expect(queryByTestId('battery-detail-strip')).toBeNull();
+    expect(queryByText(/battery level/i)).toBeNull();
 
-    // No penalty or failure framing anywhere on screen.
-    expect(queryByText(/fail|missed|penalt|overdue/i)).toBeNull();
-    expect(queryByTestId('back-to-launch-button')).toBeNull();
+    await fireEvent.press(getByTestId('done-reps-button'));
+    expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
 
-    await fireEvent.press(getByTestId('bank-workout-button'));
+    // Even a programmatic battery change mid-session is ignored.
+    act(() => {
+      useSessionStore.getState().setBattery('low');
+    });
+    expect(useSessionStore.getState().battery).toBe('full');
+    expect(useSessionStore.getState().completedSets).toHaveLength(1);
+    expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
+
+    // Stopping early uses the Screen 2 escape hatch and preserves progress.
+    await fireEvent.press(getByTestId('bank-today-button'));
     expect(getByTestId('banked-screen')).toBeTruthy();
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
-    expect(useSessionStore.getState().completedSets).toHaveLength(3);
+    expect(useSessionStore.getState().completedSets).toHaveLength(1);
   });
 });

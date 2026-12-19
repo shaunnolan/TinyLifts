@@ -32,14 +32,17 @@
   - Rack cleared & ready
 * **Behavior:** Tapping through instantly unlocks the first lift, transforming prep from an obstacle into momentum.
 
-### B. Task Triage / Battery Level Selector
-* **Purpose:** Eradicate task initiation anxiety before a workout starts.
-* **Mechanism:** Before touching the barbell, the user selects their immediate battery state:
+### B. Task Triage / Battery Level Selector (Launch Only)
+* **Purpose:** Eradicate task initiation anxiety before a workout starts by matching the planned session scope to the user's starting energy.
+* **Timing Rule (Start of Workout Only):** The energy check happens **once**, on the launch screen (Screen 1), before the first set begins.
+* **No Mid-Workout Prompts:** Once a session starts, **do not** prompt the user to re-check, confirm, or update their energy/battery level between sets (Screen 2), during rest intervals (Screen 3), or during station shifts (Screen 4). Active lifting stays single-action and low-input.
+* **Mechanism:** Before touching the barbell, the user selects their starting battery state:
   - **Low Battery (1-Lift Maintenance • ~10 min):** Warm-up + 1 top work set of the primary scheduled lift (e.g., Squat). Done, banked, guilt-free.
   - **Half Battery (3×5 Reduced Volume • ~25 min):** 3 working sets across planned lifts (drops from 5×5 to 3×5) to lock in consistency with half the fatigue.
   - **Full Battery (Standard Volume • ~50 min):** The complete scheduled program (e.g., 5×5 across scheduled lifts).
-* **Rule:** The user can change or scale down their battery mode mid-session at any time without penalty.
-* **Text Framing:** States are strictly described as Low Battery, Half Battery, and Full Battery. Visual rendering of the battery state indicator (proportional segments/fill) is governed entirely by the style guide.
+* **Stopping Early vs. Switching Modes:** Users who run low on energy mid-session do not need to change battery mode—they use the existing Screen 2 escape hatch (`Bank today & head home`) to close and bank what they lifted with zero penalty.
+* **Distinction from Effort Logging:** Subjective effort tagging (`Easy` | `Solid` | `Grind`) happens once at session completion (Screen 5), not per set.
+* **Text Framing:** States are strictly described as `Low Battery`, `Half Battery`, and `Full Battery`. Visual rendering of the battery state indicator is governed entirely by the style guide.
 
 ### C. The Empty Bar Contract
 * **Rule:** The default first move of every session is **Squat — Empty Bar (20 kg × 5 reps)**.
@@ -164,6 +167,7 @@
    - Primary: `DONE — 5 REPS` (Primary action button, large tap target)
    - Secondary: `Hit fewer than 5 reps` (Reveals neutral rep picker grid: `[1] [2] [3] [4] [Hit fewer than 5]`)
    - Escape Hatch: `✓ Bank today & head home` (Direct exit permission)
+6. **No Check-Ins:** Do not display energy-level selectors, mood checks, or RPE prompts on this screen.
 
 ### Screen 3: Multi-Sensory Rest Timer & Delta Preview
 1. **Context:** Mid-set rest interval.
@@ -252,7 +256,7 @@
   - Suppress dates, gaps, or missed workout counts.
 
 ### C. Hyperfocus Cap
-* On Full Tank days, the session stops at the planned lifts.
+* On Full Battery days, the session stops at the planned lifts.
 * "Safe Bonus" allows only 1 designated 3-minute assistance movement, preventing a 90-minute exhaustion crash.
 
 ### D. Audio & Haptic Disruption
