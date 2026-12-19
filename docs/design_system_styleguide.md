@@ -1,36 +1,39 @@
 # Tiny Lifts — Design System & Styleguide
-**The Visual Language & UI Component Specifications for Overcoming Executive Dysfunction**
+**The Visual Language, Theme Tokens, & UI Component Specifications for Overcoming Executive Dysfunction**
+
+> **Scope of this document:** This guide defines the **visual language, theme, typography, layout tokens, motion, component UI specifications, and voice/tone** of Tiny Lifts. All functional logic, screen-flow routing, and workout program rules reside in the product specification (`workout_app_plan.md`).
 
 ---
 
 ## 1. Visual Principles
 
-1. **Calm & Low-Glare:** Muted surfaces, restrained contrast, and generous breathing room. Avoid gamified, frantic, or high-stimulation UI patterns.
-2. **Clear Visual Hierarchy:** Reserve oversized typography and emerald accent colors for the single primary action on screen; keep secondary data quiet.
-3. **Accessible Legibility:** Never rely on color alone to communicate state. Always pair color with clear labels, icons, shapes, or outlines.
-4. **Consistent Casing:** Use **sentence case** across labels, headings, and buttons by default. Avoid letter-spaced all-caps, which triggers visual anxiety.
-5. **Progressive Disclosure:** Present only the single next step. Future lifts, full set lists, and cumulative time are hidden during active training.
+1. **Calm & Low-Glare:** Favor muted surfaces, restrained contrast, and generous breathing room over visual noise or loud gamification.
+2. **Clear Visual Hierarchy:** Reserve oversized typography and high-visibility emerald accents strictly for the primary focal element or action on screen; keep secondary and metadata text quiet.
+3. **Accessible Legibility:** Never rely on color alone to communicate state. Always pair color indicators with clear labels, icons, shapes, or outlines.
+4. **Consistent Casing:** Use **sentence case** across all labels, headings, buttons, and badges by default. Avoid letter-spaced uppercase (all-caps), which adds visual noise and triggers executive anxiety.
+5. **Progressive Disclosure:** Present only the single next physical step. Future exercises, upcoming sets, and total session duration are hidden during active training.
 
 ---
 
 ## 2. Typography
 
 ### Primary Font Family: Figtree
-Chosen for its warm, humanist-geometric curves and approachable posture.
+Chosen for its warm, humanist-geometric curves, approachable posture, and high readability at all sizes.
 
 * **Source:** Google Fonts (`Figtree`, variable weight `300–900`).
-* **Numeric Alignment:** Apply `font-variant-numeric: tabular-nums` on all numeric values (weights, reps, timers, counts) to prevent layout jitter when values update.
-* **Casing:** Strictly sentence case across labels, headings, and buttons.
+* **Numeric Alignment:** Apply `font-variant-numeric: tabular-nums` on all numeric values (weights, reps, timers, counts, statistics) to prevent layout jitter when values update.
+* **Casing:** Strictly sentence case across labels, headings, buttons, and micro-copy.
 
 | Token | Size | Weight | Line Height | Tracking | Typical Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `display-1` | 44px | 800 (ExtraBold) | 1.1 | -0.02em | Primary oversized numeric or target displays |
+| `display-1` | 44px | 800 (ExtraBold) | 1.1 | -0.02em | Primary oversized numeric or target displays (`5 Reps × 70 kg`) |
+| `display-timer` | 44px | 700 (Bold) | 1.1 | 0.00em | Rest timer countdown display (`02:14`) |
 | `h1` | 28px | 800 (ExtraBold) | 1.2 | -0.01em | Screen titles, app wordmark (`TINY LIFTS`) |
-| `h2` | 20px | 700 (Bold) | 1.3 | -0.01em | Section headers, primary card titles |
+| `h2` | 20px | 700 (Bold) | 1.3 | -0.01em | Section headers, primary card titles (`Squat — Empty Bar`) |
 | `body-lg` | 16px | 600 (Semibold) | 1.4 | normal | Primary CTA labels, prominent card text |
 | `body-md` | 14px | 400 (Regular) | 1.4 | normal | Standard copy, descriptions, secondary notes |
 | `body-sm` | 12px | 500 (Medium) | 1.4 | +0.01em | Status pills, metadata, secondary labels |
-| `caption` | 11px | 500 (Medium) | 1.3 | +0.02em | Micro labels, diagram annotations |
+| `caption` | 11px | 500 (Medium) | 1.3 | +0.02em | Micro labels, diagram annotations, plate weights |
 
 ---
 
@@ -69,23 +72,23 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Destructive / Remove Accent:** `#EF4444` (Red)
 
 ### Semantic Color & Contrast Rules
-* **Reserve Emerald for forward action & additions** (primary CTAs, selected states, "add" cues).
-* **Reserve Red/Amber for removals & caution** (subtracting, unloading, warnings)—never for shaming language.
-* **SVG & Physical Object Outlines:** Apply a visible contrasting stroke (`1–1.5px`) on all plate outlines so dark plates never blend into dark card backgrounds, and light plates never wash out on light cards.
-* **Redundant Indicators:** Never rely on color alone to communicate state. Always pair color with explicit `+`/`-` badges, border icons, or visual symbols.
+* **Emerald (`#10B981`):** Reserved for forward actions, additions, and confirmations (primary CTAs, selected states, "+ Add" indicators).
+* **Red/Amber (`#EF4444` / `#F59E0B`):** Reserved for physical removals and caution (subtracting, unloading, pin/safety adjustments)—never associated with punitive or shaming vocabulary.
+* **Physical Object Outlines:** When rendering light or dark plates/barbells against matching card backgrounds, always apply a visible contrasting stroke (`1–1.5px`) and subtle bevel/shadow so physical shapes remain unmistakably legible in both light and dark themes.
+* **Redundant Indicators:** Never rely on color alone to communicate state. Always pair color shifts with explicit `+`/`-` badges, border icons, or visual symbols.
 
 ---
 
 ## 4. Spacing, Radii & Layout Rules
 
-* **Responsive Mobile-First Layout:** Compact, above-the-fold defaults preferred, but layouts **must** support safe vertical scrolling without clipping content for accessibility, user font scaling, and smaller devices.
+* **Responsive Mobile-First Layout:** Design for comfortable fit on standard iOS and Android viewports (e.g., `390×844px`). While above-the-fold compact layouts are preferred, screens **must** allow safe vertical scrolling as a fallback so user font-scaling or smaller devices never clip content.
 * **Outer Margins:** `16px`
 * **Section Gap:** `12px`
 * **Card Inner Padding:** `12px` to `14px`
 * **Touch Targets:** Minimum `48px` height (`52px` standard for primary buttons).
 * **Corner Radii:**
   * Primary cards: `12px`
-  * Pills & buttons: `8px`
+  * Pills, chips, and buttons: `8px`
   * Bottom sheets / modals: `16px`
 
 ---
@@ -93,23 +96,26 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 ## 5. UI Component Specifications
 
 ### 5.1. The "2-Minute Runway" Card (Launch Step Zero)
-* **Visual Styling:** Compact top-pinned micro-checklist card with light background tint (`#F8FAFC` / `#161C23`).
-* **Interactive Elements:** Checkboxes with subtle stroke transitions, `caption` metadata text, and a quiet right-aligned button `All ready`.
-* **State Transition:** Collapses smoothly upon completion to an unobtrusive pill: `✓ Prep complete • Water, shoes, audio, rack ready`.
+* **Visual Treatment:** Compact, top-pinned micro-checklist card with soft tint background (`#F8FAFC` / `#161C23`).
+* **Elements:**
+  * Header line with quiet lightning/spark icon: `⚡ 2-Minute Runway: Getting Ready` (`body-sm` semibold).
+  * 4 compact checkbox targets: `▢ Water bottle filled`, `▢ Shoes on`, `▢ Audio connected`, `▢ Rack cleared`.
+  * Secondary quiet button: `All ready`.
+* **State Transition:** Tapping "All ready" or completing the checklist smoothly collapses the container into an unobtrusive confirmation pill: `✓ Prep complete • Water, shoes, audio, rack ready`.
 
 ### 5.2. Battery Level Selector (Task Triage)
-* **Consistent Battery Metaphor:** Governed strictly by proportional 3-segment battery cell iconography. All lightning bolts (`⚡`) are excluded to avoid mixed power/electricity metaphors.
-  * **Low Battery:** Single active bar indicator `[█░░]` (1 of 3 cells filled, depleted outline) / `🪫`
-  * **Half Battery:** Two active bars indicator `[██░]` (2 of 3 cells filled) / `🔋` (half charge)
-  * **Full Battery:** Three active bars indicator `[███]` (3 of 3 cells filled, full solid battery) / `🔋` (full charge)
+* **Metaphor Enforcement:** Strictly governed by a proportional 3-segment battery cell icon metaphor. No lightning bolts or mixed power icons.
+  * **Low Battery:** Single active bar `[█░░]` (1 of 3 cells filled) / `🪫`
+  * **Half Battery:** Two active bars `[██░]` (2 of 3 cells filled) / `🔋` (half charge)
+  * **Full Battery:** Three active bars `[███]` (3 of 3 cells filled) / `🔋` (full charge)
 * **Visual States:**
-  * **Selected:** `Selected Tint` background, `Selected Border` (`1.5px`), bold primary text, and a green check badge.
+  * **Selected:** `Selected Tint` background, `Selected Border` (`1.5px`), bold primary text, and a small green check badge.
   * **Unselected:** Subtle border (`1px`), muted proportional battery icon, and `caption` metadata (`1 Lift • ~10m`, `3×5 • ~25m`, `5×5 • ~50m`).
 * **Active Detail Strip:** A dedicated full-width helper banner immediately below the row explaining the selection: `✓ Low Battery: 1 top work set. Go home guilt-free.`
 
 ### 5.3. The Empty Bar Contract Card
-* **Layout:** Centered or prominent card in the primary viewport.
-* **Graphic:** Proportional vector illustration of a single empty barbell sleeve labeled `Empty Bar (0 plates) • 20 kg`.
+* **Layout:** Centered or prominent card in the primary viewport on launch.
+* **Graphic:** Proportional vector illustration of a single empty Olympic barbell sleeve labeled `Empty Bar (0 plates) • 20 kg`.
 * **Reassurance Box:** Styled inside a warm container with soft border, using `body-md` italic/regular: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
 * **Metadata Badge:** Small pinned icon line: `📍 Rack: J-Cups #12 · Safeties #7 | Home Rack` with an inline `edit` button.
 
@@ -152,17 +158,49 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
   * Clear numbered visual items: `1. Remove 20 kg plates`, `2. Lower J-cups to #9, Safeties to #5`, `3. Roll bench into rack`.
   * Status: `Next: Bench Press — Empty Bar (20 kg × 5)`.
 
-### 5.9. "The Governor" Safe Bonus Card
+### 5.9. Screen 5: Session Complete & "Banked" Payoff
+* **Header:**
+  * Micro status pill: `Low Battery session • Workout A`
+  * Title: `Workout saved! You banked it.` (`h1` Figtree ExtraBold, sentence case)
+  * Subtitle: `Every single rep counted today.` (`body-sm` Slate)
+* **"Vault Lock" Deposit Card:**
+  * A tactile mechanical card styled as a heavy deposit voucher visually sliding and slotting into a rolling physical bank ledger.
+  * Embossed circular vault latch with a stamped lock seal (#10B981 emerald and steel) reading `VAULT LOCK ENGAGED • ✓ BANKED`.
+  * Label: `Squat — Low Battery Session` (`h2` Figtree Bold)
+  * Details: `1 top set of 70 kg • 20 kg warm-up`
+  * Stamp: `Deposited into Lifetime Bank Ledger` (#059669 bold)
+* **Dopamine Snack Affirmation Box:**
+  * Soft, light-green card (`#F0FDF4` / `#064E3B`) with fine border:
+  * Micro-label: `💡 Dopamine snack`
+  * Quote: `"Inertia: Defeated. You got under the bar today. Future You says thanks."` (or `"Even the smallest deposit earns interest. Banked. Go rest."`)
+* **Additive Cumulative Ledger Card:**
+  * Detailed physical safe / bank ledger icon.
+  * Large, bold tabular numerals: `+ 350 kg added to your lifetime bank`
+  * Support line: `12 total sessions banked`
+  * *Strict Rule:* Never display streaks, overdue days, missed workouts, or calendar grids. Purely additive.
+* **Forward Momentum Bridge:**
+  * Bookmark banner with green bookmark ribbon icon:
+  * Text: `Next up: Bench Press — Empty Bar (20 kg × 5 reps) · Spot saved.`
+  * Subtext: `Your spot is saved. No friction when you return.`
+* **Fast 2-Tap Logging:**
+  * Question: `How did it feel today?`
+  * 3 tactile segmented chips: `[ Easy ]` | `[ Solid ]` (selected) | `[ Grind ]`
+  * Notes: `Quick note (optional)...`
+* **Primary CTA:**
+  * Full-width bold emerald green button (`#10B981`, `52px` height):
+  * Label: `BANK WORKOUT & CLOSE`
+
+### 5.10. "The Governor" Safe Bonus Card
 * **Visual Styling:** Soft boundary container with delicate padlock/shield icon.
 * **Elements:** `1 Safe Bonus Exercise (3 min max)`, toggle button `[ Add 1 set of curls / hang ]`.
 * **Messaging:** *"You killed it today. Saving that extra 10% of energy is how you protect next session."*
 
-### 5.10. Shame-Free Re-entry Card (>14 Days)
+### 5.11. Shame-Free Re-entry Card (>14 Days)
 * **Visual Styling:** Warm greeting card with welcome icon (e.g. handshake/wave).
 * **Copy:** *"Good to see you back. No penalties, no catch-up needed."*
 * **Option Button:** `[ Ease in at 55 kg (-15%) ]` and secondary `[ Stick to planned 65 kg ]`.
 
-### 5.11. Android Home Screen Widget (Object Permanence)
+### 5.12. Android Home Screen Widget (Object Permanence)
 * **Visual Styling:** Compact 2x2 or 4x1 card matching system design.
 * **Content:** App brand `TINY LIFTS`, immediate next physical action: `Next: Squat — Empty Bar (20 kg × 5 reps)`, and a single large action button: `Start`.
 

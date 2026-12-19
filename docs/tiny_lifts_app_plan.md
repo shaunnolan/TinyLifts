@@ -200,15 +200,24 @@
      - Weight prep: `"Next target: Deadlift Empty Bar / 60 kg (20 kg big plates on ground bar)"`
 5. **Primary Action:** `CONTINUE TO BENCH`
 
-### Screen 5: Session Complete & "Future You" Wrap-up
+### Screen 5: Session Complete & "Banked" Payoff
 1. **Title:** `Workout saved! You banked it.`
-2. **Supported Response:** *"Every single rep you did today counts. You broke inertia."*
-3. **Behavioral Record:**
-   - App automatically bookmarks current spot in background so the Android widget and launch screen instantly pick up at the exact next physical action (`Next: Bench Press — Empty Bar`) for your next visit.
-4. **Fast 2-Tap Logging:**
+2. **Multi-Sensory Payoff Trigger:**
+   - Haptic: "Vault Lock" tactile pattern (dual heavy resonant vibration).
+   - Audio: Warm, rich mechanical thud/chime (respecting mute toggle).
+   - Micro-interaction: The session card visually "deposits" into a rolling bank ledger.
+3. **Randomized "Dopamine Snack" Affirmation (Rotating Pool):**
+   - e.g., *"Inertia: Defeated. You got under the bar today. Future You says thanks."*
+   - e.g., *"Even the smallest deposit earns interest. Banked. Go rest."*
+4. **Additive Cumulative Badge:**
+   - Small, non-shaming volume indicator: `+ 350 kg added to your lifetime bank • 12 total sessions banked`.
+   - Never display streaks, overdue days, or missed sessions.
+5. **The Forward Momentum Bridge:**
+   - Clear bookmark indicator: `Next up: Bench Press — Empty Bar (20 kg × 5 reps) · Spot saved.`
+6. **Fast 2-Tap Logging:**
    - Effort feeling: `Easy` | `Solid` | `Grind`
    - Notes: Quick optional text field
-5. **Primary CTA:** `BANK WORKOUT & CLOSE`
+7. **Primary CTA:** `BANK WORKOUT & CLOSE`
 
 ---
 
