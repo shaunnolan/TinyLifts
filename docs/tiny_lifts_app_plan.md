@@ -62,11 +62,12 @@
 * **Control:** Includes an immediate `Skip to Set` button if ready.
 
 ### F. Multi-Sensory Rest Ramp-Up (The Single-Cue Rule)
-* **Purpose:** Defeat attention drift during rest without interrupting the lifter's physical setup, un-racking, or bracing.
+* **Purpose:** Defeat attention drift during rest without interrupting the lifter's physical setup, un-racking, or bracing, and completely remove countdown anticipation.
 * **The Single-Cue Trigger (at T-minus 30s):**
   - Gentle double-vibration pulse + subtle audio chime (if enabled).
-  - Message: *"Time to step up. Put down phone, set your grip, and get positioned."*
-  - This is the single, non-rushed intervention prompting the user to put down the phone and approach the barbell unhurried.
+  - Primary directive: *"Time to step up. Get positioned and lift whenever you're ready — don't wait on the timer."*
+  - Subtext: *"Put down phone, set your grip, find your footing, and lift when braced. The app will be ready when you return."*
+  - This is the single, non-rushed intervention prompting the user to transition physically to the bar on their own timeline.
 * **The 0:00 Silent Rule:**
   - When the timer reaches 0:00, **no haptics, no audio, no alarms, and no buzzers**.
   - To protect the lifter's concentration, bracing, and walkout under heavy load, the app remains completely silent and still.
@@ -159,7 +160,8 @@
      - *"Focus check: Where will your gaze rest on rep 1?"*
 5. **The Ramp-Up Trigger (At T-minus 30s):**
    - Gentle double-pulse vibration + subtle audio chime.
-   - On-screen instruction: *"Time to step up. Put down phone, set your grip, and get positioned."*
+   - Primary instruction: *"Time to step up. Get positioned and lift whenever you're ready — don't wait on the timer."*
+   - Subtext: *"Put down phone, set your grip, find your footing, and lift when braced. The app will be ready when you return."*
 6. **Rest Complete (At 0:00):**
    - Silent transition. No haptics, no audio alerts.
    - The app quietly displays Screen 2 (Active Set), resting waiting for the lifter to finish their set and return to tap completion.
