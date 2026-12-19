@@ -61,21 +61,21 @@
 * **Copy:** *"Weights are loaded. Catch your breath before Set 1."*
 * **Control:** Includes an immediate `Skip to Set` button if ready.
 
-### F. Multi-Sensory Rest Ramp-Up & "Ready When You Are" Transition
-* Purpose: Prevent attention drift while eliminating rushed, dangerous setups under heavy weight.
-* Stage 1 — The 30-Second Ramp-Up Cue (at T-minus 30s):
-  - Subtle double-vibration alert.
-  - UI shifts to prep guidance: "Step up to the bar. Chalk up, set your grip, and get positioned."
-  - Gives the user 30 unhurried seconds to put down water, step up to the rack, and get under the bar safely.
-* Stage 2 — Rest Complete (at 0:00):
-  - Two distinct, calm tactile pulses (and optional soft chime).
-  - Screen displays: "Rest complete. Unrack when braced. Ready when you are."
-  - No buzzer, no urgent count-down, no forced start. The app waits patiently for the user to execute the set in their own natural rhythm.
-* Rest Snacks: Optional, rotating 20-second low-stakes prompts on the timer screen during the first half of rest:
-  - "Mobility snack: 3 deep bodyweight hip hinges"
-  - "Bar check: Are collars locked?"
-  - "Focus: Where are your eyes looking on rep 1?"
-* Controls: Respects phone silent/vibrate mode with an explicit mute audio toggle.
+### F. Multi-Sensory Rest Ramp-Up (The Single-Cue Rule)
+* **Purpose:** Defeat attention drift during rest without interrupting the lifter's physical setup, un-racking, or bracing.
+* **The Single-Cue Trigger (at T-minus 30s):**
+  - Gentle double-vibration pulse + subtle audio chime (if enabled).
+  - Message: *"Time to step up. Put down phone, set your grip, and get positioned."*
+  - This is the single, non-rushed intervention prompting the user to put down the phone and approach the barbell unhurried.
+* **The 0:00 Silent Rule:**
+  - When the timer reaches 0:00, **no haptics, no audio, no alarms, and no buzzers**.
+  - To protect the lifter's concentration, bracing, and walkout under heavy load, the app remains completely silent and still.
+  - The screen quietly transitions to the Active Set view, resting on the bench or floor, waiting for the user to complete their set and return to tap completion.
+* **Rest Snacks:** Optional, rotating 20-second low-stakes prompts on the timer screen visible before the T-minus 30s transition:
+  - *"Mobility snack: 3 deep bodyweight hip hinges"*
+  - *"Bar check: Are collars locked?"*
+  - *"Focus: Where are your eyes looking on rep 1?"*
+* **Controls:** Explicit global toggle for sound and haptics.
 
 ### G. Station Shift & Unload Safety
 * **Mechanism:** Transition step when moving between exercises (e.g., Squat → Bench Press):
@@ -140,33 +140,29 @@
    - Header: `BARBELL SLEEVE (PER SIDE): 25 kg`
    - Visual: Horizontal barbell sleeve with existing 20 kg plate, highlighted `+ 5 kg` plate sliding on, and collar lock.
    - Explicit Instruction: `+ 5 kg per side (keep the 20 kg on the bar)`
-4. **Count-In Banner:**
-   - Hidden until final 5 seconds of countdown: `((( READY COUNT-IN: 3... 2... 1... )))`
-   - Label: `Lift on vibration`
-5. **Equipment Safety Note:**
+4. **Equipment Safety Note:**
    - `Rack Setup: J-Cups #12 · Safeties #7`
-6. **Actions:**
+5. **Actions:**
    - Primary: `DONE — 5 REPS` (Primary action button, large tap target)
    - Secondary: `Hit fewer than 5 reps` (Reveals neutral rep picker grid: `[1] [2] [3] [4] [Hit fewer than 5]`)
    - Escape Hatch: `✓ Bank today & head home` (Direct exit permission)
 
 ### Screen 3: Multi-Sensory Rest Timer & Delta Preview
-1. Context: Mid-set rest interval.
-2. Visual Timer: Countdown timer ticking down (e.g., 03:00).
-3. Delta Preview:
-   - "Keep current weight on bar for Set 2" or "Next change: + 2.5 kg per side"
-4. Active Rest Snacks (Visible 03:00 to 00:30):
+1. **Context:** Mid-set rest interval.
+2. **Visual Timer:** Countdown timer ticking down (e.g., `03:00`).
+3. **Delta Preview:**
+   - `Keep current weight on bar for Set 2` or `Next change: + 2.5 kg per side`
+4. **Active Rest Snacks (Active from 03:00 to 00:30):**
    - Small, rotating prompts:
-     - "Active rest: 3 deep hip hinges"
-     - "Bar check: Are collars tight?"
-     - "Focus check: Where will your gaze rest on rep 1?"
-5. T-minus 30s Ramp-Up Warning:
-   - Gentle double-pulse vibration.
-   - Banner appears: "Step up to the bar. Set your grip and get positioned."
-6. At 0:00 (Rest Complete):
-   - Distinct double-vibration pulse.
-   - Screen displays: "Rest complete. Unrack when braced. Ready when you are."
-   - Transition smoothly into active set tracking, waiting for user completion.
+     - *"Active rest: 3 deep hip hinges"*
+     - *"Bar check: Are collars tight?"*
+     - *"Focus check: Where will your gaze rest on rep 1?"*
+5. **The Ramp-Up Trigger (At T-minus 30s):**
+   - Gentle double-pulse vibration + subtle audio chime.
+   - On-screen instruction: *"Time to step up. Put down phone, set your grip, and get positioned."*
+6. **Rest Complete (At 0:00):**
+   - Silent transition. No haptics, no audio alerts.
+   - The app quietly displays Screen 2 (Active Set), resting waiting for the lifter to finish their set and return to tap completion.
 
 ### Screen 4: Station Shift & Unload Checklist
 1. **Context:** Transitioning between exercises (e.g., Squat → Bench Press).
