@@ -164,7 +164,7 @@
 4. **Equipment Safety Note:**
    - `Rack Setup: J-Cups #12 · Safeties #7`
 5. **Actions:**
-   - Primary: `DONE — 5 REPS` (Primary action button, large tap target)
+   - Primary: `DONE — 5 REPS` (Primary action button, large tap target, pinned in a stable footer outside the scrollable set content so it never shifts between sets or exercises)
    - Secondary: `Hit fewer than 5 reps` (Reveals neutral rep picker grid: `[1] [2] [3] [4] [Hit fewer than 5]`)
    - Escape Hatch: `✓ Bank today & head home` (Direct exit permission)
 6. **No Check-Ins:** Do not display energy-level selectors, mood checks, or RPE prompts on this screen.

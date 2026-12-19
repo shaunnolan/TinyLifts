@@ -43,7 +43,18 @@ function ActiveSetScreen() {
 
   if (!currentSet) {
     return (
-      <ScreenContainer testID="active-set-screen">
+      <ScreenContainer
+        testID="active-set-screen"
+        footer={
+          <View style={styles.actions}>
+            <PrimaryButton
+              testID="bank-workout-button"
+              label="Bank workout"
+              onPress={bankSession}
+            />
+          </View>
+        }
+      >
         <StatusPill label={`${plan.programName} • Workout ${workoutId}`} />
 
         <SurfaceCard selected>
@@ -55,14 +66,6 @@ function ActiveSetScreen() {
             </AppText>
           </View>
         </SurfaceCard>
-
-        <View style={styles.actions}>
-          <PrimaryButton
-            testID="bank-workout-button"
-            label="Bank workout"
-            onPress={bankSession}
-          />
-        </View>
       </ScreenContainer>
     );
   }
@@ -73,7 +76,31 @@ function ActiveSetScreen() {
       : `Work set ${currentSet.ordinal} of ${currentSet.totalInRole}`;
 
   return (
-    <ScreenContainer testID="active-set-screen">
+    <ScreenContainer
+      testID="active-set-screen"
+      footer={
+        <View style={styles.actions}>
+          <PrimaryButton
+            testID="done-reps-button"
+            label={`Done — ${currentSet.reps} reps`}
+            onPress={completeCurrentSet}
+          />
+          {completedSets.length > 0 ? (
+            <SecondaryButton
+              testID="bank-today-button"
+              label="Bank today & head home"
+              onPress={bankSession}
+            />
+          ) : (
+            <QuietButton
+              testID="back-to-launch-button"
+              label="Back to launch"
+              onPress={resetToLaunch}
+            />
+          )}
+        </View>
+      }
+    >
       <StatusPill label={`${plan.programName} • Workout ${workoutId}`} />
 
       <SurfaceCard>
@@ -91,27 +118,6 @@ function ActiveSetScreen() {
           <EmptyBarSleeve weightKg={targetWeightKg} />
         </View>
       </SurfaceCard>
-
-      <View style={styles.actions}>
-        <PrimaryButton
-          testID="done-reps-button"
-          label={`Done — ${currentSet.reps} reps`}
-          onPress={completeCurrentSet}
-        />
-        {completedSets.length > 0 ? (
-          <SecondaryButton
-            testID="bank-today-button"
-            label="Bank today & head home"
-            onPress={bankSession}
-          />
-        ) : (
-          <QuietButton
-            testID="back-to-launch-button"
-            label="Back to launch"
-            onPress={resetToLaunch}
-          />
-        )}
-      </View>
     </ScreenContainer>
   );
 }

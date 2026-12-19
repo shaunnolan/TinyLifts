@@ -134,6 +134,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### 5.6. Active Set View & Neutral Rep Grid
 * **Focal Number:** `display-1` (`5 Reps × 70 kg`), sitting directly above `Work Set • Target: 5 clean reps`.
+* **Stable Action Footer:** Keep the primary action in a fixed footer outside the scrollable set content so it never moves between sets or exercises. One deliberate tap must always advance the set; the button must not require a second tap.
 * **The Touch Grid:**
   * Primary full-width button `DONE — 5 REPS` (Emerald, `52px` height).
   * Secondary button `Hit fewer than 5 reps` (Secondary stroke, neutral tint).

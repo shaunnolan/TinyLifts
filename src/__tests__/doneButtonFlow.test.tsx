@@ -1,0 +1,106 @@
+import React from 'react';
+import { fireEvent, render, within } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import EmptyBarSmokeScreen from '../../app/index';
+import {
+  BatteryLevel,
+  expandPlanSets,
+  generateSessionPlan,
+  LIFT_NAMES,
+  ProgramId,
+  WorkoutId,
+} from '../program/programEngine';
+import { useSessionStore } from '../store/sessionStore';
+import { ThemeProvider } from '../theme/ThemeProvider';
+
+const initialMetrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 44, left: 0, right: 0, bottom: 34 },
+};
+
+async function renderScreen() {
+  return render(
+    <SafeAreaProvider initialMetrics={initialMetrics}>
+      <ThemeProvider initialPreference="light">
+        <EmptyBarSmokeScreen />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function setLaunchState(
+  programId: ProgramId,
+  workoutId: WorkoutId,
+  battery: BatteryLevel
+) {
+  useSessionStore.setState({
+    phase: 'launch',
+    programId,
+    workoutId,
+    battery,
+    targetWeightKg: 20,
+    sessionsBanked: 0,
+    completedSets: [],
+  });
+}
+
+const flowCases: Array<[string, ProgramId, WorkoutId, BatteryLevel]> = [
+  ['StrongLifts B', 'stronglifts-5x5', 'B', 'full'],
+  ['Starting Strength B', 'starting-strength', 'B', 'full'],
+  ['Low Battery', 'stronglifts-5x5', 'A', 'low'],
+];
+
+describe('Done button flow', () => {
+  it.each(flowCases)(
+    '%s advances exactly one set per press, including exercise and bank transitions',
+    async (_label, programId, workoutId, battery) => {
+      setLaunchState(programId, workoutId, battery);
+      const { getByTestId, getByText } = await renderScreen();
+
+      await fireEvent.press(getByTestId('start-empty-bar-button'));
+
+      const sets = expandPlanSets(
+        generateSessionPlan(programId, workoutId, battery)
+      );
+
+      for (let index = 0; index < sets.length; index += 1) {
+        const set = sets[index];
+        const roleLabel =
+          set.role === 'warmup'
+            ? `Warm-up • Set ${set.ordinal} of ${set.totalInRole}`
+            : `Work set ${set.ordinal} of ${set.totalInRole}`;
+
+        expect(
+          getByText(`${LIFT_NAMES[set.liftId]} • ${roleLabel}`)
+        ).toBeTruthy();
+
+        const completedBefore = useSessionStore.getState().completedSets.length;
+        await fireEvent.press(getByTestId('done-reps-button'));
+
+        if (index === sets.length - 1) {
+          expect(getByTestId('banked-screen')).toBeTruthy();
+          expect(useSessionStore.getState().phase).toBe('banked');
+          expect(useSessionStore.getState().completedSets).toHaveLength(
+            sets.length
+          );
+        } else {
+          expect(useSessionStore.getState().completedSets).toHaveLength(
+            completedBefore + 1
+          );
+          expect(useSessionStore.getState().phase).toBe('active');
+        }
+      }
+    }
+  );
+
+  it('keeps the primary action outside the scrollable set content', async () => {
+    setLaunchState('stronglifts-5x5', 'A', 'full');
+    const { getByTestId } = await renderScreen();
+
+    await fireEvent.press(getByTestId('start-empty-bar-button'));
+
+    const scrollContent = getByTestId('active-set-screen-scroll');
+    expect(within(scrollContent).queryByTestId('done-reps-button')).toBeNull();
+    expect(getByTestId('done-reps-button')).toBeTruthy();
+  });
+});

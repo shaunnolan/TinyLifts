@@ -22,9 +22,11 @@ import {
 
 export function ScreenContainer({
   children,
+  footer,
   testID,
 }: {
   children: React.ReactNode;
+  footer?: React.ReactNode;
   testID?: string;
 }) {
   const { colors } = useTheme();
@@ -35,12 +37,15 @@ export function ScreenContainer({
       style={[styles.safeArea, { backgroundColor: colors.canvas }]}
     >
       <ScrollView
+        testID={testID ? `${testID}-scroll` : undefined}
+        style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         {children}
       </ScrollView>
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
     </SafeAreaView>
   );
 }
@@ -138,6 +143,7 @@ export function PrimaryButton({
     <Pressable
       testID={testID}
       accessibilityRole="button"
+      cancelable={false}
       onPress={onPress}
       style={({ pressed }) => [
         styles.primaryButton,
@@ -169,6 +175,7 @@ export function SecondaryButton({
     <Pressable
       testID={testID}
       accessibilityRole="button"
+      cancelable={false}
       onPress={onPress}
       style={({ pressed }) => [
         styles.secondaryButton,
@@ -199,6 +206,7 @@ export function QuietButton({
     <Pressable
       testID={testID}
       accessibilityRole="button"
+      cancelable={false}
       onPress={onPress}
       style={({ pressed }) => [
         styles.quietButton,
@@ -242,10 +250,18 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
+  scroll: {
+    flex: 1,
+  },
   scrollContent: {
     flexGrow: 1,
     padding: spacing.outerMargin,
     gap: spacing.sectionGap,
+  },
+  footer: {
+    paddingHorizontal: spacing.outerMargin,
+    paddingTop: spacing.sectionGap,
+    paddingBottom: spacing.outerMargin,
   },
   primaryButton: {
     width: '100%',
@@ -265,7 +281,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   quietButton: {
-    minHeight: touchTargets.min,
+    minHeight: touchTargets.primaryButton,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
