@@ -26,20 +26,20 @@
 ### A. The "2-Minute Runway" (Prep Step Zero)
 * **Purpose:** Deconstruct the chaotic mental transition of getting ready into frictionless physical actions.
 * **Mechanism:** An optional, rapid checklist on the launch screen:
-  - 🚰 Water bottle filled
-  - 👟 Shoes on
-  - 🎧 Audio connected / playlist queued
-  - 🏋️ Rack cleared & ready
+  - Water bottle filled
+  - Shoes on
+  - Audio connected / playlist queued
+  - Rack cleared & ready
 * **Behavior:** Tapping through instantly unlocks the first lift, transforming prep from an obstacle into momentum.
 
-### B. ### Task Triage / Battery Level Selector
-* Purpose: Eradicate task initiation anxiety before a workout starts by framing effort around available energy.
-* Mechanism: Before touching the barbell, the user selects their battery state:
-  - Low Battery (1-Lift Maintenance • ~10 min): Warm-up + 1 top work set of the primary scheduled lift (e.g., Squat). Done, banked, guilt-free.
-  - Half Battery (3×5 Reduced Volume • ~25 min): 3 working sets across planned lifts (drops from 5×5 to 3×5) to lock in consistency with half the fatigue.
-  - Full Battery (Standard Volume • ~50 min): The complete scheduled program (e.g., 5×5 across scheduled lifts).
-* Rule: The user can change or scale down their battery mode mid-session at any time without penalty.
-* Text Framing: Avoid icons, emojis, or mixed metaphors in functional logic; keep states strictly described as Low Battery, Half Battery, and Full Battery. Visual rendering of the battery state indicator (proportional segments/fill) is governed entirely by the style guide.
+### B. Task Triage / Battery Level Selector
+* **Purpose:** Eradicate task initiation anxiety before a workout starts.
+* **Mechanism:** Before touching the barbell, the user selects their immediate battery state:
+  - **Low Battery (1-Lift Maintenance • ~10 min):** Warm-up + 1 top work set of the primary scheduled lift (e.g., Squat). Done, banked, guilt-free.
+  - **Half Battery (3×5 Reduced Volume • ~25 min):** 3 working sets across planned lifts (drops from 5×5 to 3×5) to lock in consistency with half the fatigue.
+  - **Full Battery (Standard Volume • ~50 min):** The complete scheduled program (e.g., 5×5 across scheduled lifts).
+* **Rule:** The user can change or scale down their battery mode mid-session at any time without penalty.
+* **Text Framing:** States are strictly described as Low Battery, Half Battery, and Full Battery. Visual rendering of the battery state indicator (proportional segments/fill) is governed entirely by the style guide.
 
 ### C. The Empty Bar Contract
 * **Rule:** The default first move of every session is **Squat — Empty Bar (20 kg × 5 reps)**.
@@ -50,7 +50,7 @@
 * **Delta Display:** Shows exact, differential physical actions:
   - `+ 5 kg per side (keep the 20 kg on the bar)`
   - `- 10 kg per side`
-* **Barbell Sleeve Diagram:** Clear inner-to-outer plate graphic with distinct contrast outlines, directional arrows, and physical labels.
+* **Barbell Sleeve Diagram:** Inner-to-outer plate graphic with distinct outlines, directional indicators, and physical labels.
 * **Hybrid Solver Rules:**
   - *Warm-up Sets:* Prioritize add-only progression so the user rarely strips plates during warm-ups. Rounds automatically to available inventory.
   - *Work Sets:* Anchored clean loading (heaviest plates inside, orderly progression).
@@ -61,17 +61,21 @@
 * **Copy:** *"Weights are loaded. Catch your breath before Set 1."*
 * **Control:** Includes an immediate `Skip to Set` button if ready.
 
-### F. Multi-Sensory Rest "Snacks" & Count-In
-* **T-minus 45s Heads-Up:** Subtle vibration or notification: *"Chalk up / get under the bar soon."*
-* **Rest Snacks:** Optional, rotating 20-second low-stakes prompts on the timer screen to keep the brain engaged without phone scrolling:
-  - *"Mobility snack: 3 deep bodyweight hip hinges"*
-  - *"Bar check: Are collars locked?"*
-  - *"Focus: Where are your eyes looking on rep 1?"*
-* **3-2-1 Haptic Pacing Count-In:**
-  - Final 5 seconds reveal a pulsing visual banner.
-  - Beat 3, 2, 1: Distinct, short haptic pulses.
-  - "Lift!": Sustained haptic vibration.
-  - Respects phone silent/vibrate mode with an explicit mute audio toggle.
+### F. Multi-Sensory Rest Ramp-Up & "Ready When You Are" Transition
+* Purpose: Prevent attention drift while eliminating rushed, dangerous setups under heavy weight.
+* Stage 1 — The 30-Second Ramp-Up Cue (at T-minus 30s):
+  - Subtle double-vibration alert.
+  - UI shifts to prep guidance: "Step up to the bar. Chalk up, set your grip, and get positioned."
+  - Gives the user 30 unhurried seconds to put down water, step up to the rack, and get under the bar safely.
+* Stage 2 — Rest Complete (at 0:00):
+  - Two distinct, calm tactile pulses (and optional soft chime).
+  - Screen displays: "Rest complete. Unrack when braced. Ready when you are."
+  - No buzzer, no urgent count-down, no forced start. The app waits patiently for the user to execute the set in their own natural rhythm.
+* Rest Snacks: Optional, rotating 20-second low-stakes prompts on the timer screen during the first half of rest:
+  - "Mobility snack: 3 deep bodyweight hip hinges"
+  - "Bar check: Are collars locked?"
+  - "Focus: Where are your eyes looking on rep 1?"
+* Controls: Respects phone silent/vibrate mode with an explicit mute audio toggle.
 
 ### G. Station Shift & Unload Safety
 * **Mechanism:** Transition step when moving between exercises (e.g., Squat → Bench Press):
@@ -97,40 +101,40 @@
 ### K. Shame-Free Re-entry
 * **Rule:** When returning after an extended absence (>14 days), welcome back warmly:
   - *"Good to see you back. No penalties, no catch-up needed."*
-  - Suggest an automatic 15–20% weight tune-up: *"Let's ease back in at 55 kg today to keep it smooth."*
+  - Suggest an automatic 15–20% weight tune-up: *"Let's ease back in at 55 kg today to keep things smooth."*
 
 ---
 
 ## 3. Screen-by-Screen User Flow
 
 ### Screen 1: Launch & Energy Triage
-1. The 2-Minute Runway (Optional):
+1. **The 2-Minute Runway (Optional):**
    - Micro-checklist: Water filled | Shoes on | Audio connected | Rack cleared.
-2. Top Header:
-   - Program context: StrongLifts 5x5 • Workout A
-   - App branding: Tiny Lifts
-   - Subtitle: "Welcome back. Zero pressure today."
-3. Energy Triage Row (3-Column Segmented Select):
-   - Low Battery: 1 Lift • ~10 min • 1 top set • Go home guilt-free
-   - Half Battery: 3×5 Reduced • ~25 min • 3 sets • Half fatigue
-   - Full Battery: 5×5 Standard • ~50 min • Full program
-4. The Empty Bar Contract Card:
-   - Title: Squat — Empty Bar
-   - Target: 20 kg × 5 reps (Set 1)
+2. **Top Header:**
+   - Program context: `StrongLifts 5x5 • Workout A`
+   - App branding: `Tiny Lifts`
+   - Subtitle: *"Welcome back. Zero pressure today."*
+3. **Energy Triage Row (3-Column Segmented Select):**
+   - `Low Battery`: 1 Lift • ~10 min • 1 top set • Go home guilt-free
+   - `Half Battery`: 3×5 Reduced • ~25 min • 3 sets • Half fatigue
+   - `Full Battery`: 5×5 Standard • ~50 min • Full program
+4. **The Empty Bar Contract Card:**
+   - Title: `Squat — Empty Bar`
+   - Target: `20 kg × 5 reps` (Set 1)
    - Graphic: Empty Olympic barbell sleeve (0 plates).
-   - Reassurance: "Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."
-   - Equipment: Rack: J-Cups #12 · Safeties #7 | Edit equipment
-5. Actions:
-   - Primary: START EMPTY BAR (Full width, Emerald Green)
-   - Secondary: View full overview (Low-contrast link)
-   - Context footer: Squat first • Bench next • Row last
+   - Reassurance: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
+   - Equipment: `Rack: J-Cups #12 · Safeties #7` | `Edit equipment`
+5. **Actions:**
+   - Primary: `START EMPTY BAR` (Full width action button)
+   - Secondary: `View full overview` (Secondary link)
+   - Context footer: `Squat first • Bench next • Row last`
 
 ### Screen 2: Active Set (Work Set 1 Example)
 1. **Top Header:**
    - `StrongLifts 5x5 • Workout A`
-   - `SQUAT` | `SET 1 OF 5 • WORK SET` (Soft green active indicator)
+   - `SQUAT` | `SET 1 OF 5 • WORK SET` (Active indicator)
 2. **Primary Target:**
-   - Oversized text: `5 Reps × 70 kg`
+   - Giant display: `5 Reps × 70 kg`
    - Subtext: `Work Set • Target: 5 clean reps`
 3. **Delta Loading Card:**
    - Header: `BARBELL SLEEVE (PER SIDE): 25 kg`
@@ -142,22 +146,27 @@
 5. **Equipment Safety Note:**
    - `Rack Setup: J-Cups #12 · Safeties #7`
 6. **Actions:**
-   - Primary: `DONE — 5 REPS` (Emerald green, large tap target)
+   - Primary: `DONE — 5 REPS` (Primary action button, large tap target)
    - Secondary: `Hit fewer than 5 reps` (Reveals neutral rep picker grid: `[1] [2] [3] [4] [Hit fewer than 5]`)
    - Escape Hatch: `✓ Bank today & head home` (Direct exit permission)
 
 ### Screen 3: Multi-Sensory Rest Timer & Delta Preview
-1. **Context:** Mid-set rest interval.
-2. **Visual Timer:** Large circular countdown ticking down (e.g., `03:00`).
-3. **Delta Preview:**
-   - `Keep current weight on bar for Set 2` or `Next change: + 2.5 kg per side`
-4. **Active Rest Snacks:**
+1. Context: Mid-set rest interval.
+2. Visual Timer: Countdown timer ticking down (e.g., 03:00).
+3. Delta Preview:
+   - "Keep current weight on bar for Set 2" or "Next change: + 2.5 kg per side"
+4. Active Rest Snacks (Visible 03:00 to 00:30):
    - Small, rotating prompts:
-     - *"Active rest: 3 deep hip hinges"*
-     - *"Bar check: Collars tight?"*
-     - *"Focus check: Where will your gaze rest on rep 1?"*
-5. **T-minus 45s Heads-Up:** Subtle vibration and text: *"Chalk up / get ready"*
-6. **Haptic Count-In Trigger:** At 0:05, reveal pulsing banner with 3-2-1 haptic taps, finishing with a sustained "Lift!" pulse.
+     - "Active rest: 3 deep hip hinges"
+     - "Bar check: Are collars tight?"
+     - "Focus check: Where will your gaze rest on rep 1?"
+5. T-minus 30s Ramp-Up Warning:
+   - Gentle double-pulse vibration.
+   - Banner appears: "Step up to the bar. Set your grip and get positioned."
+6. At 0:00 (Rest Complete):
+   - Distinct double-vibration pulse.
+   - Screen displays: "Rest complete. Unrack when braced. Ready when you are."
+   - Transition smoothly into active set tracking, waiting for user completion.
 
 ### Screen 4: Station Shift & Unload Checklist
 1. **Context:** Transitioning between exercises (e.g., Squat → Bench Press).
