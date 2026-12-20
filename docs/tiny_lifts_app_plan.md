@@ -91,7 +91,11 @@
   - Action steps:
     1. Unload plates: "Remove all plates. Return heavy plates to tree."
     2. Adjust pins: "Lower J-cups to #9, Safeties to #5."
-    3. Setup: "Roll flat bench into rack" (if Same Rack) or "Walk to Bench station" (if Separate Station).
+    3. Setup (exercise-specific):
+       - *If moving to Bench Press:* "Roll flat bench into rack" (Same rack) or "Move to bench station" (Separate station).
+       - *If moving from Bench Press to another lift:* "Clear flat bench from rack" (Same rack only).
+       - *If moving between Squat and Overhead Press:* "Clear standing space inside rack" (Same rack) or "Move to press station" (Separate station) — do not mention a bench.
+    4. (Optional): skip any redundant final "Load" step when the bar stays empty, letting the "Next:" summary card own that confirmation.
 * **Scenario 2: Moving to Floor / Platform (e.g., Bench/Squat → Deadlift or Barbell Row)**
   - Directive: "Transition to ground platform."
   - Action steps:

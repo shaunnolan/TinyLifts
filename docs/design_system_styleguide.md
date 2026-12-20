@@ -155,12 +155,18 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **The Silent State (at 0:00):**
   * Completely silent and still. No buzzers or flashing overlays. The screen transitions quietly to the Active Set layout.
 
-### 5.8. Station Shift & Environmental Selector
-* **Layout:** Multi-step transition card when switching exercises.
-* **Environment Toggle:** Segmented toggle at top: `[ Same Rack ]` | `[ Separate Station ]`.
-* **Step-by-Step Cards:**
-  * Clear numbered visual items: `1. Remove 20 kg plates`, `2. Lower J-cups to #9, Safeties to #5`, `3. Roll bench into rack`.
-  * Status: `Next: Bench Press — Empty Bar (20 kg × 5)`.
+### 5.8. Station shift & environmental selector
+* **Visual hierarchy:** Reserve high-visibility emerald (`#10B981`) strictly for the primary bottom CTA and subtle confirmation state on the selected environment toggle. Keep top context pills, the transition plan banner, and all numbered step badges visually neutral so the screen reads as one calm sequence rather than mixed warnings and completions.
+* **Header & context pill:** Sentence case (`Station shift • Squat → Overhead press`). Style the pill with neutral `Border / Separator` (`#DDE3E8` / `#26303B`) and `Secondary Ink` (`#56606B` / `#94A3B8`)—not emerald.
+* **Environment toggle:** Segmented control (`48px` minimum touch height, `8px` radius): `[ Same rack ]` | `[ Separate station ]`.
+  * **Selected:** `Selected Tint` fill (`#ECFDF5` / `#064E3B`), `Selected Border` (`#059669` / `#34D399`), primary ink text, and small checkmark.
+  * **Unselected:** Card background, `1px` `Border / Separator`, `Secondary Ink` text.
+* **Transition plan banner:** Quiet card surface with `1px` neutral border (`#DDE3E8` / `#26303B`)—no emerald fill or green outline—displaying the single headline directive (`body-lg` semibold).
+* **Step-by-step cards:**
+  * **Step number badges:** Uniform neutral circles (`28px–32px`) using Canvas Background (`#EEF1F3` / `#0D1115`) with a `1px` `Border / Separator` outline (`#DDE3E8` / `#26303B`) and `Primary Ink` (`#12161A` / `#F8FAFC`) tabular numerals (`tabular-nums`). Never split step numbers across amber and emerald, and avoid white text on `#F59E0B`.
+  * **Step type micro-label:** Quiet `body-sm` label with optional monochrome directional symbol so meaning never relies on color alone (e.g., `− Unload`, `↕ Adjust`, `Setup`).
+* **Next-lift summary card:** Quiet neutral card displaying the next target (e.g., `Next: Overhead press — Empty bar (20 kg × 5)`) with plain gym-floor subtext only when helpful (no internal state jargon).
+* **Primary CTA:** Full-width emerald button (`#10B981`, `52px` height), sentence case (e.g., `Continue to Overhead press`).
 
 ### 5.9. Screen 5: Session Complete & "Banked" Payoff
 * **Header:**
