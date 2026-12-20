@@ -1,6 +1,9 @@
 export const REST_DURATION_MS = 3 * 60 * 1000;
 export const SINGLE_CUE_THRESHOLD_MS = 30 * 1000;
 export const REST_SNACK_INTERVAL_MS = 20 * 1000;
+export const REST_EXTEND_STEP_MS = 30 * 1000;
+export const REST_MAX_DURATION_MS = 7 * 60 * 1000;
+export const SINGLE_CUE_REARM_THRESHOLD_MS = 60 * 1000;
 
 export const REST_SNACKS = [
   'Mobility snack: 3 deep bodyweight hip hinges',
@@ -94,4 +97,52 @@ export function getRestProgress(
     return 0;
   }
   return Math.min(1, Math.max(0, remainingMs / durationMs));
+}
+
+/** Whether the active rest interval can still be extended without hitting 7:00. */
+export function canExtendRest(remainingMs: number): boolean {
+  return remainingMs > 0 && remainingMs < REST_MAX_DURATION_MS;
+}
+
+export interface RestExtension {
+  restEndsAt: number;
+  addedMs: number;
+  remainingMs: number;
+}
+
+/**
+ * Adds the extension step to a rest interval while clamping its remaining
+ * time to the 7:00 soft ceiling. Timestamps stay wall-clock based.
+ */
+export function resolveRestExtension(
+  restEndsAt: number,
+  now: number,
+  stepMs: number = REST_EXTEND_STEP_MS,
+  maxRemainingMs: number = REST_MAX_DURATION_MS
+): RestExtension {
+  const remainingMs = getRestRemainingMs(restEndsAt, now);
+  if (remainingMs <= 0) {
+    return { restEndsAt, addedMs: 0, remainingMs };
+  }
+  const addedMs = Math.max(
+    0,
+    Math.min(stepMs, maxRemainingMs - remainingMs)
+  );
+  return {
+    restEndsAt: restEndsAt + addedMs,
+    addedMs,
+    remainingMs: remainingMs + addedMs,
+  };
+}
+
+/**
+ * After an extension, only re-arm the single cue when it already played and
+ * the new remaining time is pushed strictly above 1:00. Small bumps inside
+ * the final minute leave the cue spent.
+ */
+export function shouldKeepRestCuePlayed(
+  restCuePlayed: boolean,
+  extendedRemainingMs: number
+): boolean {
+  return restCuePlayed && extendedRemainingMs <= SINGLE_CUE_REARM_THRESHOLD_MS;
 }
