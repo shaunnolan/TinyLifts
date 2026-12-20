@@ -353,7 +353,8 @@ export function BarbellSleeve({
           geometry={PLATE_SLEEVE_GEOMETRY}
           colors={{
             shaft: palette.bar,
-            flange: palette.collar,
+            // Match the bar steel; only the end collar lock uses collar color.
+            flange: palette.bar,
             sleeve: palette.sleeve,
             outline: palette.outline,
           }}
