@@ -30,7 +30,11 @@ import {
   isStationEnvironment,
   StationEnvironment,
 } from '../program/stationShift';
-import { REST_DURATION_MS } from '../rest/restTimer';
+import {
+  resolveRestExtension,
+  REST_DURATION_MS,
+  shouldKeepRestCuePlayed,
+} from '../rest/restTimer';
 import { roundPlateWeight, solvePlateLoading } from '../solver/plateSolver';
 import {
   loadLifetimeLedger,
@@ -80,6 +84,8 @@ export interface SessionStoreState {
   runwayExpanded: boolean;
   /** Wall-clock end timestamp for the current rest interval. */
   restEndsAt: number | null;
+  /** Total duration of the current rest interval, including extensions. */
+  restDurationMs: number;
   /** Whether the 00:30 single cue already fired for this rest interval. */
   restCuePlayed: boolean;
   stationEnvironment: StationEnvironment;
@@ -95,6 +101,8 @@ export interface SessionStoreState {
   startEmptyBar: () => void;
   completeCurrentSet: () => void;
   finishRest: () => void;
+  extendRest: () => void;
+  skipRest: () => void;
   markRestCuePlayed: () => void;
   setBattery: (battery: BatteryLevel) => void;
   toggleRunwayStep: (step: RunwayStepId) => void;
@@ -194,6 +202,20 @@ function buildBankedPartial(
   };
 }
 
+type RestCompletedPatch = Pick<
+  SessionStoreState,
+  'phase' | 'restEndsAt' | 'restDurationMs' | 'restCuePlayed'
+>;
+
+function getRestCompletedPatch(): RestCompletedPatch {
+  return {
+    phase: 'active',
+    restEndsAt: null,
+    restDurationMs: REST_DURATION_MS,
+    restCuePlayed: false,
+  };
+}
+
 export const useSessionStore = create<SessionStoreState>((set) => ({
   phase: 'launch',
   programId: 'stronglifts-5x5',
@@ -207,6 +229,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   completedRunwaySteps: [],
   runwayExpanded: false,
   restEndsAt: null,
+  restDurationMs: REST_DURATION_MS,
   restCuePlayed: false,
   stationEnvironment: DEFAULT_STATION_ENVIRONMENT,
   pendingStationShift: null,
@@ -223,6 +246,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       phase: 'active',
       completedSets: [],
       restEndsAt: null,
+      restDurationMs: REST_DURATION_MS,
       restCuePlayed: false,
       pendingStationShift: null,
       loadedPlatesPerSideKg: [],
@@ -261,6 +285,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         return {
           ...buildBankedPartial(state, completedSets),
           restEndsAt: null,
+          restDurationMs: REST_DURATION_MS,
           restCuePlayed: false,
           pendingStationShift: null,
         };
@@ -274,6 +299,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           completedSets,
           phase: 'stationShift',
           restEndsAt: null,
+          restDurationMs: REST_DURATION_MS,
           restCuePlayed: false,
           loadedPlatesPerSideKg: platesForWeight(
             currentWeightKg,
@@ -293,6 +319,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         completedSets,
         phase: 'rest',
         restEndsAt: Date.now() + REST_DURATION_MS,
+        restDurationMs: REST_DURATION_MS,
         restCuePlayed: false,
         pendingStationShift: null,
         loadedPlatesPerSideKg: platesForWeight(
@@ -308,16 +335,33 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   },
 
   finishRest: () =>
+    set((state) =>
+      state.phase === 'rest' ? getRestCompletedPatch() : state
+    ),
+
+  extendRest: () =>
     set((state) => {
-      if (state.phase !== 'rest') {
+      if (state.phase !== 'rest' || !state.restEndsAt) {
+        return state;
+      }
+      const extension = resolveRestExtension(state.restEndsAt, Date.now());
+      if (extension.addedMs <= 0) {
         return state;
       }
       return {
-        phase: 'active',
-        restEndsAt: null,
-        restCuePlayed: false,
+        restEndsAt: extension.restEndsAt,
+        restDurationMs: state.restDurationMs + extension.addedMs,
+        restCuePlayed: shouldKeepRestCuePlayed(
+          state.restCuePlayed,
+          extension.remainingMs
+        ),
       };
     }),
+
+  skipRest: () =>
+    set((state) =>
+      state.phase === 'rest' ? getRestCompletedPatch() : state
+    ),
 
   markRestCuePlayed: () =>
     set((state) => {
@@ -366,6 +410,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       return {
         phase: 'active',
         restEndsAt: null,
+        restDurationMs: REST_DURATION_MS,
         restCuePlayed: false,
         pendingStationShift: null,
         loadedPlatesPerSideKg: [...plan.nextPlatesPerSideKg],
@@ -383,6 +428,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       return {
         ...buildBankedPartial(state, state.completedSets),
         restEndsAt: null,
+        restDurationMs: REST_DURATION_MS,
         restCuePlayed: false,
         pendingStationShift: null,
       };
@@ -477,6 +523,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       completedRunwaySteps: [],
       runwayExpanded: false,
       restEndsAt: null,
+      restDurationMs: REST_DURATION_MS,
       restCuePlayed: false,
       pendingStationShift: null,
       loadedPlatesPerSideKg: [],
