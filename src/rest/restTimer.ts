@@ -50,7 +50,7 @@ export function formatRestTime(remainingMs: number): string {
 
 /** Rest Snacks rotate every 20 seconds of elapsed rest. */
 export function getRestSnackIndex(elapsedMs: number): number {
-  const snackCount = REST_SNACKS.length;
+  const snackCount: number = REST_SNACKS.length;
   if (snackCount === 0) {
     return 0;
   }
