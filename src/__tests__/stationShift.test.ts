@@ -44,7 +44,7 @@ describe('Station Shift scenarios', () => {
       plan.steps.some((step) => /pairs per side/i.test(step.text))
     ).toBe(false);
     expect(plan.statusLine).toBe(
-      'Next: Bench press — Empty bar (20 kg × 5)'
+      'Next: Bench press — Empty bar (5 reps × 20 kg)'
     );
     expect(plan.ctaLabel).toBe('Continue to Bench press');
     expect(plan.nextPlatesPerSideKg).toEqual([]);
@@ -96,7 +96,7 @@ describe('Station Shift scenarios', () => {
       expect(plan.steps.some((step) => /bench/i.test(step.text))).toBe(false);
       expect(plan.steps.some((step) => step.kind === 'load')).toBe(false);
       expect(plan.statusLine).toBe(
-        'Next: Overhead press — Empty bar (20 kg × 5)'
+        'Next: Overhead press — Empty bar (5 reps × 20 kg)'
       );
       expect(plan.ctaLabel).toBe('Continue to Overhead press');
     }
@@ -137,7 +137,7 @@ describe('Station Shift scenarios', () => {
       false
     );
     expect(plan.nextPlatesPerSideKg).toEqual([20]);
-    expect(plan.statusLine).toBe('Next: Deadlift — 60 kg × 5 reps');
+    expect(plan.statusLine).toBe('Next: Deadlift — 5 reps × 60 kg');
   });
 
   it('builds a Direct Transfer / Re-use plan without a redundant Load card', () => {
@@ -164,7 +164,7 @@ describe('Station Shift scenarios', () => {
       plan.steps.some((step) => step.text === 'Set J-cups to #9, safeties to #5')
     ).toBe(true);
     expect(plan.nextPlatesPerSideKg).toEqual([10]);
-    expect(plan.statusLine).toBe('Next: Barbell row — 40 kg × 5 reps');
+    expect(plan.statusLine).toBe('Next: Barbell row — 5 reps × 40 kg');
     expect(plan.ctaLabel).toBe('Continue to Barbell row');
   });
 
@@ -221,7 +221,7 @@ describe('Station Shift scenarios', () => {
     ).toBe(true);
     expect(plan.steps.some((step) => step.kind === 'load')).toBe(false);
     expect(plan.statusLine).toBe(
-      'Next: Overhead press — Empty bar (20 kg × 5)'
+      'Next: Overhead press — Empty bar (5 reps × 20 kg)'
     );
     expect(plan.ctaLabel).toBe('Continue to Overhead press');
     expect(plan.nextPlatesPerSideKg).toEqual([]);
@@ -239,6 +239,29 @@ describe('Station Shift scenarios', () => {
     expect(
       separate.steps.some((step) => /Clear flat bench from rack/.test(step.text))
     ).toBe(false);
+  });
+
+  it('writes the empty-bar ground-platform target as reps × weight', () => {
+    const plan = buildStationShiftPlan({
+      fromLiftId: 'squat',
+      toLiftId: 'deadlift',
+      fromWeightKg: 70,
+      toWeightKg: 20,
+      environment: 'same-rack',
+      nextReps: 5,
+    });
+
+    expect(plan.scenario).toBe('floor-platform');
+    expect(
+      plan.steps.some(
+        (step) =>
+          step.text ===
+          'Next target: Deadlift empty bar (5 reps × 20 kg) · set up ground bar empty'
+      )
+    ).toBe(true);
+    expect(plan.statusLine).toBe(
+      'Next: Deadlift — Empty bar (5 reps × 20 kg)'
+    );
   });
 
   it('describes per-side plates without double-counting pairs', () => {
