@@ -1,0 +1,261 @@
+import React, { useMemo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  buildStationShiftPlan,
+  STATION_ENVIRONMENT_OPTIONS,
+  StationShiftStepKind,
+} from '../program/stationShift';
+import { formatWeightKg } from '../solver/plateSolver';
+import { useSessionStore } from '../store/sessionStore';
+import { useTheme } from '../theme/ThemeProvider';
+import { fontFamilies, radii, spacing, touchTargets } from '../theme/tokens';
+import {
+  AppText,
+  PrimaryButton,
+  ScreenContainer,
+  StatusPill,
+  SurfaceCard,
+} from './ui';
+
+const STEP_KIND_LABEL: Record<StationShiftStepKind, string> = {
+  unload: 'Unload',
+  adjust: 'Adjust',
+  setup: 'Setup',
+  load: 'Load',
+  check: 'Check',
+};
+
+export function StationShiftScreen() {
+  const { colors } = useTheme();
+  const stationEnvironment = useSessionStore(
+    (state) => state.stationEnvironment
+  );
+  const setStationEnvironment = useSessionStore(
+    (state) => state.setStationEnvironment
+  );
+  const pendingStationShift = useSessionStore(
+    (state) => state.pendingStationShift
+  );
+  const loadedPlatesPerSideKg = useSessionStore(
+    (state) => state.loadedPlatesPerSideKg
+  );
+  const continueStationShift = useSessionStore(
+    (state) => state.continueStationShift
+  );
+
+  const plan = useMemo(() => {
+    if (!pendingStationShift) {
+      return null;
+    }
+    return buildStationShiftPlan({
+      ...pendingStationShift,
+      environment: stationEnvironment,
+      fromPlatesPerSideKg: loadedPlatesPerSideKg,
+    });
+  }, [pendingStationShift, stationEnvironment, loadedPlatesPerSideKg]);
+
+  if (!plan) {
+    return null;
+  }
+
+  const platesSummary =
+    plan.nextPlatesPerSideKg.length > 0
+      ? `${plan.nextPlatesPerSideKg
+          .map((plate) => formatWeightKg(plate))
+          .join(' + ')} kg per side`
+      : 'empty bar';
+
+  return (
+    <ScreenContainer
+      testID="station-shift-screen"
+      footer={
+        <View style={styles.actions}>
+          <PrimaryButton
+            testID="continue-station-shift-button"
+            label={plan.ctaLabel}
+            onPress={continueStationShift}
+          />
+        </View>
+      }
+    >
+      <StatusPill
+        label={`Station Shift • ${plan.fromLiftName} → ${plan.toLiftName}`}
+        accent
+      />
+      <AppText variant="h1">{plan.header}</AppText>
+
+      <SurfaceCard compact>
+        <View style={styles.envBlock}>
+          <AppText variant="caption" color="secondary">
+            Environment
+          </AppText>
+          <View style={styles.envRow}>
+            {STATION_ENVIRONMENT_OPTIONS.map((option) => {
+              const selected = option.value === stationEnvironment;
+              return (
+                <Pressable
+                  key={option.value}
+                  testID={`station-env-${option.value}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={option.label}
+                  accessibilityState={{ selected }}
+                  onPress={() => setStationEnvironment(option.value)}
+                  style={({ pressed }) => [
+                    styles.envOption,
+                    {
+                      backgroundColor: selected
+                        ? colors.selectedTint
+                        : colors.card,
+                      borderColor: selected
+                        ? colors.selectedBorder
+                        : colors.border,
+                      borderWidth: selected ? 1.5 : 1,
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ]}
+                >
+                  <AppText
+                    variant="body-md"
+                    color={selected ? 'primary' : 'secondary'}
+                    style={selected ? styles.selectedEnvLabel : undefined}
+                  >
+                    {option.label}
+                  </AppText>
+                  {selected ? (
+                    <AppText variant="caption" color="accent">
+                      ✓
+                    </AppText>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </SurfaceCard>
+
+      <SurfaceCard selected>
+        <View style={styles.directiveBlock}>
+          <AppText variant="caption" color="secondary">
+            Transition plan
+          </AppText>
+          <AppText variant="body-lg" color="primary">
+            {plan.directive}
+          </AppText>
+        </View>
+      </SurfaceCard>
+
+      <View style={styles.steps}>
+        {plan.steps.map((step, index) => (
+          <SurfaceCard
+            key={`${step.id}-${index}`}
+            compact
+            style={styles.stepCard}
+          >
+            <View testID={`station-step-${index + 1}`} style={styles.stepRow}>
+              <View
+                style={[
+                  styles.stepNumber,
+                  {
+                    backgroundColor:
+                      step.kind === 'unload' || step.kind === 'adjust'
+                        ? colors.warning
+                        : colors.selectedBorder,
+                  },
+                ]}
+              >
+                <AppText variant="body-sm" color="onAccent" tabular>
+                  {String(index + 1)}
+                </AppText>
+              </View>
+              <View style={styles.stepCopy}>
+                <AppText variant="caption" color="secondary">
+                  {STEP_KIND_LABEL[step.kind]}
+                </AppText>
+                <AppText variant="body-md" color="primary">
+                  {step.text}
+                </AppText>
+              </View>
+            </View>
+          </SurfaceCard>
+        ))}
+      </View>
+
+      <SurfaceCard compact>
+        <View style={styles.nextBlock}>
+          <AppText
+            testID="station-next-status"
+            variant="body-md"
+            color="primary"
+          >
+            {plan.statusLine}
+          </AppText>
+          <AppText
+            testID="station-next-stack"
+            variant="caption"
+            color="secondary"
+            tabular
+          >
+            {`Bar stack synced: ${formatWeightKg(
+              plan.toWeightKg
+            )} kg · ${platesSummary}`}
+          </AppText>
+        </View>
+      </SurfaceCard>
+    </ScreenContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  actions: {
+    gap: 8,
+    marginTop: 4,
+  },
+  envBlock: {
+    gap: 8,
+  },
+  envRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  envOption: {
+    flex: 1,
+    minHeight: touchTargets.min,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 4,
+    paddingHorizontal: 8,
+  },
+  selectedEnvLabel: {
+    fontFamily: fontFamilies.bold,
+  },
+  directiveBlock: {
+    gap: 4,
+  },
+  steps: {
+    gap: spacing.sectionGap,
+  },
+  stepCard: {
+    paddingVertical: 10,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  stepNumber: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  nextBlock: {
+    gap: 4,
+  },
+});

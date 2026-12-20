@@ -1,10 +1,12 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { BarbellSleeve } from '../src/components/BarbellSleeve';
 import { BatterySelector } from '../src/components/BatterySelector';
 import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
+import { StationShiftScreen } from '../src/components/StationShiftScreen';
 import {
   AppText,
   PrimaryButton,
@@ -18,8 +20,10 @@ import {
   BATTERY_META,
   getCurrentPlannedSet,
 } from '../src/program/programEngine';
+import { solvePlateLoading } from '../src/solver/plateSolver';
 import {
   selectSessionPlan,
+  selectSetWeightKg,
   useSessionStore,
 } from '../src/store/sessionStore';
 
@@ -28,7 +32,8 @@ function ActiveSetScreen() {
     programId,
     workoutId,
     battery,
-    targetWeightKg,
+    liftWeights,
+    loadedPlatesPerSideKg,
     completedSets,
     completeCurrentSet,
     bankSession,
@@ -42,6 +47,18 @@ function ActiveSetScreen() {
   const currentSet = useMemo(
     () => getCurrentPlannedSet(plan, completedSets),
     [plan, completedSets]
+  );
+  const currentWeightKg = currentSet
+    ? selectSetWeightKg({ liftWeights }, currentSet)
+    : 20;
+  const platePlan = useMemo(
+    () =>
+      solvePlateLoading({
+        targetWeightKg: currentWeightKg,
+        currentPlatesPerSideKg: loadedPlatesPerSideKg,
+        mode: currentSet?.role === 'warmup' ? 'warmup' : 'workset',
+      }),
+    [currentWeightKg, loadedPlatesPerSideKg, currentSet?.role]
   );
 
   if (!currentSet) {
@@ -114,14 +131,22 @@ function ActiveSetScreen() {
           <StatusPill label={`${currentSet.liftName} • ${roleLabel}`} accent />
           <AppText variant="h2">{currentSet.liftName}</AppText>
           <AppText variant="display-1" tabular>
-            {`${currentSet.reps} reps × ${targetWeightKg} kg`}
+            {`${currentSet.reps} reps × ${currentWeightKg} kg`}
           </AppText>
           <AppText variant="body-md" color="secondary">
             {currentSet.role === 'warmup'
               ? `Empty bar warm-up • Target: ${currentSet.reps} clean reps`
               : `Work set • Target: ${currentSet.reps} clean reps`}
           </AppText>
-          <EmptyBarSleeve weightKg={targetWeightKg} />
+          {loadedPlatesPerSideKg.length > 0 || currentWeightKg > 20 ? (
+            <BarbellSleeve
+              testID="active-barbell-sleeve"
+              plan={platePlan}
+              reduceMotion
+            />
+          ) : (
+            <EmptyBarSleeve weightKg={currentWeightKg} />
+          )}
         </View>
       </SurfaceCard>
     </ScreenContainer>
@@ -190,6 +215,10 @@ export default function EmptyBarSmokeScreen() {
 
   if (phase === 'rest') {
     return <RestTimerScreen />;
+  }
+
+  if (phase === 'stationShift') {
+    return <StationShiftScreen />;
   }
 
   if (phase === 'banked') {
