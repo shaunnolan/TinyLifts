@@ -215,23 +215,27 @@
 5. **Primary Action:** `CONTINUE TO BENCH`
 
 ### Screen 5: Session Complete & "Banked" Payoff
-1. **Title:** `Workout saved! You banked it.`
+1. **Header:**
+   - Session context (e.g., `Low Battery session • Workout A`).
+   - Concise title: `Workout banked.`
+   - Subtitle: `Every single rep counted today.`
 2. **Multi-Sensory Payoff Trigger:**
-   - Haptic: "Vault Lock" tactile pattern (dual heavy resonant vibration).
-   - Audio: Warm, rich mechanical thud/chime (respecting mute toggle).
-   - Micro-interaction: The session card visually "deposits" into a rolling bank ledger.
-3. **Randomized "Dopamine Snack" Affirmation (Rotating Pool):**
-   - e.g., *"Inertia: Defeated. You got under the bar today. Future You says thanks."*
-   - e.g., *"Even the smallest deposit earns interest. Banked. Go rest."*
-4. **Additive Cumulative Badge:**
-   - Small, non-shaming volume indicator: `+ 350 kg added to your lifetime bank • 12 total sessions banked`.
-   - Never display streaks, overdue days, or missed sessions.
+   - Haptic: Dual resonant "vault lock" tactile pattern (respecting mute/haptics toggle).
+   - Audio: Warm, subtle mechanical thud/chime (respecting mute toggle; must not interrupt background audio).
+   - Visual confirmation of the session being locked/deposited (animation style and card structure governed by the style guide; no confetti).
+3. **Unified Session Summary & Additive Cumulative Ledger:**
+   - Confirmation label (`Vault locked`) paired with the completed session summary (lift, sets, reps logged, and warm-up/work context).
+   - Volume delta added to the lifetime bank (e.g., `+ 100 kg added to your lifetime bank`), plus lifetime total and total sessions banked with proper singular/plural grammar (`1 session` vs. `12 sessions`).
+   - **Strict Additive Rule:** Never display streaks, overdue days, missed workouts, or calendar grids.
+4. **Randomized "Dopamine Snack" Affirmation (Rotating Pool):**
+   - Display one short rotating affirmation per session (e.g., *"Inertia: defeated. You got under the bar today. Future you says thanks."* or *"Even the smallest deposit earns interest. Banked. Go rest."*).
 5. **The Forward Momentum Bridge:**
-   - Clear bookmark indicator: `Next up: Bench Press — Empty Bar (20 kg × 5 reps) · Spot saved.`
-6. **Fast 2-Tap Logging:**
-   - Effort feeling: `Easy` | `Solid` | `Grind`
-   - Notes: Quick optional text field
-7. **Primary CTA:** `BANK WORKOUT & CLOSE`
+   - Bookmark the actual next scheduled lift/session so it does not repeat the lift just completed unless it is genuinely next in the queue (e.g., `Next up: Bench press — Empty bar (20 kg × 5)` with subtext `Your spot is saved.`).
+6. **Optional 2-Tap Logging:**
+   - Effort question: `How did it feel today?` with three options: `Easy` | `Solid` | `Grind`.
+   - **Default State:** Unselected (`null`) by default—do not pre-select `Solid`. Closing without tapping leaves effort unrecorded rather than skewing history.
+   - Optional quick note text field.
+7. **Primary CTA:** `Bank workout & close` (saves effort/note if entered, records session if not yet finalized, and closes cleanly).
 
 ---
 

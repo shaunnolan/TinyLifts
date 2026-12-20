@@ -168,37 +168,31 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Next-lift summary card:** Quiet neutral card displaying the next target (e.g., `Next: Overhead press — Empty bar (20 kg × 5)`) with plain gym-floor subtext only when helpful (no internal state jargon).
 * **Primary CTA:** Full-width emerald button (`#10B981`, `52px` height), sentence case (e.g., `Continue to Overhead press`).
 
-### 5.9. Screen 5: Session Complete & "Banked" Payoff
-* **Header:**
-  * Micro status pill: `Low Battery session • Workout A`
-  * Title: `Workout saved! You banked it.` (`h1` Figtree ExtraBold, sentence case)
-  * Subtitle: `Every single rep counted today.` (`body-sm` Slate)
-* **"Vault Lock" Deposit Card:**
-  * A tactile mechanical card styled as a heavy deposit voucher visually sliding and slotting into a rolling physical bank ledger.
-  * Embossed circular vault latch with a stamped lock seal (#10B981 emerald and steel) reading `VAULT LOCK ENGAGED • ✓ BANKED`.
-  * Label: `Squat — Low Battery Session` (`h2` Figtree Bold)
-  * Details: `1 top set of 70 kg • 20 kg warm-up`
-  * Stamp: `Deposited into Lifetime Bank Ledger` (#059669 bold)
-* **Dopamine Snack Affirmation Box:**
-  * Soft, light-green card (`#F0FDF4` / `#064E3B`) with fine border:
-  * Micro-label: `💡 Dopamine snack`
-  * Quote: `"Inertia: Defeated. You got under the bar today. Future You says thanks."` (or `"Even the smallest deposit earns interest. Banked. Go rest."`)
-* **Additive Cumulative Ledger Card:**
-  * Detailed physical safe / bank ledger icon.
-  * Large, bold tabular numerals: `+ 350 kg added to your lifetime bank`
-  * Support line: `12 total sessions banked`
-  * *Strict Rule:* Never display streaks, overdue days, missed workouts, or calendar grids. Purely additive.
-* **Forward Momentum Bridge:**
-  * Bookmark banner with green bookmark ribbon icon:
-  * Text: `Next up: Bench Press — Empty Bar (20 kg × 5 reps) · Spot saved.`
-  * Subtext: `Your spot is saved. No friction when you return.`
-* **Fast 2-Tap Logging:**
-  * Question: `How did it feel today?`
-  * 3 tactile segmented chips: `[ Easy ]` | `[ Solid ]` (selected) | `[ Grind ]`
-  * Notes: `Quick note (optional)...`
-* **Primary CTA:**
-  * Full-width bold emerald green button (`#10B981`, `52px` height):
-  * Label: `BANK WORKOUT & CLOSE`
+### 5.9. Screen 5: Session complete & "Banked" payoff
+* **Layout & Scroll Safety:** Design so the header, unified payoff card, forward bridge, feedback chips, and primary CTA sit comfortably inside a standard `390×844px` viewport without crowding. Keep vertical scrolling enabled for smaller viewports or enlarged system fonts, and pin the primary CTA inside a safe-area bottom footer (`Canvas Background` surface with subtle top `Border / Separator`) so closing is always reachable.
+* **Visual Hierarchy:** Keep outer card borders neutral (`Border / Separator`: `#DDE3E8` / `#26303B`) to avoid competing green outlines. Reserve `#10B981` fill strictly for the primary bottom button, and limit `Selected Tint` (`#ECFDF5` / `#064E3B`) and `Selected Border` (`#059669` / `#34D399`) to the compact lock badge, optional volume delta emphasis, embedded affirmation strip, and selected effort chip.
+* **Header (Compact):**
+  * Quiet neutral status pill (`Border / Separator` outline, `Secondary Ink` text): e.g., `Low Battery session • Workout A`
+  * Title (`h1`, Figtree ExtraBold, sentence case, single line): `Workout banked.`
+  * Subtitle (`body-sm`, `Secondary Ink`): `Every single rep counted today.`
+* **Unified "Banked" Hero Card:** Combines session summary, vault confirmation, cumulative bank update, and affirmation into a single `Card Background` container (`12px` radius, `1px` neutral border, `12px–14px` padding). No giant circular seal, no button-like `Deposited into...` pill, and no confetti animations.
+  * **Top row (compact horizontal lock badge + summary):** Inline pill badge (`Selected Tint` fill, `Selected Border` stroke, `caption` semibold, sentence case) reading `✓ Vault locked`, beside the concise session summary (`body-md` semibold, e.g., `Squat • 1 set, 5 reps`).
+  * **Focal row (volume delta):** Bold `tabular-nums` (`h1`, `28px` ExtraBold, `Selected Border` or `Primary Ink`) e.g., `+ 100 kg` inline with `added to your lifetime bank` (`body-md`, `Secondary Ink`).
+  * **Metadata line (two-column split):** Quiet `body-sm` `Secondary Ink` with `tabular-nums` (e.g., `Session: 20 kg warm-up` | `Lifetime: 100 kg · 1 session`—correctly singular/pluralized).
+  * **Strict Additive Rule:** Never render streaks, overdue days, missed workouts, or calendar grids.
+  * **Embedded Affirmation Strip:** Compact footer strip tucked inside the bottom of the same card using `Selected Tint` fill (`8px` radius, `8px–10px` padding, no heavy border) showing one short rotating quote in `body-sm` (e.g., *"Inertia: defeated. You got under the bar today. Future you says thanks."*).
+  * **Subtle Payoff Motion:** Gentle card settle/slide-in (`~320ms`, `easeOutExpo`) echoing a deposit slotting into place; no confetti or particle bursts.
+* **Forward Momentum Bridge (Compact):** Single quiet neutral card (`1px` `Border / Separator` outline, small monochrome bookmark icon—no green side stripe or button-like styling):
+  * Line 1 (`body-md` semibold, `Primary Ink`): `Next up: Bench press — Empty bar (20 kg × 5)`
+  * Line 2 (`body-sm`, `Secondary Ink`): `Your spot is saved.` *(do not repeat "Spot saved" on both lines)*
+* **Optional 2-Tap Logging:**
+  * Label (`body-md` semibold, sentence case): `How did it feel today?`
+  * Three equal-width segmented chips (`48px` minimum height, `8px` radius): `[ Easy ]` | `[ Solid ]` | `[ Grind ]`. **None pre-selected by default.**
+    * **Unselected:** `Card Background`, `1px` `Border / Separator`, `Secondary Ink`.
+    * **Selected:** `Selected Tint`, `Selected Border` (`1.5px`), `Primary Ink` bold, small checkmark.
+  * Single-line input (`44px–48px` height, `8px` radius, `1px` `Border / Separator`): `Quick note (optional)...`
+* **Primary CTA (Pinned Bottom):**
+  * Full-width `#10B981` emerald button (`52px` height, `8px` radius, `body-lg` semibold, sentence case): `Bank workout & close`.
 
 ### 5.10. "The Governor" Safe Bonus Card
 * **Visual Styling:** Soft boundary container with delicate padlock/shield icon.
