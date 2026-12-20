@@ -4,6 +4,7 @@ import { act, render, waitFor } from '@testing-library/react-native';
 import * as Linking from 'expo-linking';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
+import WidgetStartRoute from '../../app/session/start';
 import { applyWidgetDeepLink } from '../hooks/useWidgetIntegration';
 import { useNotificationPreferencesStore } from '../store/notificationPreferencesStore';
 import { useSessionStore } from '../store/sessionStore';
@@ -47,6 +48,10 @@ describe('Widget deep links', () => {
     jest.mocked(Linking.addEventListener).mockReturnValue({
       remove: jest.fn(),
     } as never);
+  });
+
+  it('exposes the widget deep-link target route as the shared app screen', () => {
+    expect(WidgetStartRoute).toBe(EmptyBarSmokeScreen);
   });
 
   it('parses the widget Start URL and short/empty-host variants', () => {
