@@ -1,4 +1,7 @@
-import { buildStationShiftPlan } from '../program/stationShift';
+import {
+  buildStationShiftPlan,
+  describePlatesPerSide,
+} from '../program/stationShift';
 
 describe('Station Shift scenarios', () => {
   it('builds a Weight Drop / Strip Down plan for Squat to Bench Press', () => {
@@ -11,32 +14,44 @@ describe('Station Shift scenarios', () => {
     });
 
     expect(plan.scenario).toBe('weight-drop');
-    expect(plan.header).toBe(
-      'Station Shift: Moving from Squat to Bench Press'
-    );
+    expect(plan.header).toBe('Moving from Squat to Bench press');
     expect(plan.directive).toBe('Drop weight down: Strip bar to empty');
     expect(
-      plan.steps.some((step) =>
-        /Remove all plates: slide off 20 kg and 5 kg pairs/.test(step.text)
+      plan.steps.some(
+        (step) =>
+          step.text ===
+          'Remove all plates: slide off the 20 kg and 5 kg plates per side · return heavy plates to tree'
       )
     ).toBe(true);
     expect(
       plan.steps.some(
-        (step) => step.text === 'Lower J-cups to #9, Safeties to #5'
+        (step) => step.text === 'Lower J-cups to #9, safeties to #5'
       )
     ).toBe(true);
-    expect(plan.steps.some((step) => step.text === 'Roll flat bench into rack')).toBe(
-      true
-    );
+    expect(
+      plan.steps.some(
+        (step) => step.text === 'Roll flat bench into rack'
+      )
+    ).toBe(true);
+    // Empty-bar next target omits the redundant Load card.
+    expect(plan.steps.map((step) => step.id)).toEqual([
+      'unload',
+      'pins',
+      'setup',
+    ]);
+    expect(plan.steps.some((step) => step.kind === 'load')).toBe(false);
+    expect(
+      plan.steps.some((step) => /pairs per side/i.test(step.text))
+    ).toBe(false);
     expect(plan.statusLine).toBe(
-      'Next: Bench Press — Empty Bar (20 kg × 5)'
+      'Next: Bench press — Empty bar (20 kg × 5)'
     );
-    expect(plan.ctaLabel).toBe('Continue to Bench Press');
+    expect(plan.ctaLabel).toBe('Continue to Bench press');
     expect(plan.nextPlatesPerSideKg).toEqual([]);
     expect(plan.nextIsEmptyBar).toBe(true);
   });
 
-  it('updates the bench setup instruction for Separate Station', () => {
+  it('updates the bench setup instruction for Separate station', () => {
     const plan = buildStationShiftPlan({
       fromLiftId: 'squat',
       toLiftId: 'bench-press',
@@ -47,12 +62,45 @@ describe('Station Shift scenarios', () => {
 
     expect(plan.environment).toBe('separate-station');
     expect(
-      plan.steps.some((step) => step.text === 'Move to Flat Bench station')
+      plan.steps.some((step) => step.text === 'Move to bench station')
     ).toBe(true);
-    expect(plan.steps.some((step) => step.text === 'Roll flat bench into rack')).toBe(
-      false
-    );
+    expect(
+      plan.steps.some((step) => step.text === 'Roll flat bench into rack')
+    ).toBe(false);
   });
+
+  it.each([
+    ['same-rack', 'Clear standing space inside rack'],
+    ['separate-station', 'Move to press station'],
+  ] as const)(
+    'uses exercise-specific setup for Squat to Overhead Press in %s',
+    (environment, expectedSetup) => {
+      const plan = buildStationShiftPlan({
+        fromLiftId: 'squat',
+        toLiftId: 'overhead-press',
+        fromWeightKg: 70,
+        toWeightKg: 20,
+        environment,
+      });
+
+      expect(plan.scenario).toBe('weight-drop');
+      expect(plan.header).toBe('Moving from Squat to Overhead press');
+      expect(
+        plan.steps.some(
+          (step) => step.text === 'Set J-cups to #11, safeties to #5'
+        )
+      ).toBe(true);
+      expect(plan.steps.some((step) => step.text === expectedSetup)).toBe(
+        true
+      );
+      expect(plan.steps.some((step) => /bench/i.test(step.text))).toBe(false);
+      expect(plan.steps.some((step) => step.kind === 'load')).toBe(false);
+      expect(plan.statusLine).toBe(
+        'Next: Overhead press — Empty bar (20 kg × 5)'
+      );
+      expect(plan.ctaLabel).toBe('Continue to Overhead press');
+    }
+  );
 
   it('builds a Moving to Floor / Platform plan for Squat to Deadlift', () => {
     const plan = buildStationShiftPlan({
@@ -67,7 +115,9 @@ describe('Station Shift scenarios', () => {
     expect(plan.directive).toBe('Transition to ground platform.');
     expect(
       plan.steps.some((step) =>
-        /Unload rack bar completely/.test(step.text)
+        /Unload rack bar completely: remove the 20 kg and 5 kg plates per side/.test(
+          step.text
+        )
       )
     ).toBe(true);
     expect(
@@ -83,11 +133,14 @@ describe('Station Shift scenarios', () => {
           'Next target: Deadlift 60 kg (20 kg big plates on ground bar)'
       )
     ).toBe(true);
+    expect(plan.steps.some((step) => /pairs per side/i.test(step.text))).toBe(
+      false
+    );
     expect(plan.nextPlatesPerSideKg).toEqual([20]);
     expect(plan.statusLine).toBe('Next: Deadlift — 60 kg × 5 reps');
   });
 
-  it('builds a Direct Transfer / Re-use plan when weight matches', () => {
+  it('builds a Direct Transfer / Re-use plan without a redundant Load card', () => {
     const plan = buildStationShiftPlan({
       fromLiftId: 'bench-press',
       toLiftId: 'barbell-row',
@@ -100,16 +153,47 @@ describe('Station Shift scenarios', () => {
     expect(plan.directive).toBe(
       'Keep plates loaded (weight matches next target).'
     );
+    expect(plan.steps.map((step) => step.id)).toEqual(['pins', 'setup']);
     expect(
-      plan.steps.some((step) =>
-        /Keep current plates on \(10 kg plate per side\)/.test(step.text)
-      )
+      plan.steps.some((step) => /Keep current plates on/.test(step.text))
+    ).toBe(false);
+    expect(
+      plan.steps.some((step) => step.text === 'Move to barbell row station')
     ).toBe(true);
     expect(
-      plan.steps.some((step) => step.text === 'Move to Barbell Row station')
+      plan.steps.some((step) => step.text === 'Set J-cups to #9, safeties to #5')
     ).toBe(true);
     expect(plan.nextPlatesPerSideKg).toEqual([10]);
-    expect(plan.ctaLabel).toBe('Continue to Barbell Row');
+    expect(plan.statusLine).toBe('Next: Barbell row — 40 kg × 5 reps');
+    expect(plan.ctaLabel).toBe('Continue to Barbell row');
+  });
+
+  it('clears the flat bench only when moving FROM Bench Press in the same rack', () => {
+    const sameRack = buildStationShiftPlan({
+      fromLiftId: 'bench-press',
+      toLiftId: 'barbell-row',
+      fromWeightKg: 40,
+      toWeightKg: 40,
+      environment: 'same-rack',
+    });
+    expect(
+      sameRack.steps.some(
+        (step) => step.text === 'Clear flat bench from rack'
+      )
+    ).toBe(true);
+
+    const separate = buildStationShiftPlan({
+      fromLiftId: 'bench-press',
+      toLiftId: 'barbell-row',
+      fromWeightKg: 40,
+      toWeightKg: 40,
+      environment: 'separate-station',
+    });
+    expect(
+      separate.steps.some((step) =>
+        /Clear flat bench from rack/.test(step.text)
+      )
+    ).toBe(false);
   });
 
   it('builds a Bench-to-Overhead Press rack shift plan', () => {
@@ -126,14 +210,40 @@ describe('Station Shift scenarios', () => {
       'Raise J-cups to collarbone height (#11). Empty bar setup.'
     );
     expect(
-      plan.steps.some((step) =>
-        /Raise J-cups to collarbone height \(#11\)/.test(step.text)
+      plan.steps.some(
+        (step) =>
+          step.text ===
+          'Raise J-cups to collarbone height (#11) · safeties to #5'
       )
     ).toBe(true);
+    expect(
+      plan.steps.some((step) => step.text === 'Clear flat bench from rack')
+    ).toBe(true);
+    expect(plan.steps.some((step) => step.kind === 'load')).toBe(false);
     expect(plan.statusLine).toBe(
-      'Next: Overhead Press — Empty Bar (20 kg × 5)'
+      'Next: Overhead press — Empty bar (20 kg × 5)'
     );
-    expect(plan.ctaLabel).toBe('Continue to Overhead Press');
+    expect(plan.ctaLabel).toBe('Continue to Overhead press');
     expect(plan.nextPlatesPerSideKg).toEqual([]);
+
+    const separate = buildStationShiftPlan({
+      fromLiftId: 'bench-press',
+      toLiftId: 'overhead-press',
+      fromWeightKg: 20,
+      toWeightKg: 20,
+      environment: 'separate-station',
+    });
+    expect(
+      separate.steps.some((step) => step.text === 'Move to press station')
+    ).toBe(true);
+    expect(
+      separate.steps.some((step) => /Clear flat bench from rack/.test(step.text))
+    ).toBe(false);
+  });
+
+  it('describes per-side plates without double-counting pairs', () => {
+    expect(describePlatesPerSide([20, 5])).toBe('20 kg and 5 kg plates');
+    expect(describePlatesPerSide([20])).toBe('20 kg plate');
+    expect(describePlatesPerSide([])).toBe('no plates');
   });
 });
