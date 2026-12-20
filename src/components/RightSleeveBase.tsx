@@ -59,13 +59,14 @@ export const RIGHT_SLEEVE_COLORS: Record<'light' | 'dark', RightSleeveColors> =
   {
     light: {
       shaft: '#94A3B8',
-      flange: '#64748B',
+      // The shoulder flange is part of the bar steel, not a collar lock.
+      flange: '#94A3B8',
       sleeve: '#CBD5E1',
       outline: '#12161A',
     },
     dark: {
       shaft: '#475569',
-      flange: '#94A3B8',
+      flange: '#475569',
       sleeve: '#334155',
       outline: '#F8FAFC',
     },
@@ -84,7 +85,8 @@ export interface RightSleeveBaseProps {
 /**
  * Shared right-sleeve barbell silhouette: thinner inner shaft on the left,
  * shoulder flange in the middle, thicker open loadable sleeve on the right.
- * Screen 2 layers plates and the collar lock inside as children.
+ * The flange shares the bar steel color so it does not read as a second collar;
+ * Screen 2 layers plates and the single end collar lock inside as children.
  */
 export function RightSleeveBase({
   geometry,

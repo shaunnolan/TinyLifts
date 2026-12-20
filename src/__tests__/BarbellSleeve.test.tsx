@@ -32,6 +32,46 @@ async function renderSleeve(
   );
 }
 
+function resolvedColor(value: unknown): unknown {
+  if (typeof value === 'object' && value !== null && 'payload' in value) {
+    return (value as { payload: unknown }).payload;
+  }
+  return value;
+}
+
+interface JsonNode {
+  props?: Record<string, any>;
+  children?: unknown;
+}
+
+function collectNodesByFill(
+  tree: unknown,
+  expectedFill: ReturnType<typeof processColor>
+): JsonNode[] {
+  const matches: JsonNode[] = [];
+  const visit = (node: unknown) => {
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    if (!node || typeof node !== 'object') {
+      return;
+    }
+    const element = node as JsonNode;
+    if (
+      element.props &&
+      resolvedColor(element.props.fill) === expectedFill
+    ) {
+      matches.push(element);
+    }
+    if (element.children !== undefined) {
+      visit(element.children);
+    }
+  };
+  visit(tree);
+  return matches;
+}
+
 describe('BarbellSleeve', () => {
   afterEach(() => {
     jest.restoreAllMocks();
@@ -154,6 +194,40 @@ describe('BarbellSleeve', () => {
         expect(Number(plate.props.strokeWidth)).toBeGreaterThanOrEqual(1);
         expect(Number(plate.props.strokeWidth)).toBeLessThanOrEqual(1.5);
       }
+    }
+  );
+
+  it.each([
+    ['light', '#94A3B8', '#64748B'],
+    ['dark', '#475569', '#94A3B8'],
+  ] as const)(
+    'renders a single distinct collar lock with a bar-steel shoulder flange in %s theme',
+    async (theme, barColor, collarColor) => {
+      const plan = solvePlateLoading({
+        targetWeightKg: 75,
+        currentPlatesPerSideKg: [20, 10, 5],
+      });
+      const screen = await renderSleeve(plan, theme, {
+        reduceMotion: true,
+      });
+
+      const shaft = screen.getByTestId('barbell-shaft');
+      const flange = screen.getByTestId('barbell-flange');
+      const collar = screen.getByTestId('barbell-collar');
+
+      expect(resolvedColor(shaft.props.fill)).toBe(processColor(barColor));
+      expect(resolvedColor(flange.props.fill)).toBe(processColor(barColor));
+      expect(resolvedColor(collar.props.fill)).toBe(processColor(collarColor));
+      expect(resolvedColor(flange.props.fill)).not.toBe(
+        resolvedColor(collar.props.fill)
+      );
+
+      const collarNodes = collectNodesByFill(
+        screen.toJSON(),
+        processColor(collarColor)
+      );
+      expect(collarNodes).toHaveLength(1);
+      expect(collarNodes[0].props?.testID).toBe('barbell-collar');
     }
   );
 
