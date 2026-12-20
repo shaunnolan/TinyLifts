@@ -84,7 +84,7 @@ export const BATTERY_META: Record<BatteryLevel, BatteryMeta> = {
     segments: 1,
     caption: '1 lift • ~10m',
     estimatedMinutes: 10,
-    detail: 'Low Battery: 1 top work set. Go home guilt-free.',
+    detail: 'Low Battery: 1 top work set, guilt-free.',
   },
   half: {
     level: 'half',
@@ -92,7 +92,7 @@ export const BATTERY_META: Record<BatteryLevel, BatteryMeta> = {
     segments: 2,
     caption: '3×5 • ~25m',
     estimatedMinutes: 25,
-    detail: 'Half Battery: Reduced volume across planned lifts. Half the fatigue.',
+    detail: 'Half Battery: Reduced volume, half the fatigue.',
   },
   full: {
     level: 'full',
@@ -100,7 +100,7 @@ export const BATTERY_META: Record<BatteryLevel, BatteryMeta> = {
     segments: 4,
     caption: '5×5 • ~50m',
     estimatedMinutes: 50,
-    detail: 'Full Battery: Full program across planned lifts.',
+    detail: 'Full Battery: Full program, standard volume.',
   },
 };
 

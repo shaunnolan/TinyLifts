@@ -114,18 +114,23 @@ function stacksMatch(
   );
 }
 
-function formatPlateWeights(plates: readonly number[]): string {
+function formatPlateWeights(
+  plates: readonly number[],
+  preserveOrder = false
+): string {
   const counts = new Map<number, number>();
   for (const plate of plates) {
     counts.set(plate, (counts.get(plate) ?? 0) + 1);
   }
-  const parts = [...counts.entries()]
-    .sort((a, b) => b[0] - a[0])
-    .map(([weight, count]) =>
-      count > 1
-        ? `${formatWeightKg(weight)} kg × ${count}`
-        : `${formatWeightKg(weight)} kg`
-    );
+  const entries = [...counts.entries()];
+  if (!preserveOrder) {
+    entries.sort((a, b) => b[0] - a[0]);
+  }
+  const parts = entries.map(([weight, count]) =>
+    count > 1
+      ? `${formatWeightKg(weight)} kg × ${count}`
+      : `${formatWeightKg(weight)} kg`
+  );
 
   if (parts.length === 1) {
     return parts[0];
@@ -140,6 +145,23 @@ export function describePlatesPerSide(plates: readonly number[]): string {
   }
   const weights = formatPlateWeights(plates);
   return plates.length === 1 ? `${weights} plate` : `${weights} plates`;
+}
+
+/**
+ * Describes an inside -> outside stack in physical removal order
+ * (outermost first): e.g. [20, 5] -> "5 kg and 20 kg plates".
+ */
+export function describePlatesForUnload(
+  platesInsideToOutside: readonly number[]
+): string {
+  if (platesInsideToOutside.length === 0) {
+    return 'no plates';
+  }
+  const removalOrder = [...platesInsideToOutside].reverse();
+  const weights = formatPlateWeights(removalOrder, true);
+  return removalOrder.length === 1
+    ? `${weights} plate`
+    : `${weights} plates`;
 }
 
 function describeGroundBarPlates(plates: readonly number[]): string {
@@ -289,16 +311,16 @@ function buildSteps(params: {
       const platesToRemove = targetIsEmpty
         ? currentPlates
         : platePlan.toRemove.length > 0
-          ? platePlan.toRemove
+          ? [...platePlan.toRemove].reverse()
           : currentPlates;
       steps.push({
         id: 'unload',
         kind: 'unload',
         text: targetIsEmpty
-          ? `Remove all plates: slide off the ${describePlatesPerSide(
+          ? `Remove all plates: slide off the ${describePlatesForUnload(
               platesToRemove
-            )} per side · return heavy plates to tree`
-          : `Remove heavy plates: slide off the ${describePlatesPerSide(
+            )} per side · return plates to tree`
+          : `Remove heavy plates: slide off the ${describePlatesForUnload(
               platesToRemove
             )} per side · return plates to tree`,
       });
@@ -341,7 +363,7 @@ function buildSteps(params: {
       steps.push({
         id: 'unload',
         kind: 'unload',
-        text: `Unload rack bar completely: remove the ${describePlatesPerSide(
+        text: `Unload rack bar completely: remove the ${describePlatesForUnload(
           currentPlates
         )} per side · leave station tidy`,
       });
@@ -372,9 +394,9 @@ function buildSteps(params: {
       steps.push({
         id: 'target',
         kind: 'check',
-        text: `Next target: ${toName} empty bar (${formatWeightKg(
+        text: `Next target: ${toName} empty bar (${nextReps} reps × ${formatWeightKg(
           achievedWeightKg
-        )} kg × ${nextReps}) · set up ground bar empty`,
+        )} kg) · set up ground bar empty`,
       });
     } else {
       steps.push({
@@ -394,7 +416,7 @@ function buildSteps(params: {
       steps.push({
         id: 'unload',
         kind: 'unload',
-        text: `Remove all plates: slide off the ${describePlatesPerSide(
+        text: `Remove all plates: slide off the ${describePlatesForUnload(
           currentPlates
         )} per side · strip bench bar to empty (${formatWeightKg(
           barWeightKg
@@ -540,12 +562,12 @@ export function buildStationShiftPlan(
 
   const achievedWeightKg = platePlan.achievedWeightKg;
   const statusLine = nextIsEmptyBar
-    ? `Next: ${toLiftName} — Empty bar (${formatWeightKg(
+    ? `Next: ${toLiftName} — Empty bar (${nextReps} reps × ${formatWeightKg(
         achievedWeightKg
-      )} kg × ${nextReps})`
-    : `Next: ${toLiftName} — ${formatWeightKg(
+      )} kg)`
+    : `Next: ${toLiftName} — ${nextReps} reps × ${formatWeightKg(
         achievedWeightKg
-      )} kg × ${nextReps} reps`;
+      )} kg`;
 
   return {
     scenario,

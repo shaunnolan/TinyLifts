@@ -148,11 +148,11 @@ describe('Station Shift flow', () => {
 
     expect(screen.getByText('Roll flat bench into rack')).toBeTruthy();
     expect(
-      screen.getByText('Remove all plates: slide off the 20 kg and 5 kg plates per side · return heavy plates to tree')
+      screen.getByText('Remove all plates: slide off the 5 kg and 20 kg plates per side · return plates to tree')
     ).toBeTruthy();
     expect(screen.queryByText(/pairs per side/i)).toBeNull();
     expect(
-      screen.getByText('Next: Bench press — Empty bar (20 kg × 5)')
+      screen.getByText('Next: Bench press — Empty bar (5 reps × 20 kg)')
     ).toBeTruthy();
     expect(screen.getByText('Bar is empty (20 kg) and ready.')).toBeTruthy();
     expect(screen.queryByText(/Bar stack synced/i)).toBeNull();
@@ -241,7 +241,7 @@ describe('Station Shift flow', () => {
       screen.getByText('Keep plates loaded (weight matches next target).')
     ).toBeTruthy();
     expect(screen.getByText('Move to barbell row station')).toBeTruthy();
-    expect(screen.getByText('Next: Barbell row — 40 kg × 5 reps')).toBeTruthy();
+    expect(screen.getByText('Next: Barbell row — 5 reps × 40 kg')).toBeTruthy();
     expect(screen.queryByTestId('station-next-subtext')).toBeNull();
     expect(screen.queryByText(/Keep current plates on/)).toBeNull();
     expect(screen.queryByText(/Bar stack synced/i)).toBeNull();
@@ -259,6 +259,25 @@ describe('Station Shift flow', () => {
     expect(screen.getByText('Barbell Row • Work set 1 of 5')).toBeTruthy();
     expect(screen.getByText('5 reps × 40 kg')).toBeTruthy();
     expect(screen.getByTestId('active-barbell-sleeve')).toBeTruthy();
+
+    // The active sleeve after a station shift reuses the right-facing base
+    // with the plate stack on the right and one outer-end collar lock.
+    const shaft = screen.getByTestId('barbell-shaft');
+    const flange = screen.getByTestId('barbell-flange');
+    const sleeve = screen.getByTestId('barbell-sleeve');
+    const plate = screen.getByTestId('plate-rect-keep-0');
+    const collar = screen.getByTestId('barbell-collar');
+    expect(Number(shaft.props.x)).toBeLessThan(Number(flange.props.x));
+    expect(Number(flange.props.x)).toBeLessThan(Number(sleeve.props.x));
+    expect(Number(plate.props.x)).toBeGreaterThan(Number(sleeve.props.x));
+    const collarX =
+      typeof collar.props.x === 'number'
+        ? collar.props.x
+        : (collar.props.x.__getValue() as number);
+    expect(collarX).toBeGreaterThan(
+      Number(plate.props.x) + Number(plate.props.width)
+    );
+    expect(screen.getAllByTestId('barbell-collar')).toHaveLength(1);
   });
 
   it('never mentions a bench for Squat to Overhead Press transitions', async () => {
@@ -284,7 +303,7 @@ describe('Station Shift flow', () => {
     expect(screen.queryByText(/Roll flat bench/i)).toBeNull();
     expect(screen.queryByText(/Clear flat bench/i)).toBeNull();
     expect(
-      screen.getByText('Next: Overhead press — Empty bar (20 kg × 5)')
+      screen.getByText('Next: Overhead press — Empty bar (5 reps × 20 kg)')
     ).toBeTruthy();
     expect(screen.getByText('Bar is empty (20 kg) and ready.')).toBeTruthy();
     expect(screen.getByText('Continue to Overhead press')).toBeTruthy();
@@ -292,7 +311,7 @@ describe('Station Shift flow', () => {
     await fireEvent.press(screen.getByTestId('station-env-separate-station'));
     expect(screen.getByText('Move to press station')).toBeTruthy();
     expect(screen.queryByText(/bench/i)).toBeNull();
-    expect(screen.getByText('Next: Overhead press — Empty bar (20 kg × 5)')).toBeTruthy();
+    expect(screen.getByText('Next: Overhead press — Empty bar (5 reps × 20 kg)')).toBeTruthy();
   });
 
   it('uses neutral badges, pill, and banner in dark theme while reserving emerald for CTA and selected toggle', async () => {

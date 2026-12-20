@@ -26,7 +26,7 @@ Chosen for its warm, humanist-geometric curves, approachable posture, and high r
 
 | Token | Size | Weight | Line Height | Tracking | Typical Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `display-1` | 44px | 800 (ExtraBold) | 1.1 | -0.02em | Primary oversized numeric or target displays (`5 Reps × 70 kg`) |
+| `display-1` | 44px | 800 (ExtraBold) | 1.1 | -0.02em | Primary oversized numeric or target displays (`5 reps × 70 kg`) |
 | `display-timer` | 44px | 700 (Bold) | 1.1 | 0.00em | Rest timer countdown display (`02:14`) |
 | `h1` | 28px | 800 (ExtraBold) | 1.2 | -0.01em | Screen titles, app wordmark (`TINY LIFTS`) |
 | `h2` | 20px | 700 (Bold) | 1.3 | -0.01em | Section headers, primary card titles (`Squat — Empty Bar`) |
@@ -114,7 +114,10 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Visual States:**
   * **Selected:** `Selected Tint` background, `Selected Border` (`1.5px`), bold primary text, and a small green check badge.
   * **Unselected:** Subtle border (`1px`), muted proportional battery icon, and `caption` metadata (`1 Lift • ~10m`, `3×5 • ~25m`, `5×5 • ~50m`).
-* **Active Detail Strip:** A dedicated full-width helper banner immediately below the row explaining the selection: `✓ Low Battery: 1 top work set. Go home guilt-free.`
+* **Active Detail Strip:** A dedicated full-width helper banner immediately below the row explaining the selection. Keep all three detail strings compact and parallel so each stays on one line at the same strip height (no downward shift when switching options):
+  * `✓ Low Battery: 1 top work set, guilt-free.`
+  * `✓ Half Battery: Reduced volume, half the fatigue.`
+  * `✓ Full Battery: Full program, standard volume.`
 
 ### 5.3. The Empty Bar Contract Card
 * **Layout:** Centered or prominent card in the primary viewport on launch.
@@ -136,7 +139,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Elements:** Countdown timer `0:45` in tabular numbers, supportive text: *"Weights are loaded. Catch your breath before Set 1."*, and a secondary button: `Skip to Set`.
 
 ### 5.6. Active Set View & Neutral Rep Grid
-* **Focal Number:** `display-1` (`5 Reps × 70 kg`), sitting directly above `Work Set • Target: 5 clean reps`.
+* **Focal Number:** `display-1` (`5 reps × 70 kg`), sitting directly above `Work Set • Target: 5 clean reps`.
 * **Stable Action Footer:** Keep the primary action in a fixed footer outside the scrollable set content so it never moves between sets or exercises. One deliberate tap must always advance the set; the button must not require a second tap.
 * **The Touch Grid:**
   * Primary full-width button `DONE — 5 REPS` (Emerald, `52px` height).
@@ -165,7 +168,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Step-by-step cards:**
   * **Step number badges:** Uniform neutral circles (`28px–32px`) using Canvas Background (`#EEF1F3` / `#0D1115`) with a `1px` `Border / Separator` outline (`#DDE3E8` / `#26303B`) and `Primary Ink` (`#12161A` / `#F8FAFC`) tabular numerals (`tabular-nums`). Never split step numbers across amber and emerald, and avoid white text on `#F59E0B`.
   * **Step type micro-label:** Quiet `body-sm` label with optional monochrome directional symbol so meaning never relies on color alone (e.g., `− Unload`, `↕ Adjust`, `Setup`).
-* **Next-lift summary card:** Quiet neutral card displaying the next target (e.g., `Next: Overhead press — Empty bar (20 kg × 5)`) with plain gym-floor subtext only when helpful (no internal state jargon).
+* **Next-lift summary card:** Quiet neutral card displaying the next target (e.g., `Next: Overhead press — Empty bar (5 reps × 20 kg)`) with plain gym-floor subtext only when helpful (no internal state jargon).
 * **Primary CTA:** Full-width emerald button (`#10B981`, `52px` height), sentence case (e.g., `Continue to Overhead press`).
 
 ### 5.9. Screen 5: Session complete & "Banked" payoff
@@ -207,7 +210,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### 5.12. Android Home Screen Widget (Object Permanence)
 * **Visual Styling:** Compact 2x2 or 4x1 card matching system design.
-* **Content:** App brand `TINY LIFTS`, immediate next physical action: `Next: Squat — Empty Bar (20 kg × 5 reps)`, and a single large action button: `Start`.
+* **Content:** App brand `TINY LIFTS`, immediate next physical action: `Next: Squat — Empty Bar (5 reps × 20 kg)`, and a single large action button: `Start`.
 
 ---
 

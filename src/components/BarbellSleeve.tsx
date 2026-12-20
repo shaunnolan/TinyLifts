@@ -9,7 +9,7 @@ import {
 import { useTheme } from '../theme/ThemeProvider';
 import { typography } from '../theme/tokens';
 import {
-  PLATE_SLEEVE_GEOMETRY,
+  EMPTY_BAR_SLEEVE_GEOMETRY,
   RightSleeveBase,
 } from './RightSleeveBase';
 import { AppText } from './ui';
@@ -21,15 +21,23 @@ export const PLATE_SLIDE_EASING = Easing.bezier(0.16, 1, 0.3, 1);
 export const COLLAR_SETTLE_EASING = Easing.out(Easing.back(1.8));
 export const PLATE_OUTLINE_WIDTH = 1.25;
 
-const VIEWBOX_WIDTH = PLATE_SLEEVE_GEOMETRY.viewBoxWidth;
-const VIEWBOX_HEIGHT = PLATE_SLEEVE_GEOMETRY.viewBoxHeight;
-const CENTER_Y = PLATE_SLEEVE_GEOMETRY.centerY;
-const PLATE_START_X = 78;
-const MAX_PLATE_AREA_WIDTH = 234;
+const GEOMETRY = EMPTY_BAR_SLEEVE_GEOMETRY;
+const VIEWBOX_WIDTH = GEOMETRY.viewBoxWidth;
+const VIEWBOX_HEIGHT = GEOMETRY.viewBoxHeight;
+const CENTER_Y = GEOMETRY.centerY;
+const FLANGE_X = GEOMETRY.shaftX + GEOMETRY.shaftWidth;
+const SLEEVE_X = FLANGE_X + GEOMETRY.flangeWidth;
+const SLEEVE_END_X = SLEEVE_X + GEOMETRY.sleeveWidth;
+// Plates sit on the right-hand loadable sleeve, starting just outside the
+// flange, with room reserved for the collar lock at the outer end.
+const PLATE_START_X = SLEEVE_X + 2;
+const COLLAR_WIDTH = 12;
+const COLLAR_GAP = 3;
+const MAX_PLATE_AREA_WIDTH =
+  SLEEVE_END_X - COLLAR_WIDTH - COLLAR_GAP - PLATE_START_X;
 const PLATE_BASE_WIDTH = 20;
 const PLATE_WIDTH_PER_KG = 0.9;
-const SLIDE_DISTANCE = 30;
-const COLLAR_WIDTH = 12;
+const SLIDE_DISTANCE = 20;
 const BADGE_RADIUS = 7;
 const LABEL_WIDTH = 48;
 
@@ -158,7 +166,7 @@ export function BarbellSleeve({
       ? targetLayout[targetLayout.length - 1].x +
         targetLayout[targetLayout.length - 1].width
       : PLATE_START_X;
-  const targetCollarX = targetEndX + 3;
+  const targetCollarX = targetEndX + COLLAR_GAP;
 
   const collarX = useRef(new Animated.Value(targetCollarX)).current;
   const previousCollarXRef = useRef(targetCollarX);
@@ -298,7 +306,7 @@ export function BarbellSleeve({
     symbol: '+' | '-'
   ) => {
     const badgeCx = plate.x + plate.width - 3;
-    const badgeCy = Math.max(12, plate.y + 1);
+    const badgeCy = Math.max(8, plate.y + 1);
     const badgeCxAnimated = progress.interpolate({
       inputRange: [0, 1],
       outputRange:
@@ -350,10 +358,11 @@ export function BarbellSleeve({
         }}
       >
         <RightSleeveBase
-          geometry={PLATE_SLEEVE_GEOMETRY}
+          geometry={GEOMETRY}
           colors={{
             shaft: palette.bar,
-            flange: palette.collar,
+            // Match the bar steel; only the end collar lock uses collar color.
+            flange: palette.bar,
             sleeve: palette.sleeve,
             outline: palette.outline,
           }}

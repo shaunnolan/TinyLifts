@@ -1,5 +1,6 @@
 import {
   buildStationShiftPlan,
+  describePlatesForUnload,
   describePlatesPerSide,
 } from '../program/stationShift';
 
@@ -20,7 +21,7 @@ describe('Station Shift scenarios', () => {
       plan.steps.some(
         (step) =>
           step.text ===
-          'Remove all plates: slide off the 20 kg and 5 kg plates per side · return heavy plates to tree'
+          'Remove all plates: slide off the 5 kg and 20 kg plates per side · return plates to tree'
       )
     ).toBe(true);
     expect(
@@ -44,7 +45,7 @@ describe('Station Shift scenarios', () => {
       plan.steps.some((step) => /pairs per side/i.test(step.text))
     ).toBe(false);
     expect(plan.statusLine).toBe(
-      'Next: Bench press — Empty bar (20 kg × 5)'
+      'Next: Bench press — Empty bar (5 reps × 20 kg)'
     );
     expect(plan.ctaLabel).toBe('Continue to Bench press');
     expect(plan.nextPlatesPerSideKg).toEqual([]);
@@ -96,7 +97,7 @@ describe('Station Shift scenarios', () => {
       expect(plan.steps.some((step) => /bench/i.test(step.text))).toBe(false);
       expect(plan.steps.some((step) => step.kind === 'load')).toBe(false);
       expect(plan.statusLine).toBe(
-        'Next: Overhead press — Empty bar (20 kg × 5)'
+        'Next: Overhead press — Empty bar (5 reps × 20 kg)'
       );
       expect(plan.ctaLabel).toBe('Continue to Overhead press');
     }
@@ -115,7 +116,7 @@ describe('Station Shift scenarios', () => {
     expect(plan.directive).toBe('Transition to ground platform.');
     expect(
       plan.steps.some((step) =>
-        /Unload rack bar completely: remove the 20 kg and 5 kg plates per side/.test(
+        /Unload rack bar completely: remove the 5 kg and 20 kg plates per side/.test(
           step.text
         )
       )
@@ -137,7 +138,7 @@ describe('Station Shift scenarios', () => {
       false
     );
     expect(plan.nextPlatesPerSideKg).toEqual([20]);
-    expect(plan.statusLine).toBe('Next: Deadlift — 60 kg × 5 reps');
+    expect(plan.statusLine).toBe('Next: Deadlift — 5 reps × 60 kg');
   });
 
   it('builds a Direct Transfer / Re-use plan without a redundant Load card', () => {
@@ -164,7 +165,7 @@ describe('Station Shift scenarios', () => {
       plan.steps.some((step) => step.text === 'Set J-cups to #9, safeties to #5')
     ).toBe(true);
     expect(plan.nextPlatesPerSideKg).toEqual([10]);
-    expect(plan.statusLine).toBe('Next: Barbell row — 40 kg × 5 reps');
+    expect(plan.statusLine).toBe('Next: Barbell row — 5 reps × 40 kg');
     expect(plan.ctaLabel).toBe('Continue to Barbell row');
   });
 
@@ -221,7 +222,7 @@ describe('Station Shift scenarios', () => {
     ).toBe(true);
     expect(plan.steps.some((step) => step.kind === 'load')).toBe(false);
     expect(plan.statusLine).toBe(
-      'Next: Overhead press — Empty bar (20 kg × 5)'
+      'Next: Overhead press — Empty bar (5 reps × 20 kg)'
     );
     expect(plan.ctaLabel).toBe('Continue to Overhead press');
     expect(plan.nextPlatesPerSideKg).toEqual([]);
@@ -241,9 +242,84 @@ describe('Station Shift scenarios', () => {
     ).toBe(false);
   });
 
+  it('writes the empty-bar ground-platform target as reps × weight', () => {
+    const plan = buildStationShiftPlan({
+      fromLiftId: 'squat',
+      toLiftId: 'deadlift',
+      fromWeightKg: 70,
+      toWeightKg: 20,
+      environment: 'same-rack',
+      nextReps: 5,
+    });
+
+    expect(plan.scenario).toBe('floor-platform');
+    expect(
+      plan.steps.some(
+        (step) =>
+          step.text ===
+          'Next target: Deadlift empty bar (5 reps × 20 kg) · set up ground bar empty'
+      )
+    ).toBe(true);
+    expect(plan.statusLine).toBe(
+      'Next: Deadlift — Empty bar (5 reps × 20 kg)'
+    );
+  });
+
   it('describes per-side plates without double-counting pairs', () => {
     expect(describePlatesPerSide([20, 5])).toBe('20 kg and 5 kg plates');
     expect(describePlatesPerSide([20])).toBe('20 kg plate');
     expect(describePlatesPerSide([])).toBe('no plates');
+  });
+
+  it('lists [20, 5] unload plates in physical outer-to-inner order', () => {
+    expect(describePlatesForUnload([20, 5])).toBe('5 kg and 20 kg plates');
+
+    const weightDrop = buildStationShiftPlan({
+      fromLiftId: 'squat',
+      toLiftId: 'bench-press',
+      fromWeightKg: 70,
+      fromPlatesPerSideKg: [20, 5],
+      toWeightKg: 20,
+      environment: 'same-rack',
+    });
+    expect(
+      weightDrop.steps.find((step) => step.id === 'unload')?.text
+    ).toBe(
+      'Remove all plates: slide off the 5 kg and 20 kg plates per side · return plates to tree'
+    );
+
+    const floorPlatform = buildStationShiftPlan({
+      fromLiftId: 'squat',
+      toLiftId: 'deadlift',
+      fromWeightKg: 70,
+      fromPlatesPerSideKg: [20, 5],
+      toWeightKg: 60,
+      environment: 'same-rack',
+    });
+    expect(
+      floorPlatform.steps.find((step) => step.id === 'unload')?.text
+    ).toBe(
+      'Unload rack bar completely: remove the 5 kg and 20 kg plates per side · leave station tidy'
+    );
+
+    const benchToPress = buildStationShiftPlan({
+      fromLiftId: 'bench-press',
+      toLiftId: 'overhead-press',
+      fromWeightKg: 70,
+      fromPlatesPerSideKg: [20, 5],
+      toWeightKg: 20,
+      environment: 'same-rack',
+    });
+    expect(benchToPress.steps.find((step) => step.id === 'unload')?.text).toBe(
+      'Remove all plates: slide off the 5 kg and 20 kg plates per side · strip bench bar to empty (20 kg)'
+    );
+  });
+
+  it('keeps singular and duplicate plate wording natural when unloading', () => {
+    expect(describePlatesForUnload([20])).toBe('20 kg plate');
+    expect(describePlatesForUnload([20, 20, 5])).toBe(
+      '5 kg and 20 kg × 2 plates'
+    );
+    expect(describePlatesForUnload([])).toBe('no plates');
   });
 });
