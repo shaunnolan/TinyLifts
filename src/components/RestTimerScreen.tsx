@@ -1,0 +1,279 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
+import { buildDeltaPreview } from '../rest/deltaPreview';
+import {
+  formatRestTime,
+  getRestElapsedMs,
+  getRestProgress,
+  getRestRemainingMs,
+  getRestSnack,
+  getRestStage,
+  isRestSnackVisible,
+  isSingleCueDue,
+  SINGLE_CUE_BODY,
+  SINGLE_CUE_HEADLINE,
+  SINGLE_CUE_SUBTEXT,
+} from '../rest/restTimer';
+import { CUE_MODE_META } from '../rest/restCueConfig';
+import { triggerSingleCue } from '../rest/restCueFeedback';
+import { getCurrentPlannedSet } from '../program/programEngine';
+import {
+  selectSessionPlan,
+  useSessionStore,
+} from '../store/sessionStore';
+import { usePreferencesStore } from '../store/preferencesStore';
+import { useTheme } from '../theme/ThemeProvider';
+import { fontFamilies, radii, spacing } from '../theme/tokens';
+import { AppText, ScreenContainer, StatusPill, SurfaceCard } from './ui';
+import { CueModeToggle } from './CueModeToggle';
+
+const TICK_INTERVAL_MS = 250;
+
+export function RestTimerScreen() {
+  const { colors } = useTheme();
+  const {
+    programId,
+    workoutId,
+    battery,
+    targetWeightKg,
+    completedSets,
+    restEndsAt,
+    restCuePlayed,
+    finishRest,
+    markRestCuePlayed,
+  } = useSessionStore();
+  const cueMode = usePreferencesStore((state) => state.cueMode);
+  const [now, setNow] = useState(() => Date.now());
+
+  const plan = useMemo(
+    () => selectSessionPlan({ programId, workoutId, battery }),
+    [programId, workoutId, battery]
+  );
+  const upcomingSet = useMemo(
+    () => getCurrentPlannedSet(plan, completedSets),
+    [plan, completedSets]
+  );
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNow(Date.now());
+    }, TICK_INTERVAL_MS);
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        // Recompute from the saved wall-clock end timestamp after unlock.
+        setNow(Date.now());
+      }
+    });
+    return () => {
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!restEndsAt) {
+      return;
+    }
+    setNow(Date.now());
+  }, [restEndsAt]);
+
+  const remainingMs = restEndsAt
+    ? getRestRemainingMs(restEndsAt, now)
+    : 0;
+  const elapsedMs = getRestElapsedMs(remainingMs);
+  const stage = getRestStage(remainingMs);
+  const progress = getRestProgress(remainingMs);
+
+  const deltaPreview = useMemo(() => {
+    if (!upcomingSet) {
+      return null;
+    }
+    return buildDeltaPreview({
+      upcomingSet,
+      setNumber: completedSets.length + 1,
+      currentWeightKg: targetWeightKg,
+      nextWeightKg: targetWeightKg,
+    });
+  }, [upcomingSet, completedSets.length, targetWeightKg]);
+
+  useEffect(() => {
+    if (remainingMs <= 0) {
+      // The 0:00 transition is strictly silent: no haptics, audio, or flash.
+      finishRest();
+      return;
+    }
+    if (isSingleCueDue(remainingMs) && !restCuePlayed) {
+      markRestCuePlayed();
+      void triggerSingleCue(cueMode);
+    }
+  }, [
+    remainingMs,
+    restCuePlayed,
+    cueMode,
+    finishRest,
+    markRestCuePlayed,
+  ]);
+
+  if (!upcomingSet || !deltaPreview) {
+    return null;
+  }
+
+  const snack = getRestSnack(elapsedMs);
+
+  return (
+    <ScreenContainer testID="rest-timer-screen">
+      <View style={styles.topRow}>
+        <StatusPill
+          label={`Rest • Next: ${upcomingSet.liftName}`}
+          accent
+        />
+        <CueModeToggle />
+      </View>
+
+      {isRestSnackVisible(remainingMs) ? (
+        <View testID="rest-snack-card">
+          <SurfaceCard compact style={styles.snackCard}>
+            <AppText
+              testID="rest-snack"
+              variant="body-sm"
+              color="primary"
+              style={styles.snackText}
+            >
+              {`💡 ${snack}`}
+            </AppText>
+          </SurfaceCard>
+        </View>
+      ) : null}
+
+      <SurfaceCard>
+        <View style={styles.timerCard}>
+          <AppText
+            testID="rest-timer-display"
+            variant="display-timer"
+            tabular
+            style={styles.timerText}
+          >
+            {formatRestTime(remainingMs)}
+          </AppText>
+          <View
+            testID="rest-progress-track"
+            style={[
+              styles.progressTrack,
+              { backgroundColor: colors.border },
+            ]}
+          >
+            <View
+              testID="rest-progress-bar"
+              style={[
+                styles.progressFill,
+                {
+                  backgroundColor: colors.accentPrimary,
+                  width: `${Math.round(progress * 100)}%`,
+                },
+              ]}
+            />
+          </View>
+          <AppText variant="body-sm" color="secondary">
+            Rest and reset. No rush.
+          </AppText>
+        </View>
+      </SurfaceCard>
+
+      <View testID="delta-preview">
+        <SurfaceCard>
+          <View style={styles.stack}>
+            <AppText variant="caption" color="secondary">
+              Delta preview
+            </AppText>
+            <AppText variant="body-lg" color="primary">
+              {deltaPreview.title}
+            </AppText>
+            <AppText
+              testID="delta-preview-instruction"
+              variant="body-md"
+              color="secondary"
+              accessibilityLabel={deltaPreview.accessibilityLabel}
+            >
+              {deltaPreview.instruction}
+            </AppText>
+            {deltaPreview.roundedNote ? (
+              <AppText variant="caption" color="muted">
+                {deltaPreview.roundedNote}
+              </AppText>
+            ) : null}
+          </View>
+        </SurfaceCard>
+      </View>
+
+      {stage === 'single-cue' ? (
+        <View testID="single-cue-alert">
+          <SurfaceCard selected style={styles.cueCard}>
+            <View
+              accessible
+              accessibilityLabel={`${SINGLE_CUE_HEADLINE}. ${SINGLE_CUE_BODY}`}
+              style={styles.stack}
+            >
+              <AppText variant="h2" color="primary">
+                {SINGLE_CUE_HEADLINE}
+              </AppText>
+              <AppText variant="body-lg" color="primary">
+                {SINGLE_CUE_BODY}
+              </AppText>
+              <AppText variant="body-sm" color="secondary">
+                {SINGLE_CUE_SUBTEXT}
+              </AppText>
+              <AppText variant="caption" color="accent">
+                {`${CUE_MODE_META[cueMode].label} · ${
+                  cueMode === 'off'
+                    ? 'silent cue'
+                    : 'single cue sent'
+                }`}
+              </AppText>
+            </View>
+          </SurfaceCard>
+        </View>
+      ) : null}
+    </ScreenContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  timerCard: {
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 6,
+  },
+  timerText: {
+    fontFamily: fontFamilies.bold,
+  },
+  progressTrack: {
+    width: '100%',
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  stack: {
+    gap: 6,
+  },
+  snackCard: {
+    borderColor: 'transparent',
+  },
+  snackText: {
+    textAlign: 'center',
+  },
+  cueCard: {
+    borderWidth: 1.5,
+    borderRadius: radii.card,
+    padding: spacing.cardPadding,
+  },
+});

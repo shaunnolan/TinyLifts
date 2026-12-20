@@ -9,8 +9,9 @@ import {
   SessionPlan,
   WorkoutId,
 } from '../program/programEngine';
+import { REST_DURATION_MS } from '../rest/restTimer';
 
-export type SmokePhase = 'launch' | 'active' | 'banked';
+export type SmokePhase = 'launch' | 'active' | 'rest' | 'banked';
 
 export const runwaySteps = [
   { id: 'water', label: 'Water', accessibilityLabel: 'Water bottle filled' },
@@ -31,8 +32,14 @@ export interface SessionStoreState {
   completedSets: CompletedSetRecord[];
   completedRunwaySteps: RunwayStepId[];
   runwayExpanded: boolean;
+  /** Wall-clock end timestamp for the current rest interval. */
+  restEndsAt: number | null;
+  /** Whether the 00:30 single cue already fired for this rest interval. */
+  restCuePlayed: boolean;
   startEmptyBar: () => void;
   completeCurrentSet: () => void;
+  finishRest: () => void;
+  markRestCuePlayed: () => void;
   setBattery: (battery: BatteryLevel) => void;
   toggleRunwayStep: (step: RunwayStepId) => void;
   toggleRunwayExpanded: () => void;
@@ -57,11 +64,15 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   completedSets: [],
   completedRunwaySteps: [],
   runwayExpanded: false,
+  restEndsAt: null,
+  restCuePlayed: false,
 
   startEmptyBar: () =>
     set({
       phase: 'active',
       completedSets: [],
+      restEndsAt: null,
+      restCuePlayed: false,
     }),
 
   completeCurrentSet: () =>
@@ -91,11 +102,38 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         return {
           completedSets,
           phase: 'banked',
+          restEndsAt: null,
+          restCuePlayed: false,
           sessionsBanked: state.sessionsBanked + 1,
         };
       }
 
-      return { completedSets };
+      return {
+        completedSets,
+        phase: 'rest',
+        restEndsAt: Date.now() + REST_DURATION_MS,
+        restCuePlayed: false,
+      };
+    }),
+
+  finishRest: () =>
+    set((state) => {
+      if (state.phase !== 'rest') {
+        return state;
+      }
+      return {
+        phase: 'active',
+        restEndsAt: null,
+        restCuePlayed: false,
+      };
+    }),
+
+  markRestCuePlayed: () =>
+    set((state) => {
+      if (state.phase !== 'rest' || state.restCuePlayed) {
+        return state;
+      }
+      return { restCuePlayed: true };
     }),
 
   // Battery is chosen once on Launch. Once a session starts, ignore attempts
@@ -122,6 +160,8 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       }
       return {
         phase: 'banked',
+        restEndsAt: null,
+        restCuePlayed: false,
         sessionsBanked: state.sessionsBanked + 1,
       };
     }),
@@ -132,6 +172,8 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       completedSets: [],
       completedRunwaySteps: [],
       runwayExpanded: false,
+      restEndsAt: null,
+      restCuePlayed: false,
       workoutId:
         state.phase === 'banked'
           ? nextWorkoutId(state.workoutId)

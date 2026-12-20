@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import { useSessionStore } from '../store/sessionStore';
@@ -30,6 +30,8 @@ describe('Empty Bar smoke path', () => {
       targetWeightKg: 20,
       sessionsBanked: 0,
       completedSets: [],
+      restEndsAt: null,
+      restCuePlayed: false,
     });
   });
 
@@ -47,6 +49,12 @@ describe('Empty Bar smoke path', () => {
     expect(getByText('Squat • Warm-up • Set 1 of 1')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
+
+    // Rest timer sits between sets; finish it quietly to reach the next set.
+    expect(getByTestId('rest-timer-screen')).toBeTruthy();
+    await act(async () => {
+      useSessionStore.getState().finishRest();
+    });
 
     // The Empty Bar contract allows banking immediately after the first set.
     expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();

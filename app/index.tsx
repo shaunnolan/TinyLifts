@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BatterySelector } from '../src/components/BatterySelector';
+import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
+import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
 import {
   AppText,
@@ -102,7 +104,10 @@ function ActiveSetScreen() {
         </View>
       }
     >
-      <StatusPill label={`${plan.programName} • Workout ${workoutId}`} />
+      <View style={styles.topRow}>
+        <StatusPill label={`${plan.programName} • Workout ${workoutId}`} />
+        <CueModeToggle />
+      </View>
 
       <SurfaceCard>
         <View style={styles.cardStack}>
@@ -183,6 +188,10 @@ export default function EmptyBarSmokeScreen() {
     return <ActiveSetScreen />;
   }
 
+  if (phase === 'rest') {
+    return <RestTimerScreen />;
+  }
+
   if (phase === 'banked') {
     return <BankedScreen />;
   }
@@ -194,7 +203,10 @@ export default function EmptyBarSmokeScreen() {
   return (
     <ScreenContainer testID="launch-screen">
       <View style={styles.header}>
-        <StatusPill label={`${plan.programName} • Workout ${workoutId}`} />
+        <View style={styles.topRow}>
+          <StatusPill label={`${plan.programName} • Workout ${workoutId}`} />
+          <CueModeToggle />
+        </View>
         <AppText variant="h1">Tiny Lifts</AppText>
         <AppText variant="body-md" color="secondary">
           Welcome back. Zero pressure today.
@@ -233,6 +245,12 @@ export default function EmptyBarSmokeScreen() {
 const styles = StyleSheet.create({
   header: {
     gap: 6,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   cardStack: {
     gap: 10,

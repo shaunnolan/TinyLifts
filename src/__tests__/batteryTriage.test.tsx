@@ -29,6 +29,8 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     targetWeightKg: 20,
     sessionsBanked: 0,
     completedSets: [],
+    restEndsAt: null,
+    restCuePlayed: false,
     ...overrides,
   });
 }
@@ -106,6 +108,10 @@ describe('Battery Level triage', () => {
     expect(queryByText(/battery level/i)).toBeNull();
 
     await fireEvent.press(getByTestId('done-reps-button'));
+    expect(getByTestId('rest-timer-screen')).toBeTruthy();
+    await act(async () => {
+      useSessionStore.getState().finishRest();
+    });
     expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
 
     // Even a programmatic battery change mid-session is ignored.
