@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, within } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import {
@@ -41,6 +41,8 @@ function setLaunchState(
     targetWeightKg: 20,
     sessionsBanked: 0,
     completedSets: [],
+    restEndsAt: null,
+    restCuePlayed: false,
   });
 }
 
@@ -87,6 +89,11 @@ describe('Done button flow', () => {
           expect(useSessionStore.getState().completedSets).toHaveLength(
             completedBefore + 1
           );
+          expect(useSessionStore.getState().phase).toBe('rest');
+          expect(getByTestId('rest-timer-screen')).toBeTruthy();
+          await act(async () => {
+            useSessionStore.getState().finishRest();
+          });
           expect(useSessionStore.getState().phase).toBe('active');
         }
       }

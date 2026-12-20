@@ -36,6 +36,8 @@ function resetStore() {
     completedSets: [],
     completedRunwaySteps: [],
     runwayExpanded: false,
+    restEndsAt: null,
+    restCuePlayed: false,
   });
 }
 
@@ -159,6 +161,10 @@ describe('2-Minute Runway prep pill', () => {
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
     await fireEvent.press(getByTestId('done-reps-button'));
+    expect(getByTestId('rest-timer-screen')).toBeTruthy();
+    await act(async () => {
+      useSessionStore.getState().finishRest();
+    });
     await fireEvent.press(getByTestId('bank-today-button'));
     expect(getByTestId('banked-screen')).toBeTruthy();
 
