@@ -1,5 +1,6 @@
 import {
   buildStationShiftPlan,
+  describePlatesForUnload,
   describePlatesPerSide,
 } from '../program/stationShift';
 
@@ -245,5 +246,14 @@ describe('Station Shift scenarios', () => {
     expect(describePlatesPerSide([20, 5])).toBe('20 kg and 5 kg plates');
     expect(describePlatesPerSide([20])).toBe('20 kg plate');
     expect(describePlatesPerSide([])).toBe('no plates');
+  });
+
+  it('describes unload plates in physical outer-to-inner order', () => {
+    expect(describePlatesForUnload([20, 5])).toBe('5 kg and 20 kg plates');
+    expect(describePlatesForUnload([20])).toBe('20 kg plate');
+    expect(describePlatesForUnload([20, 20, 5])).toBe(
+      '5 kg and 20 kg × 2 plates'
+    );
+    expect(describePlatesForUnload([])).toBe('no plates');
   });
 });

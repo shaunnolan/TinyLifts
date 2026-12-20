@@ -114,18 +114,23 @@ function stacksMatch(
   );
 }
 
-function formatPlateWeights(plates: readonly number[]): string {
+function formatPlateWeights(
+  plates: readonly number[],
+  preserveOrder = false
+): string {
   const counts = new Map<number, number>();
   for (const plate of plates) {
     counts.set(plate, (counts.get(plate) ?? 0) + 1);
   }
-  const parts = [...counts.entries()]
-    .sort((a, b) => b[0] - a[0])
-    .map(([weight, count]) =>
-      count > 1
-        ? `${formatWeightKg(weight)} kg × ${count}`
-        : `${formatWeightKg(weight)} kg`
-    );
+  const entries = [...counts.entries()];
+  if (!preserveOrder) {
+    entries.sort((a, b) => b[0] - a[0]);
+  }
+  const parts = entries.map(([weight, count]) =>
+    count > 1
+      ? `${formatWeightKg(weight)} kg × ${count}`
+      : `${formatWeightKg(weight)} kg`
+  );
 
   if (parts.length === 1) {
     return parts[0];
@@ -140,6 +145,23 @@ export function describePlatesPerSide(plates: readonly number[]): string {
   }
   const weights = formatPlateWeights(plates);
   return plates.length === 1 ? `${weights} plate` : `${weights} plates`;
+}
+
+/**
+ * Describes an inside -> outside stack in physical removal order
+ * (outermost first): e.g. [20, 5] -> "5 kg and 20 kg plates".
+ */
+export function describePlatesForUnload(
+  platesInsideToOutside: readonly number[]
+): string {
+  if (platesInsideToOutside.length === 0) {
+    return 'no plates';
+  }
+  const removalOrder = [...platesInsideToOutside].reverse();
+  const weights = formatPlateWeights(removalOrder, true);
+  return removalOrder.length === 1
+    ? `${weights} plate`
+    : `${weights} plates`;
 }
 
 function describeGroundBarPlates(plates: readonly number[]): string {
