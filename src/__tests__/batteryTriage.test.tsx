@@ -1,9 +1,12 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
+import { BATTERY_META, BATTERY_ORDER } from '../program/programEngine';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
+import { typography } from '../theme/tokens';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -59,7 +62,7 @@ describe('Battery Level triage', () => {
 
     expect(getByTestId('battery-detail-strip')).toBeTruthy();
     expect(
-      getByText('Full Battery: Full program across planned lifts.')
+      getByText('Full Battery: Full program, standard volume.')
     ).toBeTruthy();
 
     // Empty Bar contract card stays present alongside the battery selector.
@@ -83,13 +86,53 @@ describe('Battery Level triage', () => {
       getByTestId('battery-option-full').props.accessibilityState
     ).toMatchObject({ selected: false });
     expect(getByTestId('battery-check-low')).toBeTruthy();
-    expect(getByText('Low Battery: 1 top work set. Go home guilt-free.')).toBeTruthy();
+    expect(
+      getByText('Low Battery: 1 top work set, guilt-free.')
+    ).toBeTruthy();
     expect(useSessionStore.getState().battery).toBe('low');
 
     await fireEvent.press(getByTestId('battery-option-half'));
-    expect(getByText(/Half Battery: Reduced volume/)).toBeTruthy();
+    expect(
+      getByText('Half Battery: Reduced volume, half the fatigue.')
+    ).toBeTruthy();
     expect(getByTestId('battery-check-half')).toBeTruthy();
     expect(useSessionStore.getState().battery).toBe('half');
+  });
+
+  it('keeps battery detail copy compact, single-line, and parallel across all three levels', () => {
+    const details = BATTERY_ORDER.map((level) => BATTERY_META[level].detail);
+
+    for (const level of BATTERY_ORDER) {
+      const meta = BATTERY_META[level];
+
+      expect(meta.detail.startsWith(`${meta.label}: `)).toBe(true);
+      expect(meta.detail).not.toMatch(/[\r\n]/);
+      expect(meta.detail.length).toBeLessThanOrEqual(48);
+      expect(meta.caption).not.toMatch(/[\r\n]/);
+      expect(meta.caption.length).toBeLessThanOrEqual(16);
+    }
+
+    const lengths = details.map((detail) => detail.length);
+    expect(Math.max(...lengths) - Math.min(...lengths)).toBeLessThanOrEqual(8);
+
+    expect(BATTERY_META.low.detail).toMatch(/1 top work set.*guilt-free/i);
+    expect(BATTERY_META.half.detail).toMatch(/reduced volume.*fatigue/i);
+    expect(BATTERY_META.full.detail).toMatch(/full program/i);
+  });
+
+  it('keeps the detail strip at a stable one-line height for every level', async () => {
+    const { getByTestId, getByText } = await renderScreen();
+    const expectedMinHeight = typography['body-sm'].lineHeight + 20;
+
+    for (const level of BATTERY_ORDER) {
+      await fireEvent.press(getByTestId(`battery-option-${level}`));
+
+      expect(getByText(BATTERY_META[level].detail)).toBeTruthy();
+      const strip = getByTestId('battery-detail-strip');
+      expect(StyleSheet.flatten(strip.props.style).minHeight).toBe(
+        expectedMinHeight
+      );
+    }
   });
 
   it('keeps the Active Set screen free of energy check-ins and ignores mid-session battery changes', async () => {
