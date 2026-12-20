@@ -139,6 +139,58 @@ describe('Right-sleeve barbell base', () => {
     expect(getAllByTestId('barbell-collar')).toHaveLength(1);
   });
 
+  it('reuses the exact empty-bar base geometry for the loaded sleeve', async () => {
+    const empty = await renderThemed(<EmptyBarSleeve weightKg={20} />);
+    const baseIds = ['barbell-shaft', 'barbell-flange', 'barbell-sleeve'];
+    const emptyBase = baseIds.map((id) => {
+      const props = empty.getByTestId(id).props;
+      return {
+        id,
+        x: props.x,
+        y: props.y,
+        width: props.width,
+        height: props.height,
+      };
+    });
+    await cleanup();
+
+    const plan = solvePlateLoading({
+      targetWeightKg: 75,
+      currentPlatesPerSideKg: [20, 10, 5],
+    });
+    const loaded = await renderThemed(
+      <BarbellSleeve plan={plan} reduceMotion />
+    );
+    for (const expected of emptyBase) {
+      const props = loaded.getByTestId(expected.id).props;
+      expect({
+        id: expected.id,
+        x: props.x,
+        y: props.y,
+        width: props.width,
+        height: props.height,
+      }).toEqual(expected);
+    }
+
+    const sleeve = loaded.getByTestId('barbell-sleeve');
+    const sleeveEnd = Number(sleeve.props.x) + Number(sleeve.props.width);
+    const plateIds = [
+      'plate-rect-keep-0',
+      'plate-rect-add-1',
+      'plate-rect-add-2',
+    ];
+    for (const id of plateIds) {
+      const plate = loaded.getByTestId(id);
+      const x = animatedX(plate);
+      expect(x).toBeGreaterThan(Number(sleeve.props.x));
+      expect(x + Number(plate.props.width)).toBeLessThanOrEqual(sleeveEnd);
+    }
+    const collar = loaded.getByTestId('barbell-collar');
+    expect(animatedX(collar) + Number(collar.props.width)).toBeLessThanOrEqual(
+      sleeveEnd
+    );
+  });
+
   it.each(['light', 'dark'] as const)(
     'renders the shoulder flange in bar steel with one collar lock in %s theme',
     async (theme) => {

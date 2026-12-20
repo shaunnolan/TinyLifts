@@ -32,21 +32,11 @@ export const EMPTY_BAR_SLEEVE_GEOMETRY: RightSleeveGeometry = {
 };
 
 /**
- * Screen 2: same right-sleeve silhouette, with a longer sleeve so the LIFO
- * plate stack has room while keeping the inner shaft on the left.
+ * Screen 2 uses the exact same right-sleeve base as Screen 1; plates stack on
+ * the right-hand loadable sleeve rather than changing the bar silhouette.
  */
-export const PLATE_SLEEVE_GEOMETRY: RightSleeveGeometry = {
-  viewBoxWidth: 360,
-  viewBoxHeight: 84,
-  centerY: 42,
-  shaftX: 8,
-  shaftWidth: 52,
-  shaftHeight: 10,
-  flangeWidth: 10,
-  flangeHeight: 26,
-  sleeveWidth: 278,
-  sleeveHeight: 18,
-};
+export const PLATE_SLEEVE_GEOMETRY: RightSleeveGeometry =
+  EMPTY_BAR_SLEEVE_GEOMETRY;
 
 export interface RightSleeveColors {
   shaft: string;
