@@ -9,6 +9,7 @@ import { formatWeightKg } from '../solver/plateSolver';
 import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { fontFamilies, radii, spacing, touchTargets } from '../theme/tokens';
+import { CueModeToggle } from './CueModeToggle';
 import {
   AppText,
   PrimaryButton,
@@ -75,10 +76,13 @@ export function StationShiftScreen() {
         </View>
       }
     >
-      <StatusPill
-        testID="station-context-pill"
-        label={`Station shift • ${plan.fromLiftName} → ${plan.toLiftName}`}
-      />
+      <View style={styles.topRow}>
+        <StatusPill
+          testID="station-context-pill"
+          label={`Station shift • ${plan.fromLiftName} → ${plan.toLiftName}`}
+        />
+        <CueModeToggle />
+      </View>
       <AppText variant="h1">{plan.header}</AppText>
 
       <SurfaceCard compact>
@@ -208,6 +212,12 @@ const styles = StyleSheet.create({
   actions: {
     gap: 8,
     marginTop: 4,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   envBlock: {
     gap: 8,

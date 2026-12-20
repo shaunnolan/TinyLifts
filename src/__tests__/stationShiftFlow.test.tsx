@@ -46,6 +46,8 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     stationEnvironment: 'same-rack',
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    restEndsAt: null,
+    restCuePlayed: false,
     ...overrides,
   });
 }
@@ -97,6 +99,7 @@ describe('Station Shift flow', () => {
     expect(screen.getByText('Station shift • Squat → Bench press')).toBeTruthy();
     expect(flattenedStyle(pill).borderColor).toBe(lightPalette.border);
     expect(flattenedStyle(pill).backgroundColor).toBe(lightPalette.card);
+    expect(screen.getByTestId('cue-mode-toggle')).toBeTruthy();
     expect(screen.getByText('Moving from Squat to Bench press')).toBeTruthy();
 
     // Environment toggle stays neutral when unselected; selected uses subtle
