@@ -39,10 +39,14 @@ function setLaunchState(
     workoutId,
     battery,
     targetWeightKg: 20,
+    liftWeights: {},
     sessionsBanked: 0,
     completedSets: [],
     restEndsAt: null,
     restCuePlayed: false,
+    stationEnvironment: 'same-rack',
+    pendingStationShift: null,
+    loadedPlatesPerSideKg: [],
   });
 }
 
@@ -89,11 +93,20 @@ describe('Done button flow', () => {
           expect(useSessionStore.getState().completedSets).toHaveLength(
             completedBefore + 1
           );
-          expect(useSessionStore.getState().phase).toBe('rest');
-          expect(getByTestId('rest-timer-screen')).toBeTruthy();
-          await act(async () => {
-            useSessionStore.getState().finishRest();
-          });
+          const nextSet = sets[index + 1];
+          if (nextSet.liftId !== set.liftId) {
+            expect(useSessionStore.getState().phase).toBe('stationShift');
+            expect(getByTestId('station-shift-screen')).toBeTruthy();
+            await fireEvent.press(
+              getByTestId('continue-station-shift-button')
+            );
+          } else {
+            expect(useSessionStore.getState().phase).toBe('rest');
+            expect(getByTestId('rest-timer-screen')).toBeTruthy();
+            await act(async () => {
+              useSessionStore.getState().finishRest();
+            });
+          }
           expect(useSessionStore.getState().phase).toBe('active');
         }
       }

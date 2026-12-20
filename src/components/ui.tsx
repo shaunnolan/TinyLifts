@@ -102,16 +102,19 @@ export function SurfaceCard({
   selected = false,
   compact = false,
   style,
+  testID,
 }: {
   children: React.ReactNode;
   selected?: boolean;
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
 }) {
   const { colors } = useTheme();
 
   return (
     <View
+      testID={testID}
       style={[
         {
           backgroundColor: selected ? colors.selectedTint : colors.card,
@@ -223,14 +226,17 @@ export function QuietButton({
 export function StatusPill({
   label,
   accent = false,
+  testID,
 }: {
   label: string;
   accent?: boolean;
+  testID?: string;
 }) {
   const { colors } = useTheme();
 
   return (
     <View
+      testID={testID}
       style={[
         styles.statusPill,
         {
