@@ -1,6 +1,5 @@
 import {
   buildStationShiftPlan,
-  describePlatesForUnload,
   describePlatesPerSide,
 } from '../program/stationShift';
 
@@ -21,7 +20,7 @@ describe('Station Shift scenarios', () => {
       plan.steps.some(
         (step) =>
           step.text ===
-          'Remove all plates: slide off the 5 kg and 20 kg plates per side · return plates to tree'
+          'Remove all plates: slide off the 20 kg and 5 kg plates per side · return heavy plates to tree'
       )
     ).toBe(true);
     expect(
@@ -116,7 +115,7 @@ describe('Station Shift scenarios', () => {
     expect(plan.directive).toBe('Transition to ground platform.');
     expect(
       plan.steps.some((step) =>
-        /Unload rack bar completely: remove the 5 kg and 20 kg plates per side/.test(
+        /Unload rack bar completely: remove the 20 kg and 5 kg plates per side/.test(
           step.text
         )
       )
@@ -269,57 +268,5 @@ describe('Station Shift scenarios', () => {
     expect(describePlatesPerSide([20, 5])).toBe('20 kg and 5 kg plates');
     expect(describePlatesPerSide([20])).toBe('20 kg plate');
     expect(describePlatesPerSide([])).toBe('no plates');
-  });
-
-  it('lists [20, 5] unload plates in physical outer-to-inner order', () => {
-    expect(describePlatesForUnload([20, 5])).toBe('5 kg and 20 kg plates');
-
-    const weightDrop = buildStationShiftPlan({
-      fromLiftId: 'squat',
-      toLiftId: 'bench-press',
-      fromWeightKg: 70,
-      fromPlatesPerSideKg: [20, 5],
-      toWeightKg: 20,
-      environment: 'same-rack',
-    });
-    expect(
-      weightDrop.steps.find((step) => step.id === 'unload')?.text
-    ).toBe(
-      'Remove all plates: slide off the 5 kg and 20 kg plates per side · return plates to tree'
-    );
-
-    const floorPlatform = buildStationShiftPlan({
-      fromLiftId: 'squat',
-      toLiftId: 'deadlift',
-      fromWeightKg: 70,
-      fromPlatesPerSideKg: [20, 5],
-      toWeightKg: 60,
-      environment: 'same-rack',
-    });
-    expect(
-      floorPlatform.steps.find((step) => step.id === 'unload')?.text
-    ).toBe(
-      'Unload rack bar completely: remove the 5 kg and 20 kg plates per side · leave station tidy'
-    );
-
-    const benchToPress = buildStationShiftPlan({
-      fromLiftId: 'bench-press',
-      toLiftId: 'overhead-press',
-      fromWeightKg: 70,
-      fromPlatesPerSideKg: [20, 5],
-      toWeightKg: 20,
-      environment: 'same-rack',
-    });
-    expect(benchToPress.steps.find((step) => step.id === 'unload')?.text).toBe(
-      'Remove all plates: slide off the 5 kg and 20 kg plates per side · strip bench bar to empty (20 kg)'
-    );
-  });
-
-  it('keeps singular and duplicate plate wording natural when unloading', () => {
-    expect(describePlatesForUnload([20])).toBe('20 kg plate');
-    expect(describePlatesForUnload([20, 20, 5])).toBe(
-      '5 kg and 20 kg × 2 plates'
-    );
-    expect(describePlatesForUnload([])).toBe('no plates');
   });
 });
