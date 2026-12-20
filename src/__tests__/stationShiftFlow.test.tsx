@@ -151,10 +151,11 @@ describe('Station Shift flow', () => {
       screen.getByText('Remove all plates: slide off the 5 kg and 20 kg plates per side · return plates to tree')
     ).toBeTruthy();
     expect(screen.queryByText(/pairs per side/i)).toBeNull();
-    expect(
-      screen.getByText('Next: Bench press — Empty bar (5 reps × 20 kg)')
-    ).toBeTruthy();
-    expect(screen.getByText('Bar is empty (20 kg) and ready.')).toBeTruthy();
+    expect(screen.getByTestId('station-next-status').props.children).toBe(
+      'Next: Bench press — Empty bar (5 reps × 20 kg)'
+    );
+    expect(screen.queryByTestId('station-next-subtext')).toBeNull();
+    expect(screen.queryByText('Bar is empty (20 kg) and ready.')).toBeNull();
     expect(screen.queryByText(/Bar stack synced/i)).toBeNull();
     expect(
       screen.getByTestId('continue-station-shift-button')
@@ -283,10 +284,11 @@ describe('Station Shift flow', () => {
     expect(screen.queryByText(/bench/i)).toBeNull();
     expect(screen.queryByText(/Roll flat bench/i)).toBeNull();
     expect(screen.queryByText(/Clear flat bench/i)).toBeNull();
-    expect(
-      screen.getByText('Next: Overhead press — Empty bar (5 reps × 20 kg)')
-    ).toBeTruthy();
-    expect(screen.getByText('Bar is empty (20 kg) and ready.')).toBeTruthy();
+    expect(screen.getByTestId('station-next-status').props.children).toBe(
+      'Next: Overhead press — Empty bar (5 reps × 20 kg)'
+    );
+    expect(screen.queryByTestId('station-next-subtext')).toBeNull();
+    expect(screen.queryByText('Bar is empty (20 kg) and ready.')).toBeNull();
     expect(screen.getByText('Continue to Overhead press')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('station-env-separate-station'));
