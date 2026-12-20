@@ -67,7 +67,7 @@ export function NotificationPreferencesCard() {
             </AppText>
           </View>
           <AppText variant="body-sm" color="muted">
-            {expanded ? '▴' : '▾'}
+            {expanded ? '⌃' : '⌄'}
           </AppText>
         </Pressable>
 
