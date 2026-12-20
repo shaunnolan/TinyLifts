@@ -18,6 +18,7 @@ import {
   SurfaceCard,
 } from '../src/components/ui';
 import { useNotificationLifecycle } from '../src/hooks/useNotificationLifecycle';
+import { useWidgetIntegration } from '../src/hooks/useWidgetIntegration';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { radii } from '../src/theme/tokens';
 import { formatCarryoverSummary } from '../src/ledger/ledgerMath';
@@ -212,6 +213,7 @@ function BankedScreen() {
 
 export default function EmptyBarSmokeScreen() {
   useNotificationLifecycle();
+  useWidgetIntegration();
   const {
     phase,
     programId,
