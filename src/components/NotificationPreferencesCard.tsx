@@ -1,0 +1,179 @@
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  TRANSITION_ANCHORS,
+  TRANSITION_ANCHOR_LIST,
+} from '../notifications/notificationCopy';
+import { useNotificationPreferencesStore } from '../store/notificationPreferencesStore';
+import { useTheme } from '../theme/ThemeProvider';
+import { radii, spacing, touchTargets } from '../theme/tokens';
+import { AppText, SurfaceCard } from './ui';
+
+const REENGAGEMENT_LABEL = 'Gentle check-in';
+const REENGAGEMENT_DESCRIPTION =
+  'A quiet hello after a few quiet days. No catch-up needed.';
+
+export function NotificationPreferencesCard() {
+  const { colors } = useTheme();
+  const anchors = useNotificationPreferencesStore((state) => state.anchors);
+  const reengagement = useNotificationPreferencesStore(
+    (state) => state.reengagement
+  );
+  const setTransitionAnchorEnabled = useNotificationPreferencesStore(
+    (state) => state.setTransitionAnchorEnabled
+  );
+  const setReengagementEnabled = useNotificationPreferencesStore(
+    (state) => state.setReengagementEnabled
+  );
+  const [expanded, setExpanded] = useState(false);
+
+  const enabledCount =
+    TRANSITION_ANCHOR_LIST.filter((anchor) => anchors[anchor.id]).length +
+    (reengagement ? 1 : 0);
+  const summary = enabledCount > 0 ? `${enabledCount} on` : 'Off';
+
+  const chipStyle = (selected: boolean) => [
+    styles.option,
+    {
+      backgroundColor: selected ? colors.selectedTint : colors.surfaceTint,
+      borderColor: selected ? colors.selectedBorder : colors.border,
+      borderWidth: selected ? 1.5 : 1,
+    },
+  ];
+
+  return (
+    <SurfaceCard compact testID="notification-preferences-card">
+      <View style={styles.stack}>
+        <Pressable
+          testID="notification-preferences-toggle"
+          accessibilityRole="button"
+          accessibilityLabel={`Gentle reminders, ${summary}`}
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded((value) => !value)}
+          style={({ pressed }) => [
+            styles.header,
+            {
+              borderColor: colors.border,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <View style={styles.headerCopy}>
+            <AppText variant="body-sm" color="secondary">
+              Gentle reminders (optional)
+            </AppText>
+            <AppText variant="caption" color="muted">
+              {summary}
+            </AppText>
+          </View>
+          <AppText variant="body-sm" color="muted">
+            {expanded ? '▴' : '▾'}
+          </AppText>
+        </Pressable>
+
+        {expanded ? (
+          <View testID="notification-preferences-body" style={styles.body}>
+            <AppText variant="caption" color="muted">
+              Tied to your routine. Zero pressure, no counts.
+            </AppText>
+
+            {TRANSITION_ANCHOR_LIST.map((anchor) => {
+              const checked = anchors[anchor.id];
+              return (
+                <Pressable
+                  key={anchor.id}
+                  testID={`notification-anchor-${anchor.id}`}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={TRANSITION_ANCHORS[anchor.id].label}
+                  accessibilityState={{ checked }}
+                  onPress={() =>
+                    void setTransitionAnchorEnabled(anchor.id, !checked)
+                  }
+                  style={({ pressed }) => [
+                    ...chipStyle(checked),
+                    { opacity: pressed ? 0.85 : 1 },
+                  ]}
+                >
+                  <View style={styles.optionCopy}>
+                    <AppText variant="body-md" color="primary">
+                      {anchor.label}
+                    </AppText>
+                    <AppText variant="caption" color="secondary">
+                      {anchor.description}
+                    </AppText>
+                  </View>
+                  {checked ? (
+                    <AppText variant="body-sm" color="accent">
+                      ✓
+                    </AppText>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+
+            <Pressable
+              testID="notification-reengagement-toggle"
+              accessibilityRole="checkbox"
+              accessibilityLabel={REENGAGEMENT_LABEL}
+              accessibilityState={{ checked: reengagement }}
+              onPress={() => void setReengagementEnabled(!reengagement)}
+              style={({ pressed }) => [
+                ...chipStyle(reengagement),
+                { opacity: pressed ? 0.85 : 1 },
+              ]}
+            >
+              <View style={styles.optionCopy}>
+                <AppText variant="body-md" color="primary">
+                  {REENGAGEMENT_LABEL}
+                </AppText>
+                <AppText variant="caption" color="secondary">
+                  {REENGAGEMENT_DESCRIPTION}
+                </AppText>
+              </View>
+              {reengagement ? (
+                <AppText variant="body-sm" color="accent">
+                  ✓
+                </AppText>
+              ) : null}
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+    </SurfaceCard>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: {
+    gap: spacing.sectionGap,
+  },
+  header: {
+    minHeight: touchTargets.min,
+    borderRadius: radii.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  headerCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  body: {
+    gap: 8,
+  },
+  option: {
+    minHeight: touchTargets.min,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.cardPaddingCompact,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  optionCopy: {
+    flex: 1,
+    gap: 2,
+  },
+});
