@@ -32,7 +32,7 @@ export function GovernorCard({ enabled, onToggle }: GovernorCardProps) {
           🔒
         </AppText>
         <AppText variant="body-md" color="primary" style={styles.title}>
-          1 Safe Bonus Exercise (3 min max)
+          1 safe bonus exercise (3 min max)
         </AppText>
       </View>
 

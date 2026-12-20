@@ -14,9 +14,9 @@ import {
 import { AppText } from '../ui';
 
 export interface EffortLoggerProps {
-  effort: EffortLevel;
+  effort: EffortLevel | null;
   note: string;
-  onSelectEffort: (effort: EffortLevel) => void;
+  onSelectEffort: (effort: EffortLevel | null) => void;
   onChangeNote: (note: string) => void;
 }
 
@@ -30,7 +30,11 @@ export function EffortLogger({
 
   return (
     <View style={styles.container} testID="effort-logger">
-      <AppText variant="body-md" color="primary">
+      <AppText
+        variant="body-md"
+        color="primary"
+        style={styles.questionLabel}
+      >
         How did it feel today?
       </AppText>
 
@@ -44,7 +48,9 @@ export function EffortLogger({
               accessibilityRole="button"
               accessibilityLabel={`${option.label} effort`}
               accessibilityState={{ selected }}
-              onPress={() => onSelectEffort(option.id)}
+              onPress={() =>
+                onSelectEffort(selected ? null : option.id)
+              }
               style={({ pressed }) => [
                 styles.chip,
                 {
@@ -83,11 +89,10 @@ export function EffortLogger({
         placeholderTextColor={colors.inkMuted}
         value={note}
         onChangeText={onChangeNote}
-        multiline
         style={[
           styles.noteInput,
           {
-            backgroundColor: colors.surfaceTint,
+            backgroundColor: colors.card,
             borderColor: colors.border,
             color: colors.inkPrimary,
           },
@@ -100,6 +105,9 @@ export function EffortLogger({
 const styles = StyleSheet.create({
   container: {
     gap: 8,
+  },
+  questionLabel: {
+    fontFamily: fontFamilies.semibold,
   },
   chipRow: {
     flexDirection: 'row',
@@ -127,6 +135,5 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.regular,
     fontSize: 14,
     lineHeight: 20,
-    textAlignVertical: 'top',
   },
 });

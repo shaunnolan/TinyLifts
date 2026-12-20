@@ -1,11 +1,16 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import {
   EffortLevel,
   formatCarryoverSummary,
 } from '../../ledger/ledgerMath';
 import { useTheme } from '../../theme/ThemeProvider';
-import { radii, spacing } from '../../theme/tokens';
+import {
+  fontFamilies,
+  radii,
+  spacing,
+} from '../../theme/tokens';
 import { AppText } from '../ui';
 
 export interface ForwardMomentumBridgeCardProps {
@@ -16,12 +21,14 @@ export interface ForwardMomentumBridgeCardProps {
 
 export function ForwardMomentumBridgeCard({
   nextUpLabel,
-  previousEffort,
-  previousNote,
+  previousEffort = null,
+  previousNote = '',
 }: ForwardMomentumBridgeCardProps) {
-  const { colors, mode } = useTheme();
-  const ribbonColor =
-    mode === 'light' ? colors.accentPrimary : colors.selectedBorder;
+  const { colors } = useTheme();
+  const carryoverSummary = formatCarryoverSummary(
+    previousEffort,
+    previousNote
+  );
 
   return (
     <View
@@ -29,19 +36,24 @@ export function ForwardMomentumBridgeCard({
       style={[
         styles.card,
         {
-          backgroundColor: colors.surfaceTint,
+          backgroundColor: colors.card,
           borderColor: colors.border,
         },
       ]}
     >
       <View style={styles.row}>
-        <View
-          style={[styles.bookmarkRibbon, { backgroundColor: ribbonColor }]}
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-        />
+        <View testID="bookmark-icon">
+          <Svg width={14} height={18} viewBox="0 0 14 18">
+            <Path d="M1 1h12v15l-6-3-6 3z" fill={colors.inkSecondary} />
+          </Svg>
+        </View>
         <View style={styles.copy}>
-          <AppText variant="body-md" color="primary" testID="next-up-label">
+          <AppText
+            variant="body-md"
+            color="primary"
+            style={styles.nextUpLabel}
+            testID="next-up-label"
+          >
             {nextUpLabel}
           </AppText>
           <AppText
@@ -49,17 +61,17 @@ export function ForwardMomentumBridgeCard({
             variant="body-sm"
             color="secondary"
           >
-            Your spot is saved. No friction when you return.
+            Your spot is saved.
           </AppText>
         </View>
       </View>
 
-      {previousEffort ? (
+      {carryoverSummary ? (
         <View
           style={[
             styles.carryover,
             {
-              backgroundColor: colors.card,
+              backgroundColor: colors.surfaceTint,
               borderColor: colors.border,
             },
           ]}
@@ -72,7 +84,7 @@ export function ForwardMomentumBridgeCard({
             variant="body-sm"
             color="primary"
           >
-            {formatCarryoverSummary(previousEffort, previousNote ?? '')}
+            {carryoverSummary}
           </AppText>
         </View>
       ) : null}
@@ -84,22 +96,20 @@ const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
     borderRadius: radii.card,
-    padding: spacing.cardPadding,
-    gap: 10,
+    padding: spacing.cardPaddingCompact,
+    gap: 8,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
   },
-  bookmarkRibbon: {
-    width: 8,
-    height: 30,
-    borderRadius: 2,
-  },
   copy: {
     flex: 1,
-    gap: 4,
+    gap: 2,
+  },
+  nextUpLabel: {
+    fontFamily: fontFamilies.semibold,
   },
   carryover: {
     borderWidth: 1,

@@ -1,12 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FeedbackMuteToggle } from './FeedbackMuteToggle';
-import { DopamineSnackCard } from './sessionComplete/DopamineSnackCard';
+import { BankedHeroCard } from './sessionComplete/BankedHeroCard';
 import { EffortLogger } from './sessionComplete/EffortLogger';
 import { ForwardMomentumBridgeCard } from './sessionComplete/ForwardMomentumBridgeCard';
 import { GovernorCard } from './sessionComplete/GovernorCard';
-import { LifetimeLedgerCard } from './sessionComplete/LifetimeLedgerCard';
-import { VaultLockCard } from './sessionComplete/VaultLockCard';
 import {
   PrimaryButton,
   AppText,
@@ -18,13 +16,11 @@ import { pickDopamineSnack } from '../ledger/dopamineSnacks';
 import {
   buildNextUp,
   computeBankedKg,
-  formatVaultDetails,
-  formatVaultSessionLabel,
-  sessionPrimaryLiftName,
-  totalCompletedReps,
 } from '../ledger/ledgerMath';
 import { BATTERY_META } from '../program/programEngine';
 import { useSessionStore } from '../store/sessionStore';
+import { useTheme } from '../theme/ThemeProvider';
+import { spacing } from '../theme/tokens';
 
 export interface SessionCompleteScreenProps {
   /** Optional RNG override for deterministic snack tests. */
@@ -34,6 +30,7 @@ export interface SessionCompleteScreenProps {
 export function SessionCompleteScreen({
   random,
 }: SessionCompleteScreenProps = {}) {
+  const { colors } = useTheme();
   const {
     programId,
     workoutId,
@@ -53,7 +50,7 @@ export function SessionCompleteScreen({
     resetToLaunch,
   } = useSessionStore();
 
-  const [snack] = useState(() => pickDopamineSnack(random));
+  const [affirmation] = useState(() => pickDopamineSnack(random));
   const payoffPlayed = useRef(false);
 
   useEffect(() => {
@@ -66,28 +63,31 @@ export function SessionCompleteScreen({
     });
   }, []);
 
-  const liftName = useMemo(
+  const effectiveCompletedSets = useMemo(
     () =>
-      sessionPrimaryLiftName(
-        programId,
-        workoutId,
-        battery,
-        completedSets
-      ),
-    [programId, workoutId, battery, completedSets]
+      completedSets.length > 0
+        ? completedSets
+        : lastSession?.completedSets ?? [],
+    [completedSets, lastSession]
   );
 
   const addedKg = useMemo(
     () =>
-      completedSets.length > 0
-        ? computeBankedKg(completedSets, targetWeightKg)
+      effectiveCompletedSets.length > 0
+        ? computeBankedKg(effectiveCompletedSets, targetWeightKg)
         : lastSession?.addedKg ?? 0,
-    [completedSets, targetWeightKg, lastSession]
+    [effectiveCompletedSets, targetWeightKg, lastSession]
   );
 
-  const nextUpLabel = useMemo(
-    () => buildNextUp(programId, workoutId).label,
-    [programId, workoutId]
+  const nextUp = useMemo(
+    () =>
+      buildNextUp(
+        programId,
+        workoutId,
+        effectiveCompletedSets,
+        battery
+      ),
+    [programId, workoutId, effectiveCompletedSets, battery]
   );
 
   const previousSession =
@@ -95,18 +95,23 @@ export function SessionCompleteScreen({
       ? sessionHistory[sessionHistory.length - 2]
       : null;
 
-  const sessionLabel = formatVaultSessionLabel(liftName, battery);
-  const details = formatVaultDetails(completedSets, targetWeightKg);
-  const repsCount = totalCompletedReps(completedSets);
-
   return (
     <ScreenContainer
       testID="banked-screen"
       footer={
-        <View style={styles.actions}>
+        <View
+          testID="session-complete-footer"
+          style={[
+            styles.footer,
+            {
+              backgroundColor: colors.canvas,
+              borderTopColor: colors.border,
+            },
+          ]}
+        >
           <PrimaryButton
             testID="return-home-button"
-            label="BANK WORKOUT & CLOSE"
+            label="Bank workout & close"
             onPress={resetToLaunch}
           />
         </View>
@@ -120,29 +125,29 @@ export function SessionCompleteScreen({
       </View>
 
       <View style={styles.titleStack}>
-        <AppText variant="h1">Workout saved! You banked it.</AppText>
+        <AppText
+          testID="session-complete-title"
+          variant="h1"
+          numberOfLines={1}
+        >
+          Workout banked.
+        </AppText>
         <AppText variant="body-sm" color="secondary">
           Every single rep counted today.
         </AppText>
       </View>
 
-      <VaultLockCard
-        sessionLabel={sessionLabel}
-        details={details}
-        setsCount={completedSets.length}
-        repsCount={repsCount}
-      />
-
-      <DopamineSnackCard snack={snack} />
-
-      <LifetimeLedgerCard
+      <BankedHeroCard
+        completedSets={effectiveCompletedSets}
+        targetWeightKg={targetWeightKg}
         addedKg={addedKg}
         lifetimeBankKg={lifetimeBankKg}
         sessionsBanked={sessionsBanked}
+        affirmation={affirmation}
       />
 
       <ForwardMomentumBridgeCard
-        nextUpLabel={nextUpLabel}
+        nextUpLabel={nextUp.label}
         previousEffort={previousSession?.effort ?? null}
         previousNote={previousSession?.note ?? ''}
       />
@@ -174,8 +179,8 @@ const styles = StyleSheet.create({
   titleStack: {
     gap: 4,
   },
-  actions: {
-    gap: 8,
-    marginTop: 4,
+  footer: {
+    borderTopWidth: 1,
+    paddingTop: spacing.sectionGap,
   },
 });
