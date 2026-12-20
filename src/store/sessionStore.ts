@@ -25,6 +25,12 @@ import {
   WorkingWeightsKg,
 } from '../program/liftWeights';
 import {
+  DeloadEvent,
+  evaluateDeloads,
+  PersistedProgressionState,
+  SHORT_SET_MESSAGE,
+} from '../program/progression';
+import {
   buildStationShiftPlan,
   DEFAULT_STATION_ENVIRONMENT,
   isStationEnvironment,
@@ -40,6 +46,10 @@ import {
   loadLifetimeLedger,
   saveLifetimeLedger,
 } from '../storage/ledgerStorage';
+import {
+  loadProgressionState,
+  saveProgressionState,
+} from '../storage/progressionStorage';
 import {
   loadStationEnvironment,
   saveStationEnvironment,
@@ -69,6 +79,14 @@ export interface PendingStationShift {
   nextReps: number;
 }
 
+export interface ShortSetFeedback {
+  liftId: LiftId;
+  liftName: string;
+  actualReps: number;
+  targetReps: number;
+  message: string;
+}
+
 export interface SessionStoreState {
   phase: SmokePhase;
   programId: ProgramId;
@@ -80,6 +98,8 @@ export interface SessionStoreState {
   sessionsBanked: number;
   lifetimeBankKg: number;
   completedSets: CompletedSetRecord[];
+  lastSetFeedback: ShortSetFeedback | null;
+  pendingDeloads: DeloadEvent[];
   completedRunwaySteps: RunwayStepId[];
   runwayExpanded: boolean;
   /** Wall-clock end timestamp for the current rest interval. */
@@ -99,7 +119,7 @@ export interface SessionStoreState {
   lastSession: BankedSessionLog | null;
   sessionHistory: BankedSessionLog[];
   startEmptyBar: () => void;
-  completeCurrentSet: () => void;
+  completeCurrentSet: (actualReps?: number) => void;
   finishRest: () => void;
   extendRest: () => void;
   skipRest: () => void;
@@ -149,6 +169,7 @@ type BankableState = Pick<
   | 'workoutId'
   | 'battery'
   | 'targetWeightKg'
+  | 'liftWeights'
   | 'sessionsBanked'
   | 'lifetimeBankKg'
   | 'sessionEffort'
@@ -168,6 +189,8 @@ function buildBankedPartial(
   | 'lifetimeBankKg'
   | 'lastSession'
   | 'sessionHistory'
+  | 'liftWeights'
+  | 'pendingDeloads'
 > {
   const sessionsBanked = state.sessionsBanked + 1;
   const addedKg = computeBankedKg(completedSets, state.targetWeightKg);
@@ -192,14 +215,34 @@ function buildBankedPartial(
     bankedAt: new Date().toISOString(),
   };
 
+  const sessionHistory = [...state.sessionHistory, log].slice(
+    -MAX_SESSION_HISTORY
+  );
+  const progression = evaluateDeloads({
+    history: sessionHistory,
+    liftWeights: state.liftWeights,
+  });
+
   return {
     completedSets,
     phase: 'banked',
     sessionsBanked,
     lifetimeBankKg: roundPlateWeight(state.lifetimeBankKg + addedKg),
     lastSession: log,
-    sessionHistory: [...state.sessionHistory, log].slice(-MAX_SESSION_HISTORY),
+    sessionHistory,
+    liftWeights: progression.liftWeights,
+    pendingDeloads: progression.deloads,
   };
+}
+
+function resolveActualReps(
+  actualReps: number | undefined,
+  targetReps: number
+): number {
+  if (actualReps === undefined || !Number.isFinite(actualReps)) {
+    return targetReps;
+  }
+  return Math.max(0, Math.min(targetReps, Math.round(actualReps)));
 }
 
 type RestCompletedPatch = Pick<
@@ -226,6 +269,8 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   sessionsBanked: 0,
   lifetimeBankKg: 0,
   completedSets: [],
+  lastSetFeedback: null,
+  pendingDeloads: [],
   completedRunwaySteps: [],
   runwayExpanded: false,
   restEndsAt: null,
@@ -245,6 +290,8 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
     set({
       phase: 'active',
       completedSets: [],
+      lastSetFeedback: null,
+      pendingDeloads: [],
       restEndsAt: null,
       restDurationMs: REST_DURATION_MS,
       restCuePlayed: false,
@@ -255,7 +302,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       safeBonusEnabled: false,
     }),
 
-  completeCurrentSet: () => {
+  completeCurrentSet: (actualReps?: number) => {
     let banked = false;
 
     set((state) => {
@@ -269,21 +316,36 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         return state;
       }
 
+      const targetWeightKg = selectSetWeightKg(state, currentSet);
+      const reps = resolveActualReps(actualReps, currentSet.reps);
       const completedSets: CompletedSetRecord[] = [
         ...state.completedSets,
         {
           liftId: currentSet.liftId,
           role: currentSet.role,
           ordinal: currentSet.ordinal,
-          reps: currentSet.reps,
+          reps,
+          targetReps: currentSet.reps,
+          targetWeightKg,
         },
       ];
+      const lastSetFeedback: ShortSetFeedback | null =
+        reps < currentSet.reps
+          ? {
+              liftId: currentSet.liftId,
+              liftName: currentSet.liftName,
+              actualReps: reps,
+              targetReps: currentSet.reps,
+              message: SHORT_SET_MESSAGE,
+            }
+          : null;
 
       const nextSet = getCurrentPlannedSet(plan, completedSets);
       if (!nextSet) {
         banked = true;
         return {
           ...buildBankedPartial(state, completedSets),
+          lastSetFeedback,
           restEndsAt: null,
           restDurationMs: REST_DURATION_MS,
           restCuePlayed: false,
@@ -291,12 +353,13 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         };
       }
 
-      const currentWeightKg = selectSetWeightKg(state, currentSet);
+      const currentWeightKg = targetWeightKg;
       const nextWeightKg = selectSetWeightKg(state, nextSet);
 
       if (nextSet.liftId !== currentSet.liftId) {
         return {
           completedSets,
+          lastSetFeedback,
           phase: 'stationShift',
           restEndsAt: null,
           restDurationMs: REST_DURATION_MS,
@@ -317,6 +380,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
 
       return {
         completedSets,
+        lastSetFeedback,
         phase: 'rest',
         restEndsAt: Date.now() + REST_DURATION_MS,
         restDurationMs: REST_DURATION_MS,
@@ -331,6 +395,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
 
     if (banked) {
       void persistCurrentLedger();
+      void persistProgression();
     }
   },
 
@@ -427,6 +492,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       banked = true;
       return {
         ...buildBankedPartial(state, state.completedSets),
+        lastSetFeedback: state.lastSetFeedback,
         restEndsAt: null,
         restDurationMs: REST_DURATION_MS,
         restCuePlayed: false,
@@ -436,6 +502,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
 
     if (banked) {
       void persistCurrentLedger();
+      void persistProgression();
     }
   },
 
@@ -520,6 +587,8 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
     set((state) => ({
       phase: 'launch',
       completedSets: [],
+      lastSetFeedback: null,
+      pendingDeloads: [],
       completedRunwaySteps: [],
       runwayExpanded: false,
       restEndsAt: null,
@@ -536,6 +605,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           : state.workoutId,
     }));
     void persistCurrentLedger();
+    void persistProgression();
   },
 }));
 
@@ -560,6 +630,27 @@ export function selectPersistedLedger(
 
 export function persistCurrentLedger(): Promise<void> {
   return saveLifetimeLedger(selectPersistedLedger(useSessionStore.getState()));
+}
+
+export function persistProgression(): Promise<void> {
+  const state = useSessionStore.getState();
+  return saveProgressionState({
+    version: 1,
+    liftWeights: state.liftWeights,
+    pendingDeloads: state.pendingDeloads,
+  });
+}
+
+export async function hydrateProgressionFromStorage(): Promise<PersistedProgressionState | null> {
+  const progression = await loadProgressionState();
+  if (!progression) {
+    return null;
+  }
+  useSessionStore.setState({
+    liftWeights: progression.liftWeights,
+    pendingDeloads: progression.pendingDeloads,
+  });
+  return progression;
 }
 
 /**
@@ -610,4 +701,5 @@ export async function hydrateStationEnvironment(): Promise<StationEnvironment | 
 // Kick off one-time hydration at module load; failures are swallowed inside
 // the storage layer so launch is never gated on disk reads.
 void ensureLedgerHydrated();
+void hydrateProgressionFromStorage();
 void hydrateStationEnvironment();
