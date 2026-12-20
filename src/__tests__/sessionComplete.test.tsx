@@ -1,10 +1,12 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   act,
   fireEvent,
   render,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import * as ExpoAudio from 'expo-audio';
@@ -22,6 +24,7 @@ import {
   useSessionStore,
 } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
+import { darkPalette, lightPalette } from '../theme/tokens';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -64,6 +67,13 @@ function resetStore(overrides: Record<string, unknown> = {}) {
   });
 }
 
+function flattenedStyle(node: { props: Record<string, any> }) {
+  return StyleSheet.flatten(node.props.style as never) as Record<
+    string,
+    any
+  >;
+}
+
 function latestAudioPlayer() {
   const results = createAudioPlayerMock.mock.results;
   return results[results.length - 1]?.value as {
@@ -95,77 +105,103 @@ describe('Session Complete & Banked payoff', () => {
     jest.restoreAllMocks();
   });
 
-  it('renders the full Vault Lock payoff, ledger, bridge, logging, and CTA after banking early', async () => {
+  it('renders the unified banked hero card, compact bridge, optional logging, and pinned CTA after banking early', async () => {
     const screen = await renderScreen('light');
 
     await bankAfterWarmup(screen);
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
-    expect(screen.getByText('Workout saved! You banked it.')).toBeTruthy();
+    expect(screen.getByTestId('session-complete-title')).toHaveTextContent(
+      'Workout banked.'
+    );
     expect(screen.getByText('Every single rep counted today.')).toBeTruthy();
     expect(
       screen.getByText('Full Battery session • Workout A')
     ).toBeTruthy();
 
-    // Vault Lock deposit card
-    expect(screen.getByTestId('vault-lock-card')).toBeTruthy();
-    expect(screen.getByTestId('vault-latch')).toBeTruthy();
-    expect(screen.getByText('VAULT LOCK ENGAGED')).toBeTruthy();
-    expect(screen.getByText('✓ BANKED')).toBeTruthy();
-    expect(screen.getByText('Squat — Full Battery Session')).toBeTruthy();
-    expect(screen.getByText('20 kg warm-up')).toBeTruthy();
-    expect(screen.getByText('1 set • 5 reps logged')).toBeTruthy();
-    expect(
-      screen.getByText('Deposited into Lifetime Bank Ledger')
-    ).toBeTruthy();
+    // Old stacked boxes/seal/stamp are gone.
+    expect(screen.queryByTestId('vault-lock-card')).toBeNull();
+    expect(screen.queryByTestId('vault-latch')).toBeNull();
+    expect(screen.queryByTestId('vault-stamp')).toBeNull();
+    expect(screen.queryByTestId('lifetime-ledger-card')).toBeNull();
+    expect(screen.queryByTestId('dopamine-snack-card')).toBeNull();
+    expect(screen.queryByText('💡 Dopamine snack')).toBeNull();
+    expect(screen.queryByText('Deposited into Lifetime Bank Ledger')).toBeNull();
+    expect(screen.queryByText(/VAULT LOCK ENGAGED/)).toBeNull();
 
-    // Randomised Dopamine Snack (Math.random mocked to 0)
-    expect(screen.getByTestId('dopamine-snack-card')).toBeTruthy();
-    expect(screen.getByText('💡 Dopamine snack')).toBeTruthy();
+    // Unified neutral-bordered hero card.
+    const heroCard = screen.getByTestId('banked-hero-card');
+    expect(flattenedStyle(heroCard).backgroundColor).toBe(lightPalette.card);
+    expect(flattenedStyle(heroCard).borderColor).toBe(lightPalette.border);
+    expect(flattenedStyle(heroCard).borderWidth).toBe(1);
+
+    const lockBadge = screen.getByTestId('vault-locked-badge');
+    expect(flattenedStyle(lockBadge).backgroundColor).toBe(
+      lightPalette.selectedTint
+    );
+    expect(flattenedStyle(lockBadge).borderColor).toBe(
+      lightPalette.selectedBorder
+    );
+    expect(lockBadge).toHaveTextContent('✓ Vault locked');
+    expect(screen.getByTestId('hero-session-summary')).toHaveTextContent(
+      'Squat • 1 set, 5 reps'
+    );
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      '+ 100 kg'
+    );
+    expect(screen.getByText('added to your lifetime bank')).toBeTruthy();
+    expect(screen.getByTestId('hero-session-meta')).toHaveTextContent(
+      'Session: 20 kg warm-up'
+    );
+    expect(screen.getByTestId('hero-lifetime-meta')).toHaveTextContent(
+      'Lifetime: 100 kg · 1 session'
+    );
+    expect(screen.getByTestId('affirmation-strip')).toBeTruthy();
+    expect(
+      flattenedStyle(screen.getByTestId('affirmation-strip')).backgroundColor
+    ).toBe(lightPalette.selectedTint);
     expect(screen.getByText(DOPAMINE_SNACKS[0])).toBeTruthy();
 
-    // Additive Lifetime Bank Ledger
-    expect(screen.getByTestId('lifetime-ledger-card')).toBeTruthy();
-    expect(
-      screen.getByText('+ 100 kg added to your lifetime bank')
-    ).toBeTruthy();
-    expect(screen.getByText('1 total sessions banked')).toBeTruthy();
-    expect(screen.getByTestId('ledger-lifetime-total').props.children).toBe(
-      '100 kg'
+    // Compact neutral Forward Momentum Bridge with monochrome bookmark.
+    const bridge = screen.getByTestId('forward-momentum-bridge');
+    expect(flattenedStyle(bridge).backgroundColor).toBe(lightPalette.card);
+    expect(flattenedStyle(bridge).borderColor).toBe(lightPalette.border);
+    expect(screen.getByTestId('bookmark-icon')).toBeTruthy();
+    expect(screen.getByTestId('next-up-label')).toHaveTextContent(
+      'Next up: Squat — Empty bar (20 kg × 5)'
     );
+    expect(screen.getByTestId('forward-momentum-subtext')).toHaveTextContent(
+      'Your spot is saved.'
+    );
+    expect(screen.queryByText(/· Spot saved/)).toBeNull();
 
-    // Forward Momentum Bridge
-    expect(screen.getByTestId('forward-momentum-bridge')).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Next up: Squat — Empty Bar (20 kg × 5 reps) · Spot saved.'
-      )
-    ).toBeTruthy();
-    expect(
-      screen.getByText('Your spot is saved. No friction when you return.')
-    ).toBeTruthy();
-
-    // Fast 2-tap logging
-    expect(screen.getByText('How did it feel today?')).toBeTruthy();
-    expect(screen.getByTestId('effort-chip-easy')).toBeTruthy();
-    expect(screen.getByTestId('effort-chip-solid')).toBeTruthy();
-    expect(screen.getByTestId('effort-chip-grind')).toBeTruthy();
-    expect(
-      screen.getByTestId('effort-chip-solid').props.accessibilityState
-    ).toMatchObject({ selected: true });
+    // No effort chip is pre-selected.
+    expect(useSessionStore.getState().sessionEffort).toBeNull();
+    for (const effort of ['easy', 'solid', 'grind'] as const) {
+      expect(
+        screen.getByTestId(`effort-chip-${effort}`).props.accessibilityState
+      ).toMatchObject({ selected: false });
+    }
     expect(screen.getByTestId('session-note-input').props.placeholder).toBe(
       'Quick note (optional)...'
     );
 
-    // Governor only on Full Battery
+    // Governor only on Full Battery.
     expect(screen.getByTestId('governor-card')).toBeTruthy();
-    expect(screen.getByText('1 Safe Bonus Exercise (3 min max)')).toBeTruthy();
+    expect(screen.getByText('1 safe bonus exercise (3 min max)')).toBeTruthy();
 
-    // Final close CTA
-    expect(screen.getByText('BANK WORKOUT & CLOSE')).toBeTruthy();
+    // Pinned safe-area footer CTA with sentence case label.
+    expect(screen.getByText('Bank workout & close')).toBeTruthy();
     expect(screen.getByTestId('return-home-button')).toBeTruthy();
+    expect(screen.getByTestId('session-complete-footer')).toBeTruthy();
+    expect(
+      within(screen.getByTestId('banked-screen-scroll')).queryByTestId(
+        'return-home-button'
+      )
+    ).toBeNull();
+    expect(screen.queryByText('BANK WORKOUT & CLOSE')).toBeNull();
 
-    // Additive-only copy: no shame/streak/calendar language
+    // Additive-only copy: no shame/streak/calendar language.
     expect(
       screen.queryByText(/streak|missed|overdue|calendar|broken|failed/i)
     ).toBeNull();
@@ -176,12 +212,11 @@ describe('Session Complete & Banked payoff', () => {
     expect(state.lifetimeBankKg).toBe(100);
     expect(state.lastSession).toMatchObject({
       addedKg: 100,
-      effort: 'solid',
+      effort: null,
       note: '',
       safeBonus: false,
-      nextUpWorkoutId: 'B',
-      nextUpLabel:
-        'Next up: Squat — Empty Bar (20 kg × 5 reps) · Spot saved.',
+      nextUpWorkoutId: 'A',
+      nextUpLabel: 'Next up: Squat — Empty bar (20 kg × 5)',
       completedSets: [
         { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
       ],
@@ -222,9 +257,7 @@ describe('Session Complete & Banked payoff', () => {
 
   it('toggles feedback mute from the screen header and persists it', async () => {
     const screen = await renderScreen('light');
-    expect(
-      screen.getByTestId('launch-screen')
-    ).toBeTruthy();
+    expect(screen.getByTestId('launch-screen')).toBeTruthy();
     expect(useSessionStore.getState().feedbackMuted).toBe(false);
 
     await fireEvent.press(screen.getByTestId('feedback-mute-toggle'));
@@ -237,7 +270,7 @@ describe('Session Complete & Banked payoff', () => {
     expect(useSessionStore.getState().feedbackMuted).toBe(true);
   });
 
-  it('randomizes the Dopamine Snack per mount using the affirmation pool', async () => {
+  it('randomizes the embedded affirmation per mount using the rotating pool', async () => {
     const first = await renderScreen('light');
     await bankAfterWarmup(first);
     expect(first.getByText(DOPAMINE_SNACKS[0])).toBeTruthy();
@@ -251,7 +284,7 @@ describe('Session Complete & Banked payoff', () => {
     ).toBeTruthy();
   });
 
-  it('renders work-set vault details and computes the additive ledger from all completed sets', async () => {
+  it('renders work-set hero details, singular/plural counts, and advances Low Battery Squat to Bench press', async () => {
     resetStore({
       phase: 'banked',
       battery: 'low',
@@ -267,15 +300,35 @@ describe('Session Complete & Banked payoff', () => {
     const screen = await renderScreen('dark');
 
     expect(screen.getByText('Low Battery session • Workout A')).toBeTruthy();
-    expect(screen.getByText('Squat — Low Battery Session')).toBeTruthy();
-    expect(screen.getByText('1 top set of 70 kg • 20 kg warm-up')).toBeTruthy();
-    expect(screen.getByText('2 sets • 10 reps logged')).toBeTruthy();
-    expect(
-      screen.getByText('+ 450 kg added to your lifetime bank')
-    ).toBeTruthy();
-    expect(screen.getByText('3 total sessions banked')).toBeTruthy();
-    expect(screen.getByTestId('ledger-lifetime-total').props.children).toBe(
-      '800 kg'
+    expect(screen.getByTestId('hero-session-summary')).toHaveTextContent(
+      'Squat • 2 sets, 10 reps'
+    );
+    expect(screen.getByTestId('hero-session-meta')).toHaveTextContent(
+      'Session: 1 top set of 70 kg • 20 kg warm-up'
+    );
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      '+ 450 kg'
+    );
+    expect(screen.getByTestId('hero-lifetime-meta')).toHaveTextContent(
+      'Lifetime: 800 kg · 3 sessions'
+    );
+    expect(screen.getByTestId('next-up-label')).toHaveTextContent(
+      'Next up: Bench press — Empty bar (20 kg × 5)'
+    );
+    expect(screen.getByTestId('forward-momentum-subtext')).toHaveTextContent(
+      'Your spot is saved.'
+    );
+    expect(screen.queryByTestId('governor-card')).toBeNull();
+
+    const hero = screen.getByTestId('banked-hero-card');
+    expect(flattenedStyle(hero).backgroundColor).toBe(darkPalette.card);
+    expect(flattenedStyle(hero).borderColor).toBe(darkPalette.border);
+    const lockBadge = screen.getByTestId('vault-locked-badge');
+    expect(flattenedStyle(lockBadge).backgroundColor).toBe(
+      darkPalette.selectedTint
+    );
+    expect(flattenedStyle(lockBadge).borderColor).toBe(
+      darkPalette.selectedBorder
     );
   });
 
@@ -332,6 +385,31 @@ describe('Session Complete & Banked payoff', () => {
     ).toBeTruthy();
   });
 
+  it('allows closing without picking an effort and leaves effort unrecorded', async () => {
+    const screen = await renderScreen('light');
+    await bankAfterWarmup(screen);
+
+    expect(screen.getByTestId('effort-chip-easy').props.accessibilityState).toMatchObject(
+      { selected: false }
+    );
+    expect(screen.getByTestId('effort-chip-solid').props.accessibilityState).toMatchObject(
+      { selected: false }
+    );
+    expect(screen.getByTestId('effort-chip-grind').props.accessibilityState).toMatchObject(
+      { selected: false }
+    );
+
+    await fireEvent.press(screen.getByTestId('return-home-button'));
+    await flushLedgerPersistence();
+    expect(screen.getByTestId('launch-screen')).toBeTruthy();
+    expect(useSessionStore.getState().lastSession?.effort).toBeNull();
+    expect(screen.queryByTestId('last-session-carryover')).toBeNull();
+
+    resetStore();
+    await hydrateLedgerFromStorage();
+    expect(useSessionStore.getState().lastSession?.effort).toBeNull();
+  });
+
   it('banks, closes to Launch, and carries effort/note into the next session bridge', async () => {
     const screen = await renderScreen('light');
     await bankAfterWarmup(screen);
@@ -350,14 +428,16 @@ describe('Session Complete & Banked payoff', () => {
     expect(
       screen.getByText('Last time: Grind — "Heavy but finished"')
     ).toBeTruthy();
-    expect(useSessionStore.getState().sessionEffort).toBe('solid');
+    expect(useSessionStore.getState().sessionEffort).toBeNull();
     expect(useSessionStore.getState().sessionNote).toBe('');
 
     // Next session banks and surfaces the prior session's log in its bridge.
     await bankAfterWarmup(screen);
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
-    expect(screen.getByText('2 total sessions banked')).toBeTruthy();
-    expect(screen.getByTestId('carried-forward-summary').props.children).toBe(
+    expect(screen.getByTestId('hero-lifetime-meta')).toHaveTextContent(
+      'Lifetime: 200 kg · 2 sessions'
+    );
+    expect(screen.getByTestId('carried-forward-summary')).toHaveTextContent(
       'Last time: Grind — "Heavy but finished"'
     );
   });
@@ -432,17 +512,28 @@ describe('Session Complete & Banked payoff', () => {
     await flushLedgerPersistence();
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
-    expect(screen.getByText('Squat — Low Battery Session')).toBeTruthy();
-    expect(
-      screen.getByText('+ 200 kg added to your lifetime bank')
-    ).toBeTruthy();
-    expect(screen.getByText('1 total sessions banked')).toBeTruthy();
+    expect(screen.getByTestId('hero-session-summary')).toHaveTextContent(
+      'Squat • 2 sets, 10 reps'
+    );
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      '+ 200 kg'
+    );
+    expect(screen.getByTestId('hero-lifetime-meta')).toHaveTextContent(
+      'Lifetime: 200 kg · 1 session'
+    );
+    expect(screen.getByTestId('next-up-label')).toHaveTextContent(
+      'Next up: Bench press — Empty bar (20 kg × 5)'
+    );
 
     const state = useSessionStore.getState();
     expect(state.phase).toBe('banked');
     expect(state.sessionsBanked).toBe(1);
     expect(state.lifetimeBankKg).toBe(200);
     expect(state.lastSession?.completedSets).toHaveLength(2);
+    expect(state.lastSession?.nextUpWorkoutId).toBe('A');
+    expect(state.lastSession?.nextUpLabel).toBe(
+      'Next up: Bench press — Empty bar (20 kg × 5)'
+    );
   });
 
   it('renders Session Complete cleanly in dark theme', async () => {
@@ -450,8 +541,16 @@ describe('Session Complete & Banked payoff', () => {
     await bankAfterWarmup(screen);
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
-    expect(screen.getByText('Workout saved! You banked it.')).toBeTruthy();
-    expect(screen.getByTestId('lifetime-ledger-card')).toBeTruthy();
-    expect(screen.getByTestId('vault-lock-card')).toBeTruthy();
+    expect(screen.getByTestId('session-complete-title')).toHaveTextContent(
+      'Workout banked.'
+    );
+    expect(screen.getByTestId('banked-hero-card')).toBeTruthy();
+    expect(screen.getByTestId('affirmation-strip')).toBeTruthy();
+    expect(flattenedStyle(screen.getByTestId('banked-hero-card')).borderColor).toBe(
+      darkPalette.border
+    );
+    expect(
+      flattenedStyle(screen.getByTestId('return-home-button')).backgroundColor
+    ).toBe(darkPalette.accentPrimary);
   });
 });

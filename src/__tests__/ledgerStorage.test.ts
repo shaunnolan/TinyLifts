@@ -55,9 +55,8 @@ const sampleLedger: LifetimeBankLedger = {
     effort: 'grind',
     note: 'Heavy but done',
     safeBonus: false,
-    nextUpWorkoutId: 'B',
-    nextUpLabel:
-      'Next up: Squat — Empty Bar (20 kg × 5 reps) · Spot saved.',
+    nextUpWorkoutId: 'A',
+    nextUpLabel: 'Next up: Bench press — Empty bar (20 kg × 5)',
     bankedAt: '2026-01-01T10:00:00.000Z',
   },
   sessionHistory: [],
@@ -118,7 +117,7 @@ describe('Ledger persistence storage', () => {
         programId: 'stronglifts-5x5',
         workoutId: 'A',
         battery: 'full',
-        effort: 'solid',
+        effort: null,
         completedSets: [{ role: 'work', ordinal: 1, reps: 5 }],
       },
     });
@@ -139,6 +138,7 @@ describe('Session store ledger + session log persistence', () => {
     useSessionStore.getState().completeCurrentSet(); // warm-up 5 × 20 = 100 kg
     useSessionStore.getState().finishRest();
     useSessionStore.getState().bankSession();
+    expect(useSessionStore.getState().lastSession?.effort).toBeNull();
     useSessionStore.getState().setEffort('grind');
     useSessionStore.getState().setSessionNote('  Last rep was a grind  ');
     await flushLedgerPersistence();
@@ -151,9 +151,8 @@ describe('Session store ledger + session log persistence', () => {
       addedKg: 100,
       effort: 'grind',
       note: 'Last rep was a grind',
-      nextUpWorkoutId: 'B',
-      nextUpLabel:
-        'Next up: Squat — Empty Bar (20 kg × 5 reps) · Spot saved.',
+      nextUpWorkoutId: 'A',
+      nextUpLabel: 'Next up: Squat — Empty bar (20 kg × 5)',
       completedSets: [
         { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
       ],
@@ -196,7 +195,10 @@ describe('Session store ledger + session log persistence', () => {
     expect(state.sessionsBanked).toBe(2);
     expect(state.sessionHistory).toHaveLength(2);
     expect(state.lastSession?.workoutId).toBe('B');
-    expect(state.lastSession?.nextUpWorkoutId).toBe('A');
+    expect(state.lastSession?.nextUpWorkoutId).toBe('B');
+    expect(state.lastSession?.nextUpLabel).toBe(
+      'Next up: Squat — Empty bar (20 kg × 5)'
+    );
 
     resetStore();
     await hydrateLedgerFromStorage();

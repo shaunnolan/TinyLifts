@@ -6,11 +6,17 @@ import {
   buildNextUp,
   computeBankedKg,
   formatCarryoverSummary,
+  formatHeroSessionSummary,
+  formatSessionCount,
   formatVaultDetails,
   formatVaultSessionLabel,
   totalCompletedReps,
 } from '../ledger/ledgerMath';
-import { CompletedSetRecord } from '../program/programEngine';
+import {
+  CompletedSetRecord,
+  expandPlanSets,
+  generateSessionPlan,
+} from '../program/programEngine';
 
 function set(
   role: CompletedSetRecord['role'],
@@ -61,18 +67,82 @@ describe('Lifetime ledger math', () => {
     expect(totalCompletedReps([set('warmup', 5), set('work', 5)])).toBe(10);
   });
 
-  it('derives the Forward Momentum Bridge from the next workout rotation', () => {
-    expect(buildNextUp('stronglifts-5x5', 'A')).toMatchObject({
-      workoutId: 'B',
-      liftName: 'Squat',
+  it('formats the hero session summary with singular/plural grammar', () => {
+    expect(formatHeroSessionSummary([set('warmup', 5)])).toBe(
+      'Squat • 1 set, 5 reps'
+    );
+    expect(
+      formatHeroSessionSummary([set('warmup', 5), set('work', 5)])
+    ).toBe('Squat • 2 sets, 10 reps');
+    expect(
+      formatHeroSessionSummary([
+        { liftId: 'bench-press', role: 'work', ordinal: 1, reps: 1 },
+      ])
+    ).toBe('Bench press • 1 set, 1 rep');
+    expect(
+      formatHeroSessionSummary([
+        set('warmup', 5),
+        {
+          liftId: 'bench-press',
+          role: 'work',
+          ordinal: 1,
+          reps: 5,
+        },
+      ])
+    ).toBe('Squat + Bench press • 2 sets, 10 reps');
+  });
+
+  it('formats session counts with singular/plural grammar', () => {
+    expect(formatSessionCount(0)).toBe('0 sessions');
+    expect(formatSessionCount(1)).toBe('1 session');
+    expect(formatSessionCount(2)).toBe('2 sessions');
+  });
+
+  it('derives the actual next queued lift from completed sets', () => {
+    const lowSquatComplete = [
+      { liftId: 'squat' as const, role: 'warmup' as const, ordinal: 1, reps: 5 },
+      { liftId: 'squat' as const, role: 'work' as const, ordinal: 1, reps: 5 },
+    ];
+    expect(
+      buildNextUp('stronglifts-5x5', 'A', lowSquatComplete, 'low')
+    ).toMatchObject({
+      workoutId: 'A',
+      liftName: 'Bench press',
       weightKg: 20,
       reps: 5,
-      label: 'Next up: Squat — Empty Bar (20 kg × 5 reps) · Spot saved.',
+      label: 'Next up: Bench press — Empty bar (20 kg × 5)',
     });
-    expect(buildNextUp('stronglifts-5x5', 'B').workoutId).toBe('A');
-    expect(buildNextUp('starting-strength', 'A').label).toBe(
-      'Next up: Squat — Empty Bar (20 kg × 5 reps) · Spot saved.'
-    );
+
+    // Partial Squat (warm-up only) genuinely repeats Squat next.
+    expect(
+      buildNextUp('stronglifts-5x5', 'A', [lowSquatComplete[0]], 'full')
+    ).toMatchObject({
+      workoutId: 'A',
+      liftName: 'Squat',
+      label: 'Next up: Squat — Empty bar (20 kg × 5)',
+    });
+
+    // Finishing all lifts in Workout A advances to Workout B's first lift.
+    const fullA = expandPlanSets(
+      generateSessionPlan('stronglifts-5x5', 'A', 'full')
+    ).map(({ liftId, role, ordinal, reps }) => ({
+      liftId,
+      role,
+      ordinal,
+      reps,
+    }));
+    expect(buildNextUp('stronglifts-5x5', 'A', fullA, 'full')).toMatchObject({
+      workoutId: 'B',
+      liftName: 'Squat',
+      label: 'Next up: Squat — Empty bar (20 kg × 5)',
+    });
+
+    // Empty history falls back to the next workout's first lift.
+    expect(buildNextUp('stronglifts-5x5', 'B')).toMatchObject({
+      workoutId: 'A',
+      liftName: 'Squat',
+      label: 'Next up: Squat — Empty bar (20 kg × 5)',
+    });
   });
 
   it('formats carried-forward effort and note summaries', () => {
@@ -81,13 +151,17 @@ describe('Lifetime ledger math', () => {
       'Last time: Grind — "Felt heavy but finished"'
     );
     expect(formatCarryoverSummary('easy', '   ')).toBe('Last time: Easy');
+    expect(formatCarryoverSummary(null, '')).toBe('');
+    expect(formatCarryoverSummary(null, 'Smooth session')).toBe(
+      'Last time: "Smooth session"'
+    );
   });
 });
 
 describe('Dopamine snack affirmation pool', () => {
   it('includes the shame-free affirmations from the design guide', () => {
     expect(DOPAMINE_SNACKS).toContain(
-      'Inertia: Defeated. You got under the bar today. Future You says thanks.'
+      'Inertia: defeated. You got under the bar today. Future you says thanks.'
     );
     expect(DOPAMINE_SNACKS).toContain(
       'Even the smallest deposit earns interest. Banked. Go rest.'

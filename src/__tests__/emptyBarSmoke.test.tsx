@@ -61,7 +61,7 @@ describe('Empty Bar smoke path', () => {
     await fireEvent.press(getByTestId('bank-today-button'));
 
     expect(getByTestId('banked-screen')).toBeTruthy();
-    expect(getByText('Workout saved! You banked it.')).toBeTruthy();
+    expect(getByText('Workout banked.')).toBeTruthy();
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
     expect(useSessionStore.getState().completedSets).toHaveLength(1);
 
