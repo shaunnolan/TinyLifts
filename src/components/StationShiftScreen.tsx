@@ -18,10 +18,10 @@ import {
 } from './ui';
 
 const STEP_KIND_LABEL: Record<StationShiftStepKind, string> = {
-  unload: 'Unload',
-  adjust: 'Adjust',
+  unload: '− Unload',
+  adjust: '↕ Adjust',
   setup: 'Setup',
-  load: 'Load',
+  load: '+ Load',
   check: 'Check',
 };
 
@@ -58,12 +58,9 @@ export function StationShiftScreen() {
     return null;
   }
 
-  const platesSummary =
-    plan.nextPlatesPerSideKg.length > 0
-      ? `${plan.nextPlatesPerSideKg
-          .map((plate) => formatWeightKg(plate))
-          .join(' + ')} kg per side`
-      : 'empty bar';
+  const nextSubtext = plan.nextIsEmptyBar
+    ? `Bar is empty (${formatWeightKg(plan.toWeightKg)} kg) and ready.`
+    : null;
 
   return (
     <ScreenContainer
@@ -79,8 +76,8 @@ export function StationShiftScreen() {
       }
     >
       <StatusPill
-        label={`Station Shift • ${plan.fromLiftName} → ${plan.toLiftName}`}
-        accent
+        testID="station-context-pill"
+        label={`Station shift • ${plan.fromLiftName} → ${plan.toLiftName}`}
       />
       <AppText variant="h1">{plan.header}</AppText>
 
@@ -133,7 +130,7 @@ export function StationShiftScreen() {
         </View>
       </SurfaceCard>
 
-      <SurfaceCard selected>
+      <SurfaceCard testID="transition-plan-banner">
         <View style={styles.directiveBlock}>
           <AppText variant="caption" color="secondary">
             Transition plan
@@ -153,22 +150,25 @@ export function StationShiftScreen() {
           >
             <View testID={`station-step-${index + 1}`} style={styles.stepRow}>
               <View
+                testID={`station-step-number-${index + 1}`}
                 style={[
                   styles.stepNumber,
                   {
-                    backgroundColor:
-                      step.kind === 'unload' || step.kind === 'adjust'
-                        ? colors.warning
-                        : colors.selectedBorder,
+                    backgroundColor: colors.canvas,
+                    borderColor: colors.border,
                   },
                 ]}
               >
-                <AppText variant="body-sm" color="onAccent" tabular>
+                <AppText variant="body-sm" color="primary" tabular>
                   {String(index + 1)}
                 </AppText>
               </View>
               <View style={styles.stepCopy}>
-                <AppText variant="caption" color="secondary">
+                <AppText
+                  testID={`station-step-type-${index + 1}`}
+                  variant="body-sm"
+                  color="secondary"
+                >
                   {STEP_KIND_LABEL[step.kind]}
                 </AppText>
                 <AppText variant="body-md" color="primary">
@@ -180,7 +180,7 @@ export function StationShiftScreen() {
         ))}
       </View>
 
-      <SurfaceCard compact>
+      <SurfaceCard compact testID="station-next-card">
         <View style={styles.nextBlock}>
           <AppText
             testID="station-next-status"
@@ -189,16 +189,15 @@ export function StationShiftScreen() {
           >
             {plan.statusLine}
           </AppText>
-          <AppText
-            testID="station-next-stack"
-            variant="caption"
-            color="secondary"
-            tabular
-          >
-            {`Bar stack synced: ${formatWeightKg(
-              plan.toWeightKg
-            )} kg · ${platesSummary}`}
-          </AppText>
+          {nextSubtext ? (
+            <AppText
+              testID="station-next-subtext"
+              variant="body-sm"
+              color="secondary"
+            >
+              {nextSubtext}
+            </AppText>
+          ) : null}
         </View>
       </SurfaceCard>
     </ScreenContainer>
@@ -248,6 +247,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
