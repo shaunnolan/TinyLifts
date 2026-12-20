@@ -127,8 +127,8 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **LIFO Sleeve Component:**
   * Fixed barbell base on the inner side (left), extending horizontally to the sleeve collar (right).
   * Existing plates in muted slate/blue with contrasting `1px` borders and internal weight labels (`20`, `15`, `10`, `5`, `2.5`, `1.25`).
-  * **Addition State (+):** Bright Emerald highlighted plate sliding inward, accompanied by an explicit `+ 5 kg per side` badge and directional arrow.
-  * **Removal State (-):** Amber/Red highlighted plate with outward directional arrow: `- 10 kg per side (take off outer 10 kg)`.
+  * **Addition State (+):** Bright Emerald highlighted plate sliding inward, accompanied by an explicit `+ 5 kg per side` badge and directional arrow sliding inward from the right (<-).
+  * **Removal State (-):** Amber/Red highlighted plate with a directional arrow sliding outward to the right (->): `- 10 kg per side (take off outer 10 kg)`.
   * **Collar Lock:** Distinct end-clamp visual marking the end of the stack.
 
 ### 5.5. Pre-Work Set Breather
