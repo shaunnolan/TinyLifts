@@ -1,7 +1,11 @@
 import React from 'react';
-import { Pressable, StyleSheet } from 'react-native';
-import { CUE_MODE_META } from '../rest/restCueConfig';
+import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  CUE_MODE_META,
+  nextCueMode,
+} from '../rest/restCueConfig';
 import { usePreferencesStore } from '../store/preferencesStore';
+import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { radii, touchTargets } from '../theme/tokens';
 import { AppText } from './ui';
@@ -9,38 +13,74 @@ import { AppText } from './ui';
 /**
  * Prominent global sound/haptics toggle. Cycles:
  * sound + haptics -> tactile only -> silent -> sound + haptics.
+ *
+ * Also hosts the legacy `feedback-mute-toggle` affordance from Session
+ * Complete so both controls stay synchronized across screens.
  */
 export function CueModeToggle() {
   const { colors } = useTheme();
   const cueMode = usePreferencesStore((state) => state.cueMode);
-  const cycleCueMode = usePreferencesStore((state) => state.cycleCueMode);
+  const setCueMode = usePreferencesStore((state) => state.setCueMode);
+  const feedbackMuted = useSessionStore((state) => state.feedbackMuted);
+  const setFeedbackMuted = useSessionStore((state) => state.setFeedbackMuted);
   const meta = CUE_MODE_META[cueMode];
 
+  const cycle = () => {
+    const next = nextCueMode(cueMode);
+    setCueMode(next);
+    setFeedbackMuted(next === 'off');
+  };
+
+  const toggleMute = () => {
+    const nextMuted = !feedbackMuted;
+    setFeedbackMuted(nextMuted);
+    setCueMode(nextMuted ? 'off' : 'sound-and-haptics');
+  };
+
+  const muteLabel = feedbackMuted
+    ? 'Turn sound and haptics on'
+    : 'Mute sound and haptics';
+
   return (
-    <Pressable
-      testID="cue-mode-toggle"
-      accessibilityRole="button"
-      accessibilityLabel={meta.accessibilityLabel}
-      accessibilityState={{ checked: cueMode !== 'off' }}
-      onPress={cycleCueMode}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.toggle,
         {
           backgroundColor:
             cueMode === 'off' ? colors.surfaceTint : colors.card,
           borderColor: colors.border,
-          opacity: pressed ? 0.8 : 1,
         },
       ]}
     >
-      <AppText
-        variant="body-md"
-        color="secondary"
-        accessibilityElementsHidden
+      <Pressable
+        testID="cue-mode-toggle"
+        accessibilityRole="button"
+        accessibilityLabel={meta.accessibilityLabel}
+        accessibilityState={{ checked: cueMode !== 'off' }}
+        onPress={cycle}
+        style={({ pressed }) => [
+          styles.touchArea,
+          { opacity: pressed ? 0.8 : 1 },
+        ]}
       >
-        {meta.icon}
-      </AppText>
-    </Pressable>
+        <Pressable
+          testID="feedback-mute-toggle"
+          accessibilityRole="button"
+          accessibilityLabel={muteLabel}
+          accessibilityState={{ checked: feedbackMuted }}
+          onPress={toggleMute}
+          style={styles.iconTouchArea}
+        >
+          <AppText
+            variant="body-md"
+            color="secondary"
+            accessibilityElementsHidden
+          >
+            {meta.icon}
+          </AppText>
+        </Pressable>
+      </Pressable>
+    </View>
   );
 }
 
@@ -50,6 +90,19 @@ const styles = StyleSheet.create({
     minHeight: touchTargets.min,
     borderRadius: radii.pill,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  touchArea: {
+    flex: 1,
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconTouchArea: {
+    flex: 1,
+    alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 10,
