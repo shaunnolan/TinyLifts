@@ -1,5 +1,14 @@
 import { create } from 'zustand';
 import {
+  BankedSessionLog,
+  buildNextUp,
+  computeBankedKg,
+  DEFAULT_EFFORT_LEVEL,
+  EffortLevel,
+  LifetimeBankLedger,
+  MAX_SESSION_HISTORY,
+} from '../ledger/ledgerMath';
+import {
   BatteryLevel,
   CompletedSetRecord,
   generateSessionPlan,
@@ -22,7 +31,11 @@ import {
   StationEnvironment,
 } from '../program/stationShift';
 import { REST_DURATION_MS } from '../rest/restTimer';
-import { solvePlateLoading } from '../solver/plateSolver';
+import { roundPlateWeight, solvePlateLoading } from '../solver/plateSolver';
+import {
+  loadLifetimeLedger,
+  saveLifetimeLedger,
+} from '../storage/ledgerStorage';
 import {
   loadStationEnvironment,
   saveStationEnvironment,
@@ -61,6 +74,7 @@ export interface SessionStoreState {
   /** Optional per-lift working weight overrides; defaults live in liftWeights. */
   liftWeights: WorkingWeightsKg;
   sessionsBanked: number;
+  lifetimeBankKg: number;
   completedSets: CompletedSetRecord[];
   completedRunwaySteps: RunwayStepId[];
   runwayExpanded: boolean;
@@ -72,6 +86,12 @@ export interface SessionStoreState {
   pendingStationShift: PendingStationShift | null;
   /** Physical plates on one side for the current active set. */
   loadedPlatesPerSideKg: number[];
+  sessionEffort: EffortLevel;
+  sessionNote: string;
+  safeBonusEnabled: boolean;
+  feedbackMuted: boolean;
+  lastSession: BankedSessionLog | null;
+  sessionHistory: BankedSessionLog[];
   startEmptyBar: () => void;
   completeCurrentSet: () => void;
   finishRest: () => void;
@@ -83,6 +103,11 @@ export interface SessionStoreState {
   setStationEnvironment: (environment: StationEnvironment) => void;
   continueStationShift: () => void;
   bankSession: () => void;
+  setEffort: (effort: EffortLevel) => void;
+  setSessionNote: (note: string) => void;
+  toggleSafeBonus: () => void;
+  toggleFeedbackMuted: () => void;
+  setFeedbackMuted: (muted: boolean) => void;
   resetToLaunch: () => void;
 }
 
@@ -110,6 +135,60 @@ function platesForWeight(
   }).targetPlatesPerSideKg;
 }
 
+type BankableState = Pick<
+  SessionStoreState,
+  | 'programId'
+  | 'workoutId'
+  | 'battery'
+  | 'targetWeightKg'
+  | 'sessionsBanked'
+  | 'lifetimeBankKg'
+  | 'sessionEffort'
+  | 'sessionNote'
+  | 'safeBonusEnabled'
+  | 'sessionHistory'
+>;
+
+function buildBankedPartial(
+  state: BankableState,
+  completedSets: CompletedSetRecord[]
+): Pick<
+  SessionStoreState,
+  | 'completedSets'
+  | 'phase'
+  | 'sessionsBanked'
+  | 'lifetimeBankKg'
+  | 'lastSession'
+  | 'sessionHistory'
+> {
+  const sessionsBanked = state.sessionsBanked + 1;
+  const addedKg = computeBankedKg(completedSets, state.targetWeightKg);
+  const nextUp = buildNextUp(state.programId, state.workoutId);
+  const log: BankedSessionLog = {
+    id: `session-${sessionsBanked}`,
+    programId: state.programId,
+    workoutId: state.workoutId,
+    battery: state.battery,
+    completedSets,
+    addedKg,
+    effort: state.sessionEffort,
+    note: state.sessionNote.trim(),
+    safeBonus: state.safeBonusEnabled,
+    nextUpWorkoutId: nextUp.workoutId,
+    nextUpLabel: nextUp.label,
+    bankedAt: new Date().toISOString(),
+  };
+
+  return {
+    completedSets,
+    phase: 'banked',
+    sessionsBanked,
+    lifetimeBankKg: roundPlateWeight(state.lifetimeBankKg + addedKg),
+    lastSession: log,
+    sessionHistory: [...state.sessionHistory, log].slice(-MAX_SESSION_HISTORY),
+  };
+}
+
 export const useSessionStore = create<SessionStoreState>((set) => ({
   phase: 'launch',
   programId: 'stronglifts-5x5',
@@ -118,6 +197,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   targetWeightKg: 20,
   liftWeights: {},
   sessionsBanked: 0,
+  lifetimeBankKg: 0,
   completedSets: [],
   completedRunwaySteps: [],
   runwayExpanded: false,
@@ -126,6 +206,12 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   stationEnvironment: DEFAULT_STATION_ENVIRONMENT,
   pendingStationShift: null,
   loadedPlatesPerSideKg: [],
+  sessionEffort: DEFAULT_EFFORT_LEVEL,
+  sessionNote: '',
+  safeBonusEnabled: false,
+  feedbackMuted: false,
+  lastSession: null,
+  sessionHistory: [],
 
   startEmptyBar: () =>
     set({
@@ -135,9 +221,14 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       restCuePlayed: false,
       pendingStationShift: null,
       loadedPlatesPerSideKg: [],
+      sessionEffort: DEFAULT_EFFORT_LEVEL,
+      sessionNote: '',
+      safeBonusEnabled: false,
     }),
 
-  completeCurrentSet: () =>
+  completeCurrentSet: () => {
+    let banked = false;
+
     set((state) => {
       if (state.phase !== 'active') {
         return state;
@@ -161,13 +252,12 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
 
       const nextSet = getCurrentPlannedSet(plan, completedSets);
       if (!nextSet) {
+        banked = true;
         return {
-          completedSets,
-          phase: 'banked',
+          ...buildBankedPartial(state, completedSets),
           restEndsAt: null,
           restCuePlayed: false,
           pendingStationShift: null,
-          sessionsBanked: state.sessionsBanked + 1,
         };
       }
 
@@ -205,7 +295,12 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           state.loadedPlatesPerSideKg
         ),
       };
-    }),
+    });
+
+    if (banked) {
+      void persistCurrentLedger();
+    }
+  },
 
   finishRest: () =>
     set((state) => {
@@ -272,21 +367,105 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       };
     }),
 
-  bankSession: () =>
+  bankSession: () => {
+    let banked = false;
+
     set((state) => {
       if (state.phase !== 'active' || state.completedSets.length === 0) {
         return state;
       }
+      banked = true;
       return {
-        phase: 'banked',
+        ...buildBankedPartial(state, state.completedSets),
         restEndsAt: null,
         restCuePlayed: false,
         pendingStationShift: null,
-        sessionsBanked: state.sessionsBanked + 1,
       };
-    }),
+    });
 
-  resetToLaunch: () =>
+    if (banked) {
+      void persistCurrentLedger();
+    }
+  },
+
+  setEffort: (effort) => {
+    set((state) => {
+      if (state.phase === 'banked' && state.lastSession) {
+        const updated: BankedSessionLog = { ...state.lastSession, effort };
+        return {
+          sessionEffort: effort,
+          lastSession: updated,
+          sessionHistory: state.sessionHistory.map((session, index) =>
+            index === state.sessionHistory.length - 1 ? updated : session
+          ),
+        };
+      }
+      return { sessionEffort: effort };
+    });
+    if (useSessionStore.getState().phase === 'banked') {
+      void persistCurrentLedger();
+    }
+  },
+
+  setSessionNote: (note) => {
+    set((state) => {
+      if (state.phase === 'banked' && state.lastSession) {
+        const updated: BankedSessionLog = {
+          ...state.lastSession,
+          note: note.trim(),
+        };
+        return {
+          sessionNote: note,
+          lastSession: updated,
+          sessionHistory: state.sessionHistory.map((session, index) =>
+            index === state.sessionHistory.length - 1 ? updated : session
+          ),
+        };
+      }
+      return { sessionNote: note };
+    });
+    if (useSessionStore.getState().phase === 'banked') {
+      void persistCurrentLedger();
+    }
+  },
+
+  toggleSafeBonus: () => {
+    set((state) => {
+      if (state.battery !== 'full') {
+        return state;
+      }
+      const nextEnabled = !state.safeBonusEnabled;
+      if (state.phase === 'banked' && state.lastSession) {
+        const updated: BankedSessionLog = {
+          ...state.lastSession,
+          safeBonus: nextEnabled,
+        };
+        return {
+          safeBonusEnabled: nextEnabled,
+          lastSession: updated,
+          sessionHistory: state.sessionHistory.map((session, index) =>
+            index === state.sessionHistory.length - 1 ? updated : session
+          ),
+        };
+      }
+      return { safeBonusEnabled: nextEnabled };
+    });
+    if (useSessionStore.getState().phase === 'banked') {
+      void persistCurrentLedger();
+    }
+  },
+
+  toggleFeedbackMuted: () => {
+    set((state) => ({ feedbackMuted: !state.feedbackMuted }));
+    void persistCurrentLedger();
+  },
+
+  setFeedbackMuted: (muted) => {
+    set({ feedbackMuted: muted });
+    void persistCurrentLedger();
+  },
+
+  resetToLaunch: () => {
     set((state) => ({
       phase: 'launch',
       completedSets: [],
@@ -296,12 +475,76 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       restCuePlayed: false,
       pendingStationShift: null,
       loadedPlatesPerSideKg: [],
+      sessionEffort: DEFAULT_EFFORT_LEVEL,
+      sessionNote: '',
+      safeBonusEnabled: false,
       workoutId:
         state.phase === 'banked'
           ? nextWorkoutId(state.workoutId)
           : state.workoutId,
-    })),
+    }));
+    void persistCurrentLedger();
+  },
 }));
+
+export function selectPersistedLedger(
+  state: Pick<
+    SessionStoreState,
+    | 'lifetimeBankKg'
+    | 'sessionsBanked'
+    | 'lastSession'
+    | 'sessionHistory'
+    | 'feedbackMuted'
+  >
+): LifetimeBankLedger {
+  return {
+    lifetimeBankKg: state.lifetimeBankKg,
+    sessionsBanked: state.sessionsBanked,
+    lastSession: state.lastSession,
+    sessionHistory: state.sessionHistory,
+    feedbackMuted: state.feedbackMuted,
+  };
+}
+
+export function persistCurrentLedger(): Promise<void> {
+  return saveLifetimeLedger(selectPersistedLedger(useSessionStore.getState()));
+}
+
+/**
+ * Loads the persisted Lifetime Bank Ledger and recent session log. Safe to
+ * call in tests to simulate an app restart.
+ */
+export async function hydrateLedgerFromStorage(): Promise<LifetimeBankLedger | null> {
+  const ledger = await loadLifetimeLedger();
+  if (!ledger) {
+    return null;
+  }
+
+  useSessionStore.setState((state) => {
+    // Never let a stale storage read roll back a session banked in memory.
+    if (state.sessionsBanked > ledger.sessionsBanked) {
+      return state;
+    }
+    return {
+      lifetimeBankKg: ledger.lifetimeBankKg,
+      sessionsBanked: ledger.sessionsBanked,
+      lastSession: ledger.lastSession,
+      sessionHistory: ledger.sessionHistory,
+      feedbackMuted: ledger.feedbackMuted,
+    };
+  });
+
+  return ledger;
+}
+
+let autoHydration: Promise<LifetimeBankLedger | null> | null = null;
+
+export function ensureLedgerHydrated(): Promise<LifetimeBankLedger | null> {
+  if (!autoHydration) {
+    autoHydration = hydrateLedgerFromStorage();
+  }
+  return autoHydration;
+}
 
 export async function hydrateStationEnvironment(): Promise<StationEnvironment | null> {
   const stored = await loadStationEnvironment();
@@ -312,4 +555,7 @@ export async function hydrateStationEnvironment(): Promise<StationEnvironment | 
   return stored;
 }
 
+// Kick off one-time hydration at module load; failures are swallowed inside
+// the storage layer so launch is never gated on disk reads.
+void ensureLedgerHydrated();
 void hydrateStationEnvironment();
