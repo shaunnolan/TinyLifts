@@ -45,7 +45,7 @@
 * **Text Framing:** States are strictly described as `Low Battery`, `Half Battery`, and `Full Battery`. Visual rendering of the battery state indicator is governed entirely by the style guide.
 
 ### C. The Empty Bar Contract
-* **Rule:** The default first move of every session is **Squat — Empty Bar (20 kg × 5 reps)**.
+* **Rule:** The default first move of every session is **Squat — Empty Bar (5 reps × 20 kg)**.
 * **Psychological Permission:** Prominent, reassuring messaging: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
 
 ### D. Zero-Math Delta Loading (LIFO Stack)
@@ -119,7 +119,7 @@
 * **Mechanism:** Offer a single, strictly capped **"Safe Bonus"** toggle: A 3-minute single exercise (e.g., 1 set of bicep curls or 1-min hang) with gentle boundary messaging: *"You killed it today. Saving that extra 10% of energy is how you protect next session."*
 
 ### J. Object Permanence & Anchor Triggers
-* **Android Widget:** Displays only the very next tiny action: `Next: Squat — Empty Bar (20 kg × 5 reps)` with a direct tap-to-start trigger.
+* **Android Widget:** Displays only the very next tiny action: `Next: Squat — Empty Bar (5 reps × 20 kg)` with a direct tap-to-start trigger.
 * **Transition Anchors:** Prompt reminders tied to real-world routines (*"Heading home?"*, *"Sneakers on?"*) rather than rigid calendar alarms.
 * **Zero-Guilt Notifications:** If untouched for days, avoid "You missed your workout." Instead: *"The bar is right where you left it. Just do 5 empty-bar reps today?"*
 
@@ -165,7 +165,7 @@
    - `StrongLifts 5x5 • Workout A`
    - `SQUAT` | `SET 1 OF 5 • WORK SET` (Active indicator)
 2. **Primary Target:**
-   - Giant display: `5 Reps × 70 kg`
+   - Giant display: `5 reps × 70 kg`
    - Subtext: `Work Set • Target: 5 clean reps`
 3. **Delta Loading Card:**
    - Header: `BARBELL SLEEVE (PER SIDE): 25 kg`
@@ -227,7 +227,7 @@
    - Small, non-shaming volume indicator: `+ 350 kg added to your lifetime bank • 12 total sessions banked`.
    - Never display streaks, overdue days, or missed sessions.
 5. **The Forward Momentum Bridge:**
-   - Clear bookmark indicator: `Next up: Bench Press — Empty Bar (20 kg × 5 reps) · Spot saved.`
+   - Clear bookmark indicator: `Next up: Bench Press — Empty Bar (5 reps × 20 kg) · Spot saved.`
 6. **Fast 2-Tap Logging:**
    - Effort feeling: `Easy` | `Solid` | `Grind`
    - Notes: Quick optional text field
