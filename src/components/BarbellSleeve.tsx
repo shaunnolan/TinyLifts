@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Rect, Text as SvgText } from 'react-native-svg';
+import { Circle, Rect, Text as SvgText } from 'react-native-svg';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
   formatWeightKg,
@@ -8,6 +8,10 @@ import {
 } from '../solver/plateSolver';
 import { useTheme } from '../theme/ThemeProvider';
 import { typography } from '../theme/tokens';
+import {
+  PLATE_SLEEVE_GEOMETRY,
+  RightSleeveBase,
+} from './RightSleeveBase';
 import { AppText } from './ui';
 
 export const PLATE_SLIDE_DURATION_MS = 320;
@@ -17,9 +21,9 @@ export const PLATE_SLIDE_EASING = Easing.bezier(0.16, 1, 0.3, 1);
 export const COLLAR_SETTLE_EASING = Easing.out(Easing.back(1.8));
 export const PLATE_OUTLINE_WIDTH = 1.25;
 
-const VIEWBOX_WIDTH = 360;
-const VIEWBOX_HEIGHT = 84;
-const CENTER_Y = 42;
+const VIEWBOX_WIDTH = PLATE_SLEEVE_GEOMETRY.viewBoxWidth;
+const VIEWBOX_HEIGHT = PLATE_SLEEVE_GEOMETRY.viewBoxHeight;
+const CENTER_Y = PLATE_SLEEVE_GEOMETRY.centerY;
 const PLATE_START_X = 78;
 const MAX_PLATE_AREA_WIDTH = 234;
 const PLATE_BASE_WIDTH = 20;
@@ -345,47 +349,21 @@ export function BarbellSleeve({
           }
         }}
       >
-        <Svg
+        <RightSleeveBase
+          geometry={PLATE_SLEEVE_GEOMETRY}
+          colors={{
+            shaft: palette.bar,
+            flange: palette.collar,
+            sleeve: palette.sleeve,
+            outline: palette.outline,
+          }}
+          strokeWidth={PLATE_OUTLINE_WIDTH}
           width="100%"
           height={svgHeight}
-          viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
           accessibilityLabel={`Barbell sleeve: ${plan.instruction}. ${formatWeightKg(
             plan.achievedWeightKg
           )} kg loaded.`}
         >
-          {/* Inner bar and fixed sleeve flange */}
-          <Rect
-            x={8}
-            y={35}
-            width={52}
-            height={14}
-            rx={3}
-            fill={palette.bar}
-            stroke={palette.outline}
-            strokeWidth={PLATE_OUTLINE_WIDTH}
-          />
-          <Rect
-            x={60}
-            y={30}
-            width={10}
-            height={24}
-            rx={3}
-            fill={palette.collar}
-            stroke={palette.outline}
-            strokeWidth={PLATE_OUTLINE_WIDTH}
-          />
-          {/* Loading sleeve */}
-          <Rect
-            x={70}
-            y={38}
-            width={278}
-            height={8}
-            rx={2}
-            fill={palette.sleeve}
-            stroke={palette.outline}
-            strokeWidth={PLATE_OUTLINE_WIDTH}
-          />
-
           {/* Plates kept on the bar (shared prefix) */}
           {keptPlates.map((plate) => (
             <Rect
@@ -452,7 +430,7 @@ export function BarbellSleeve({
             stroke={palette.outline}
             strokeWidth={PLATE_OUTLINE_WIDTH}
           />
-        </Svg>
+        </RightSleeveBase>
 
         {/* Caption weight labels with tabular numerals, aligned over plates */}
         {keptPlates.map((plate) =>
