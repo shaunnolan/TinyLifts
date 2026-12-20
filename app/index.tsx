@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BatterySelector } from '../src/components/BatterySelector';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
+import { RunwayChecklist } from '../src/components/RunwayChecklist';
 import {
   AppText,
   PrimaryButton,
@@ -199,6 +200,8 @@ export default function EmptyBarSmokeScreen() {
           Welcome back. Zero pressure today.
         </AppText>
       </View>
+
+      <RunwayChecklist />
 
       <BatterySelector value={battery} onChange={setBattery} />
 

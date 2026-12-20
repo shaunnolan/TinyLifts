@@ -3,6 +3,7 @@ export type ThemeMode = 'light' | 'dark';
 export interface ColorPalette {
   canvas: string;
   card: string;
+  surfaceTint: string;
   border: string;
   inkPrimary: string;
   inkSecondary: string;
@@ -19,6 +20,7 @@ export interface ColorPalette {
 export const lightPalette: ColorPalette = {
   canvas: '#EEF1F3',
   card: '#FFFFFF',
+  surfaceTint: '#F8FAFC',
   border: '#DDE3E8',
   inkPrimary: '#12161A',
   inkSecondary: '#56606B',
@@ -35,6 +37,7 @@ export const lightPalette: ColorPalette = {
 export const darkPalette: ColorPalette = {
   canvas: '#0D1115',
   card: '#171D24',
+  surfaceTint: '#161C23',
   border: '#26303B',
   inkPrimary: '#F8FAFC',
   inkSecondary: '#94A3B8',

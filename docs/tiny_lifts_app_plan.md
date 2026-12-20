@@ -129,25 +129,31 @@
 ## 3. Screen-by-Screen User Flow
 
 ### Screen 1: Launch & Energy Triage
-1. **The 2-Minute Runway (Optional):**
-   - Micro-checklist: Water filled | Shoes on | Audio connected | Rack cleared.
-2. **Top Header:**
+1. **Top Header:**
    - Program context: `StrongLifts 5x5 • Workout A`
    - App branding: `Tiny Lifts`
    - Subtitle: *"Welcome back. Zero pressure today."*
-3. **Energy Triage Row (3-Option Selector with 4-Segment Battery Cells):**
-   - `Low Battery`: 1 Lift • ~10 min • 1 top set • Go home guilt-free
-   - `Half Battery`: 3×5 Reduced • ~25 min • 3 sets • Half fatigue
-   - `Full Battery`: 5×5 Standard • ~50 min • Full program
-4. **The Empty Bar Contract Card:**
-   - Title: `Squat — Empty Bar`
+2. **The 2-Minute Runway (Optional Prep):**
+   - Optional and collapsed by default beneath the header; never placed above the app title and never gates the first lift.
+   - Expands on demand to four short toggles: `Water` | `Shoes` | `Audio` | `Rack` (showing completion progress from `0/4` to `4/4`).
+   - Collapses again when toggled or automatically once all four items are checked.
+   - Visual treatment and layout are governed by the style guide.
+3. **Energy Triage (Launch Only):**
+   - Three-option selector shown once at workout launch before lifting begins:
+     - `Low Battery`: 1 Lift • ~10 min • 1 top set • Go home guilt-free
+     - `Half Battery`: 3×5 Reduced • ~25 min • 3 sets • Half fatigue
+     - `Full Battery`: 5×5 Standard • ~50 min • Full program
+   - Sets the starting session scope; do not re-prompt during active sets, rest, or station shifts.
+   - Visual rendering of the battery state indicator is governed by the style guide.
+4. **The Empty Bar Contract:**
+   - Title: `Squat — Empty bar`
    - Target: `5 reps × 20 kg` (Set 1)
-   - Graphic: Empty Olympic barbell sleeve (0 plates).
+   - Graphic: Empty Olympic barbell reference (0 plates; visual rendering and orientation are governed by the style guide).
    - Reassurance: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
    - Equipment: `Rack: J-Cups #12 · Safeties #7` | `Edit equipment`
 5. **Actions:**
-   - Primary: `START EMPTY BAR` (Full width action button)
-   - Secondary: `View full overview` (Secondary link)
+   - Primary: `Start empty bar`
+   - Secondary: `View full overview`
    - Context footer: `Squat first • Bench next • Row last`
 
 ### Screen 2: Active Set (Work Set 1 Example)

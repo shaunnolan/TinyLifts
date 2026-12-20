@@ -12,6 +12,15 @@ import {
 
 export type SmokePhase = 'launch' | 'active' | 'banked';
 
+export const runwaySteps = [
+  { id: 'water', label: 'Water', accessibilityLabel: 'Water bottle filled' },
+  { id: 'shoes', label: 'Shoes', accessibilityLabel: 'Shoes on' },
+  { id: 'audio', label: 'Audio', accessibilityLabel: 'Audio connected' },
+  { id: 'rack', label: 'Rack', accessibilityLabel: 'Rack cleared' },
+] as const;
+
+export type RunwayStepId = (typeof runwaySteps)[number]['id'];
+
 export interface SessionStoreState {
   phase: SmokePhase;
   programId: ProgramId;
@@ -20,9 +29,14 @@ export interface SessionStoreState {
   targetWeightKg: number;
   sessionsBanked: number;
   completedSets: CompletedSetRecord[];
+  completedRunwaySteps: RunwayStepId[];
+  runwayExpanded: boolean;
   startEmptyBar: () => void;
   completeCurrentSet: () => void;
   setBattery: (battery: BatteryLevel) => void;
+  toggleRunwayStep: (step: RunwayStepId) => void;
+  toggleRunwayExpanded: () => void;
+  setRunwayExpanded: (expanded: boolean) => void;
   bankSession: () => void;
   resetToLaunch: () => void;
 }
@@ -41,6 +55,8 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   targetWeightKg: 20,
   sessionsBanked: 0,
   completedSets: [],
+  completedRunwaySteps: [],
+  runwayExpanded: false,
 
   startEmptyBar: () =>
     set({
@@ -87,6 +103,18 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   setBattery: (battery) =>
     set((state) => (state.phase === 'launch' ? { battery } : state)),
 
+  toggleRunwayStep: (step) =>
+    set((state) => ({
+      completedRunwaySteps: state.completedRunwaySteps.includes(step)
+        ? state.completedRunwaySteps.filter((id) => id !== step)
+        : [...state.completedRunwaySteps, step],
+    })),
+
+  toggleRunwayExpanded: () =>
+    set((state) => ({ runwayExpanded: !state.runwayExpanded })),
+
+  setRunwayExpanded: (expanded) => set({ runwayExpanded: expanded }),
+
   bankSession: () =>
     set((state) => {
       if (state.phase !== 'active' || state.completedSets.length === 0) {
@@ -102,6 +130,8 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
     set((state) => ({
       phase: 'launch',
       completedSets: [],
+      completedRunwaySteps: [],
+      runwayExpanded: false,
       workoutId:
         state.phase === 'banked'
           ? nextWorkoutId(state.workoutId)

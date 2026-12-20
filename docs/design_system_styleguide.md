@@ -95,13 +95,16 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ## 5. UI Component Specifications
 
-### 5.1. The "2-Minute Runway" Card (Launch Step Zero)
-* **Visual Treatment:** Compact, top-pinned micro-checklist card with soft tint background (`#F8FAFC` / `#161C23`).
-* **Elements:**
-  * Header line with quiet lightning/spark icon: `⚡ 2-Minute Runway: Getting Ready` (`body-sm` semibold).
-  * 4 compact checkbox targets: `▢ Water bottle filled`, `▢ Shoes on`, `▢ Audio connected`, `▢ Rack cleared`.
-  * Secondary quiet button: `All ready`.
-* **State Transition:** Tapping "All ready" or completing the checklist smoothly collapses the container into an unobtrusive confirmation pill: `✓ Prep complete • Water, shoes, audio, rack ready`.
+### 5.1. The "2-Minute Runway" Pill (Optional Prep)
+* **Placement:** Positioned **below** the `Tiny Lifts` header and greeting, and **above** the Battery Level Selector. Never placed above the app title.
+* **Default State (Collapsed Pill):** A quiet single-line row (~44px height) with soft tint background (`#F8FAFC` / `#161C23`), subtle `1px` border, and trailing chevron (`▾`).
+  * Label (sentence case, no lightning icon): `Quick prep (optional) · 0/4`
+  * Completed label: `✓ Prep complete · 4/4`
+* **Expanded State (2×2 Chip Grid):** Tapping the pill expands a compact 2×2 grid of toggle chips (`44–48px` height, `8px` radius):
+  * `Water` | `Shoes`
+  * `Audio` | `Rack`
+  * Unselected: subtle border, muted label. Selected: `Selected Tint` fill, `Selected Border`, and small checkmark.
+  * Collapses quietly on tapping the header pill again or automatically once 4/4 are checked (with a gentle `300ms` delay).
 
 ### 5.2. Battery Level Selector (Task Triage)
 * **Metaphor Enforcement:** Strictly governed by a proportional 4-segment battery cell icon metaphor across the three selector options (Low, Half, Full). No lightning bolts or mixed power icons.
