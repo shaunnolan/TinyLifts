@@ -1,4 +1,5 @@
 import {
+  canExtendRest,
   formatRestTime,
   getRestElapsedMs,
   getRestProgress,
@@ -8,8 +9,13 @@ import {
   getRestStage,
   isRestSnackVisible,
   isSingleCueDue,
+  resolveRestExtension,
   REST_DURATION_MS,
+  REST_EXTEND_STEP_MS,
+  REST_MAX_DURATION_MS,
   REST_SNACK_INTERVAL_MS,
+  shouldKeepRestCuePlayed,
+  SINGLE_CUE_REARM_THRESHOLD_MS,
   SINGLE_CUE_THRESHOLD_MS,
 } from '../rest/restTimer';
 
@@ -83,5 +89,61 @@ describe('Rest timer helpers', () => {
     expect(getRestProgress(90_000)).toBe(0.5);
     expect(getRestProgress(0)).toBe(0);
     expect(getRestProgress(-10)).toBe(0);
+    expect(getRestProgress(180_000, 210_000)).toBeCloseTo(6 / 7);
+    expect(getRestProgress(210_000, 210_000)).toBe(1);
+  });
+
+  it('extends rest by 30s while clamping the remaining time at 7:00', () => {
+    expect(REST_EXTEND_STEP_MS).toBe(30_000);
+    expect(REST_MAX_DURATION_MS).toBe(420_000);
+
+    const now = 1_000_000;
+    const extended = resolveRestExtension(now + 180_000, now);
+    expect(extended).toEqual({
+      restEndsAt: now + 210_000,
+      addedMs: 30_000,
+      remainingMs: 210_000,
+    });
+
+    const nearCeiling = resolveRestExtension(now + 405_000, now);
+    expect(nearCeiling).toEqual({
+      restEndsAt: now + 420_000,
+      addedMs: 15_000,
+      remainingMs: 420_000,
+    });
+
+    const atCeiling = resolveRestExtension(now + 420_000, now);
+    expect(atCeiling).toEqual({
+      restEndsAt: now + 420_000,
+      addedMs: 0,
+      remainingMs: 420_000,
+    });
+
+    const expired = resolveRestExtension(now - 1_000, now);
+    expect(expired).toEqual({
+      restEndsAt: now - 1_000,
+      addedMs: 0,
+      remainingMs: 0,
+    });
+  });
+
+  it('allows extending only while rest is active and below 7:00', () => {
+    expect(canExtendRest(420_000)).toBe(false);
+    expect(canExtendRest(420_001)).toBe(false);
+    expect(canExtendRest(419_999)).toBe(true);
+    expect(canExtendRest(180_000)).toBe(true);
+    expect(canExtendRest(1)).toBe(true);
+    expect(canExtendRest(0)).toBe(false);
+    expect(canExtendRest(-50)).toBe(false);
+  });
+
+  it('keeps the single cue spent for small bumps but re-arms it strictly above 1:00', () => {
+    expect(SINGLE_CUE_REARM_THRESHOLD_MS).toBe(60_000);
+    expect(shouldKeepRestCuePlayed(false, 45_000)).toBe(false);
+    expect(shouldKeepRestCuePlayed(false, 120_000)).toBe(false);
+    expect(shouldKeepRestCuePlayed(true, 45_000)).toBe(true);
+    expect(shouldKeepRestCuePlayed(true, 60_000)).toBe(true);
+    expect(shouldKeepRestCuePlayed(true, 60_001)).toBe(false);
+    expect(shouldKeepRestCuePlayed(true, 65_000)).toBe(false);
   });
 });

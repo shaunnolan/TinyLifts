@@ -1,14 +1,23 @@
 import React from 'react';
-import { Vibration } from 'react-native';
+import { StyleSheet, Vibration } from 'react-native';
 import * as ExpoAudio from 'expo-audio';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  within,
+} from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import { resetSingleCueFeedbackForTests } from '../rest/restCueFeedback';
-import { REST_DURATION_MS } from '../rest/restTimer';
+import {
+  REST_DURATION_MS,
+  REST_MAX_DURATION_MS,
+} from '../rest/restTimer';
 import { usePreferencesStore } from '../store/preferencesStore';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
+import { darkPalette, lightPalette } from '../theme/tokens';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -39,9 +48,22 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     completedRunwaySteps: [],
     runwayExpanded: false,
     restEndsAt: null,
+    restDurationMs: REST_DURATION_MS,
     restCuePlayed: false,
     ...overrides,
   });
+}
+
+function flattenedStyle(node: { props: { style?: unknown } }) {
+  return StyleSheet.flatten(node.props.style as never);
+}
+
+function childTestID(children: ReadonlyArray<unknown>, index: number) {
+  const child = children[index];
+  if (!child || typeof child === 'string') {
+    return undefined;
+  }
+  return (child as { props?: { testID?: string } }).props?.testID;
 }
 
 const afterWarmup = [
@@ -276,5 +298,375 @@ describe('Rest Timer screen', () => {
     const rest = await renderScreen();
     expect(rest.getByTestId('cue-mode-toggle')).toBeTruthy();
     await rest.unmount();
+  });
+
+  it('renders one horizontal row directly beneath the countdown with +30s left, Skip rest right, and no -30s control', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(baseTime);
+    resetStore({
+      phase: 'rest',
+      completedSets: afterWarmup,
+      restEndsAt: baseTime + REST_DURATION_MS,
+      restCuePlayed: false,
+    });
+
+    const screen = await renderScreen();
+    const timerBody = screen.getByTestId('rest-timer-body');
+    const row = screen.getByTestId('rest-controls-row');
+
+    expect(childTestID(timerBody.children, 0)).toBe('rest-timer-display');
+    expect(childTestID(timerBody.children, 1)).toBe('rest-controls-row');
+    expect(flattenedStyle(timerBody).gap).toBe(12);
+    expect(flattenedStyle(row).flexDirection).toBe('row');
+    expect(childTestID(row.children, 0)).toBe('rest-extend-button');
+    expect(childTestID(row.children, 1)).toBe('rest-skip-button');
+    expect(screen.getByText('+30s')).toBeTruthy();
+    expect(screen.getByText('Skip rest')).toBeTruthy();
+    expect(screen.queryByText('−30s')).toBeNull();
+    expect(screen.queryByText('-30s')).toBeNull();
+    expect(screen.queryByText(/minus 30/i)).toBeNull();
+
+    screen.unmount();
+  });
+
+  it('extends the countdown by 30 seconds and uses the extended duration for progress', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(baseTime);
+    resetStore({
+      phase: 'rest',
+      completedSets: afterWarmup,
+      restEndsAt: baseTime + REST_DURATION_MS,
+      restCuePlayed: false,
+    });
+
+    const screen = await renderScreen();
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '03:00'
+    );
+
+    await fireEvent.press(screen.getByTestId('rest-extend-button'));
+
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '03:30'
+    );
+    expect(useSessionStore.getState().restEndsAt).toBe(
+      baseTime + REST_DURATION_MS + 30_000
+    );
+    expect(useSessionStore.getState().restDurationMs).toBe(
+      REST_DURATION_MS + 30_000
+    );
+    expect(
+      flattenedStyle(screen.getByTestId('rest-progress-bar')).width
+    ).toBe('100%');
+
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '03:00'
+    );
+    expect(
+      flattenedStyle(screen.getByTestId('rest-progress-bar')).width
+    ).toBe(`${Math.round((180_000 / 210_000) * 100)}%`);
+
+    screen.unmount();
+  });
+
+  it('clamps +30s at 7:00 and disables the control quietly with muted styling', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(baseTime);
+    resetStore({
+      phase: 'rest',
+      completedSets: afterWarmup,
+      restEndsAt: baseTime + 405_000,
+      restDurationMs: 420_000,
+      restCuePlayed: false,
+    });
+
+    const screen = await renderScreen();
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '06:45'
+    );
+
+    await fireEvent.press(screen.getByTestId('rest-extend-button'));
+
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '07:00'
+    );
+    expect(useSessionStore.getState().restEndsAt).toBe(baseTime + 420_000);
+
+    const extendButton = screen.getByTestId('rest-extend-button');
+    expect(extendButton.props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+    const extendStyle = flattenedStyle(extendButton);
+    expect(extendStyle.backgroundColor).toBe(lightPalette.card);
+    expect(extendStyle.borderColor).toBe(lightPalette.inkMuted);
+    expect(extendStyle.opacity).toBeLessThan(1);
+    expect(
+      flattenedStyle(screen.getByText('+30s')).color
+    ).toBe(lightPalette.inkMuted);
+
+    const endsAtAtCeiling = useSessionStore.getState().restEndsAt;
+    await fireEvent.press(extendButton);
+    expect(useSessionStore.getState().restEndsAt).toBe(endsAtAtCeiling);
+
+    const row = screen.getByTestId('rest-controls-row');
+    expect(row.children).toHaveLength(2);
+    expect(within(row).queryByText(/🔒|warning|max/i)).toBeNull();
+    expect(within(row).queryByText(/−30s|-30s/)).toBeNull();
+
+    screen.unmount();
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'styles both rest controls with quiet secondary tokens in %s theme',
+    async (theme) => {
+      jest.useFakeTimers();
+      jest.setSystemTime(baseTime);
+      resetStore({
+        phase: 'rest',
+        completedSets: afterWarmup,
+        restEndsAt: baseTime + REST_DURATION_MS,
+        restCuePlayed: false,
+      });
+
+      const palette = theme === 'light' ? lightPalette : darkPalette;
+      const screen = await renderScreen(theme);
+      const extendButton = screen.getByTestId('rest-extend-button');
+      const skipButton = screen.getByTestId('rest-skip-button');
+
+      for (const button of [extendButton, skipButton]) {
+        const style = flattenedStyle(button);
+        expect(style.backgroundColor).toBe(palette.card);
+        expect(style.borderColor).toBe(palette.border);
+        expect(style.borderWidth).toBe(1);
+        expect(style.borderRadius).toBe(8);
+        expect(style.minHeight).toBe(48);
+        expect(style.flex).toBe(1);
+        expect(style.backgroundColor).not.toBe(palette.accentPrimary);
+        expect(style.borderColor).not.toBe(palette.accentPrimary);
+        expect(style.borderColor).not.toBe(palette.selectedBorder);
+      }
+
+      const extendTextStyle = flattenedStyle(screen.getByText('+30s'));
+      expect(extendTextStyle.color).toBe(palette.inkSecondary);
+      expect(extendTextStyle.fontSize).toBe(14);
+      expect(extendTextStyle.fontVariant).toEqual(['tabular-nums']);
+
+      const skipTextStyle = flattenedStyle(screen.getByText('Skip rest'));
+      expect(skipTextStyle.color).toBe(palette.inkSecondary);
+      expect(skipTextStyle.fontSize).toBe(14);
+      expect(skipTextStyle.fontVariant).toBeUndefined();
+
+      screen.unmount();
+    }
+  );
+
+  it.each(['light', 'dark'] as const)(
+    'mutes the disabled +30s control at 7:00 in %s theme without warning UI',
+    async (theme) => {
+      jest.useFakeTimers();
+      jest.setSystemTime(baseTime);
+      resetStore({
+        phase: 'rest',
+        completedSets: afterWarmup,
+        restEndsAt: baseTime + REST_MAX_DURATION_MS,
+        restDurationMs: REST_MAX_DURATION_MS,
+        restCuePlayed: false,
+      });
+
+      const palette = theme === 'light' ? lightPalette : darkPalette;
+      const screen = await renderScreen(theme);
+      const extendButton = screen.getByTestId('rest-extend-button');
+
+      expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+        '07:00'
+      );
+      expect(extendButton.props.accessibilityState).toMatchObject({
+        disabled: true,
+      });
+
+      const extendStyle = flattenedStyle(extendButton);
+      expect(extendStyle.backgroundColor).toBe(palette.card);
+      expect(extendStyle.borderColor).toBe(palette.inkMuted);
+      expect(extendStyle.opacity).toBeLessThan(1);
+      expect(flattenedStyle(screen.getByText('+30s')).color).toBe(
+        palette.inkMuted
+      );
+
+      const skipStyle = flattenedStyle(screen.getByTestId('rest-skip-button'));
+      expect(skipStyle.borderColor).toBe(palette.border);
+      expect(flattenedStyle(screen.getByText('Skip rest')).color).toBe(
+        palette.inkSecondary
+      );
+
+      const row = screen.getByTestId('rest-controls-row');
+      expect(within(row).getAllByRole('button')).toHaveLength(2);
+      expect(within(row).queryByText(/🔒|warning|max/i)).toBeNull();
+
+      screen.unmount();
+    }
+  );
+
+  it('skips rest directly to Active Set and suppresses the pending T-minus 30s cue', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(baseTime);
+    resetStore({
+      phase: 'rest',
+      completedSets: afterWarmup,
+      restEndsAt: baseTime + REST_DURATION_MS,
+      restCuePlayed: false,
+    });
+
+    const screen = await renderScreen();
+    await act(async () => {
+      jest.advanceTimersByTime(10_000);
+    });
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '02:50'
+    );
+
+    await fireEvent.press(screen.getByTestId('rest-skip-button'));
+
+    expect(useSessionStore.getState().phase).toBe('active');
+    expect(useSessionStore.getState().restEndsAt).toBeNull();
+    expect(useSessionStore.getState().restCuePlayed).toBe(false);
+    expect(screen.getByTestId('active-set-screen')).toBeTruthy();
+    expect(screen.queryByTestId('rest-timer-screen')).toBeNull();
+    expect(screen.getByText('Squat • Work set 1 of 5')).toBeTruthy();
+
+    await act(async () => {
+      jest.advanceTimersByTime(300_000);
+    });
+    expect(useSessionStore.getState().phase).toBe('active');
+    expect(screen.getByTestId('active-set-screen')).toBeTruthy();
+    expect(vibrateSpy).not.toHaveBeenCalled();
+    expect(createAudioPlayerMock).not.toHaveBeenCalled();
+
+    screen.unmount();
+  });
+
+  it('does not re-fire the cue when +30s bumps remaining from 0:15 to 0:45 after the cue played', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(baseTime);
+    resetStore({
+      phase: 'rest',
+      completedSets: afterWarmup,
+      restEndsAt: baseTime + 15_000,
+      restCuePlayed: true,
+    });
+
+    const screen = await renderScreen();
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '00:15'
+    );
+
+    await fireEvent.press(screen.getByTestId('rest-extend-button'));
+
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '00:45'
+    );
+    expect(useSessionStore.getState().restCuePlayed).toBe(true);
+
+    await act(async () => {
+      jest.advanceTimersByTime(20_000);
+    });
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '00:25'
+    );
+    expect(vibrateSpy).not.toHaveBeenCalled();
+    expect(createAudioPlayerMock).not.toHaveBeenCalled();
+    expect(useSessionStore.getState().restCuePlayed).toBe(true);
+
+    screen.unmount();
+  });
+
+  it('keeps the cue spent when +30s after the cue lands exactly on 1:00', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(baseTime);
+    resetStore({
+      phase: 'rest',
+      completedSets: afterWarmup,
+      restEndsAt: baseTime + 35_000,
+      restCuePlayed: false,
+    });
+
+    const screen = await renderScreen();
+    await act(async () => {
+      jest.advanceTimersByTime(5_250);
+    });
+    expect(vibrateSpy).toHaveBeenCalledTimes(1);
+    const player = latestPlayer();
+    expect(player.play).toHaveBeenCalledTimes(1);
+    expect(useSessionStore.getState().restCuePlayed).toBe(true);
+
+    await fireEvent.press(screen.getByTestId('rest-extend-button'));
+
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '01:00'
+    );
+    expect(useSessionStore.getState().restCuePlayed).toBe(true);
+
+    await act(async () => {
+      jest.advanceTimersByTime(35_000);
+    });
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '00:25'
+    );
+    expect(vibrateSpy).toHaveBeenCalledTimes(1);
+    expect(player.play).toHaveBeenCalledTimes(1);
+
+    screen.unmount();
+  });
+
+  it('re-arms and fires the cue once again when +30s pushes remaining strictly above 1:00', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(baseTime);
+    resetStore({
+      phase: 'rest',
+      completedSets: afterWarmup,
+      restEndsAt: baseTime + 5_000,
+      restCuePlayed: false,
+    });
+
+    const screen = await renderScreen();
+    expect(useSessionStore.getState().restCuePlayed).toBe(true);
+    expect(vibrateSpy).toHaveBeenCalledTimes(1);
+    const player = latestPlayer();
+    expect(player.play).toHaveBeenCalledTimes(1);
+
+    // 0:05 -> 0:35 stays inside the final-minute window, so cue stays spent.
+    await fireEvent.press(screen.getByTestId('rest-extend-button'));
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '00:35'
+    );
+    expect(useSessionStore.getState().restCuePlayed).toBe(true);
+
+    // 0:35 -> 1:05 is strictly above 1:00, so the cue re-arms.
+    await fireEvent.press(screen.getByTestId('rest-extend-button'));
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '01:05'
+    );
+    expect(useSessionStore.getState().restCuePlayed).toBe(false);
+
+    await act(async () => {
+      jest.advanceTimersByTime(35_000);
+    });
+    expect(screen.getByTestId('rest-timer-display').props.children).toBe(
+      '00:30'
+    );
+    expect(useSessionStore.getState().restCuePlayed).toBe(true);
+    expect(vibrateSpy).toHaveBeenCalledTimes(2);
+    expect(player.play).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      jest.advanceTimersByTime(5_000);
+    });
+    expect(vibrateSpy).toHaveBeenCalledTimes(2);
+    expect(player.play).toHaveBeenCalledTimes(2);
+
+    screen.unmount();
   });
 });

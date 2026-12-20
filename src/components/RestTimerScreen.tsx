@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { buildDeltaPreview } from '../rest/deltaPreview';
 import {
+  canExtendRest,
   formatRestTime,
   getRestElapsedMs,
   getRestProgress,
@@ -26,20 +27,25 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fontFamilies, radii, spacing } from '../theme/tokens';
 import { AppText, ScreenContainer, StatusPill, SurfaceCard } from './ui';
 import { CueModeToggle } from './CueModeToggle';
+import { RestControls } from './RestControls';
 
 const TICK_INTERVAL_MS = 250;
 
 export function RestTimerScreen() {
   const { colors } = useTheme();
   const {
+    phase,
     programId,
     workoutId,
     battery,
     targetWeightKg,
     completedSets,
     restEndsAt,
+    restDurationMs,
     restCuePlayed,
     finishRest,
+    extendRest,
+    skipRest,
     markRestCuePlayed,
   } = useSessionStore();
   const cueMode = usePreferencesStore((state) => state.cueMode);
@@ -80,9 +86,9 @@ export function RestTimerScreen() {
   const remainingMs = restEndsAt
     ? getRestRemainingMs(restEndsAt, now)
     : 0;
-  const elapsedMs = getRestElapsedMs(remainingMs);
+  const elapsedMs = getRestElapsedMs(remainingMs, restDurationMs);
   const stage = getRestStage(remainingMs);
-  const progress = getRestProgress(remainingMs);
+  const progress = getRestProgress(remainingMs, restDurationMs);
 
   const deltaPreview = useMemo(() => {
     if (!upcomingSet) {
@@ -97,6 +103,9 @@ export function RestTimerScreen() {
   }, [upcomingSet, completedSets.length, targetWeightKg]);
 
   useEffect(() => {
+    if (phase !== 'rest' || !restEndsAt) {
+      return;
+    }
     if (remainingMs <= 0) {
       // The 0:00 transition is strictly silent: no haptics, audio, or flash.
       finishRest();
@@ -107,6 +116,8 @@ export function RestTimerScreen() {
       void triggerSingleCue(cueMode);
     }
   }, [
+    phase,
+    restEndsAt,
     remainingMs,
     restCuePlayed,
     cueMode,
@@ -114,7 +125,7 @@ export function RestTimerScreen() {
     markRestCuePlayed,
   ]);
 
-  if (!upcomingSet || !deltaPreview) {
+  if (!upcomingSet || !deltaPreview || phase !== 'rest') {
     return null;
   }
 
@@ -145,8 +156,8 @@ export function RestTimerScreen() {
         </View>
       ) : null}
 
-      <SurfaceCard>
-        <View style={styles.timerCard}>
+      <SurfaceCard testID="rest-timer-card">
+        <View testID="rest-timer-body" style={styles.timerCard}>
           <AppText
             testID="rest-timer-display"
             variant="display-timer"
@@ -155,6 +166,11 @@ export function RestTimerScreen() {
           >
             {formatRestTime(remainingMs)}
           </AppText>
+          <RestControls
+            canExtend={canExtendRest(remainingMs)}
+            onExtend={extendRest}
+            onSkip={skipRest}
+          />
           <View
             testID="rest-progress-track"
             style={[
