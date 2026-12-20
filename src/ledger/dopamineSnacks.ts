@@ -3,7 +3,7 @@
  * Keep these additive and future-facing: no streaks, missed days, or guilt.
  */
 export const DOPAMINE_SNACKS = [
-  'Inertia: Defeated. You got under the bar today. Future You says thanks.',
+  'Inertia: defeated. You got under the bar today. Future you says thanks.',
   'Even the smallest deposit earns interest. Banked. Go rest.',
   'You showed up for one rep at a time. That is the whole trick.',
   'The bar is heavier than the excuses. Today you moved it anyway.',

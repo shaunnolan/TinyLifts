@@ -2,10 +2,14 @@ import {
   BATTERY_META,
   BatteryLevel,
   CompletedSetRecord,
+  expandPlanSets,
   generateSessionPlan,
+  LiftId,
   LIFT_NAMES,
   nextWorkoutId,
+  PROGRAMS,
   ProgramId,
+  setKey,
   WorkoutId,
 } from '../program/programEngine';
 import {
@@ -25,17 +29,24 @@ export const EFFORT_OPTIONS: ReadonlyArray<{
   { id: 'grind', label: 'Grind' },
 ];
 
-export const DEFAULT_EFFORT_LEVEL: EffortLevel = 'solid';
+/** No effort chip is pre-selected; effort is only stored when tapped. */
+export const DEFAULT_EFFORT_LEVEL: EffortLevel | null = null;
 
 export function effortLabel(effort: EffortLevel): string {
   return EFFORT_OPTIONS.find((option) => option.id === effort)?.label ?? 'Solid';
 }
 
 export function formatCarryoverSummary(
-  effort: EffortLevel,
+  effort: EffortLevel | null,
   note: string
 ): string {
   const trimmed = note.trim();
+  if (!effort && !trimmed) {
+    return '';
+  }
+  if (!effort) {
+    return `Last time: "${trimmed}"`;
+  }
   return trimmed
     ? `Last time: ${effortLabel(effort)} — "${trimmed}"`
     : `Last time: ${effortLabel(effort)}`;
@@ -48,7 +59,7 @@ export interface BankedSessionLog {
   battery: BatteryLevel;
   completedSets: CompletedSetRecord[];
   addedKg: number;
-  effort: EffortLevel;
+  effort: EffortLevel | null;
   note: string;
   safeBonus: boolean;
   nextUpWorkoutId: WorkoutId;
@@ -114,29 +125,81 @@ export interface NextUpSummary {
   label: string;
 }
 
+/** e.g. "Bench Press" -> "Bench press". */
+export function sentenceCaseLiftName(liftId: LiftId): string {
+  return LIFT_NAMES[liftId]
+    .split(' ')
+    .map((word, index) =>
+      index === 0 ? word : word.charAt(0).toLowerCase() + word.slice(1)
+    )
+    .join(' ');
+}
+
 /**
- * Forward Momentum Bridge: derive the very first action of the next workout
- * in the program rotation (`Next up: Squat — Empty Bar (20 kg × 5 reps) · Spot saved.`).
+ * Forward Momentum Bridge: derive the actual next queued lift. If the last
+ * completed lift still has unfinished sets in this session's plan, it remains
+ * next. Otherwise advance through the current workout's lift queue and only
+ * rotate to the next workout once the last scheduled lift is complete.
  */
 export function buildNextUp(
   programId: ProgramId,
-  workoutId: WorkoutId
+  workoutId: WorkoutId,
+  completedSets: readonly CompletedSetRecord[] = [],
+  battery: BatteryLevel = 'full'
 ): NextUpSummary {
+  const currentWorkout = PROGRAMS[programId].workouts[workoutId];
   const nextId = nextWorkoutId(workoutId);
-  const plan = generateSessionPlan(programId, nextId, 'full');
-  const firstExercise = plan.exercises[0];
-  const liftName = firstExercise?.name ?? 'Squat';
-  const reps = firstExercise?.warmUpReps || 5;
+  let targetWorkoutId: WorkoutId = nextId;
+  let targetLiftId: LiftId = PROGRAMS[programId].workouts[nextId][0].liftId;
+
+  if (completedSets.length > 0) {
+    const lastCompletedLift =
+      completedSets[completedSets.length - 1].liftId;
+    const plan = generateSessionPlan(programId, workoutId, battery);
+    const plannedForLift = expandPlanSets(plan).filter(
+      (set) => set.liftId === lastCompletedLift
+    );
+    const doneKeys = new Set(
+      completedSets.map((set) => setKey(set.liftId, set.role, set.ordinal))
+    );
+    const liftComplete =
+      plannedForLift.length > 0 &&
+      plannedForLift.every((set) => doneKeys.has(set.key));
+
+    if (!liftComplete) {
+      targetWorkoutId = workoutId;
+      targetLiftId = lastCompletedLift;
+    } else {
+      const currentIndex = currentWorkout.findIndex(
+        (exercise) => exercise.liftId === lastCompletedLift
+      );
+      if (currentIndex >= 0 && currentIndex < currentWorkout.length - 1) {
+        targetWorkoutId = workoutId;
+        targetLiftId = currentWorkout[currentIndex + 1].liftId;
+      } else {
+        const nextWorkout = PROGRAMS[programId].workouts[nextId];
+        targetWorkoutId = nextId;
+        targetLiftId = nextWorkout[0].liftId;
+      }
+    }
+  }
+
+  const targetExercise =
+    PROGRAMS[programId].workouts[targetWorkoutId].find(
+      (exercise) => exercise.liftId === targetLiftId
+    ) ?? PROGRAMS[programId].workouts[targetWorkoutId][0];
+  const liftName = sentenceCaseLiftName(targetLiftId);
+  const reps = targetExercise?.reps ?? 5;
   const weightKg = DEFAULT_BAR_WEIGHT_KG;
 
   return {
-    workoutId: nextId,
+    workoutId: targetWorkoutId,
     liftName,
     weightKg,
     reps,
-    label: `Next up: ${liftName} — Empty Bar (${formatWeightKg(
+    label: `Next up: ${liftName} — Empty bar (${formatWeightKg(
       weightKg
-    )} kg × ${reps} reps) · Spot saved.`,
+    )} kg × ${reps})`,
   };
 }
 
@@ -149,7 +212,7 @@ export function sessionPrimaryLiftName(
   const plan = generateSessionPlan(programId, workoutId, battery);
   const firstCompleted = completedSets[0];
   if (firstCompleted) {
-    return LIFT_NAMES[firstCompleted.liftId];
+    return sentenceCaseLiftName(firstCompleted.liftId);
   }
   return plan.exercises[0]?.name ?? 'Squat';
 }
@@ -183,7 +246,11 @@ export function formatVaultDetails(
     parts.push(`${formatWeightKg(barWeightKg)} kg warm-up`);
   }
   if (parts.length === 0) {
-    parts.push(`${completedSets.length} logged set${completedSets.length === 1 ? '' : 's'}`);
+    parts.push(
+      `${completedSets.length} logged set${
+        completedSets.length === 1 ? '' : 's'
+      }`
+    );
   }
   return parts.join(' • ');
 }
@@ -192,4 +259,30 @@ export function totalCompletedReps(
   completedSets: readonly CompletedSetRecord[]
 ): number {
   return completedSets.reduce((sum, set) => sum + set.reps, 0);
+}
+
+/** e.g. "Squat • 1 set, 5 reps" / "Squat • 2 sets, 10 reps". */
+export function formatHeroSessionSummary(
+  completedSets: readonly CompletedSetRecord[]
+): string {
+  const seen = new Set<LiftId>();
+  const liftNames: string[] = [];
+  for (const set of completedSets) {
+    if (!seen.has(set.liftId)) {
+      seen.add(set.liftId);
+      liftNames.push(sentenceCaseLiftName(set.liftId));
+    }
+  }
+
+  const setCount = completedSets.length;
+  const repsCount = totalCompletedReps(completedSets);
+  const liftLabel = liftNames.length > 0 ? liftNames.join(' + ') : 'Session';
+  return `${liftLabel} • ${setCount} ${
+    setCount === 1 ? 'set' : 'sets'
+  }, ${repsCount} ${repsCount === 1 ? 'rep' : 'reps'}`;
+}
+
+/** e.g. "1 session" / "2 sessions". */
+export function formatSessionCount(count: number): string {
+  return `${count} ${count === 1 ? 'session' : 'sessions'}`;
 }

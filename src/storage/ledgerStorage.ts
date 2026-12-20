@@ -54,6 +54,13 @@ function sanitizeCompletedSet(value: unknown): CompletedSetRecord | null {
   };
 }
 
+function sanitizeEffort(value: unknown): EffortLevel | null {
+  return typeof value === 'string' &&
+    (EFFORT_LEVELS as readonly string[]).includes(value)
+    ? (value as EffortLevel)
+    : null;
+}
+
 function sanitizeSession(value: unknown): BankedSessionLog | null {
   if (!isRecord(value)) {
     return null;
@@ -71,7 +78,7 @@ function sanitizeSession(value: unknown): BankedSessionLog | null {
     battery: oneOf(value.battery, BATTERY_LEVELS, 'full'),
     completedSets,
     addedKg: Math.max(0, finiteNumber(value.addedKg)),
-    effort: oneOf(value.effort, EFFORT_LEVELS, 'solid'),
+    effort: sanitizeEffort(value.effort),
     note: typeof value.note === 'string' ? value.note : '',
     safeBonus: value.safeBonus === true,
     nextUpWorkoutId: oneOf(value.nextUpWorkoutId, WORKOUT_IDS, 'B'),

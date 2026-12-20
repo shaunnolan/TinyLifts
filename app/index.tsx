@@ -190,6 +190,9 @@ export default function EmptyBarSmokeScreen() {
   const plan = selectSessionPlan({ programId, workoutId, battery });
   const emptyBarExercise = plan.exercises[0];
   const emptyBarReps = emptyBarExercise.warmUpReps;
+  const carryoverSummary = lastSession
+    ? formatCarryoverSummary(lastSession.effort, lastSession.note)
+    : '';
 
   return (
     <ScreenContainer testID="launch-screen">
@@ -204,14 +207,14 @@ export default function EmptyBarSmokeScreen() {
         </AppText>
       </View>
 
-      {lastSession ? (
+      {carryoverSummary ? (
         <SurfaceCard compact>
           <View testID="last-session-carryover" style={styles.cardStack}>
             <AppText variant="caption" color="secondary">
               Last session banked
             </AppText>
             <AppText variant="body-sm" color="primary">
-              {formatCarryoverSummary(lastSession.effort, lastSession.note)}
+              {carryoverSummary}
             </AppText>
           </View>
         </SurfaceCard>

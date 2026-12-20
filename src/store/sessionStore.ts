@@ -86,7 +86,7 @@ export interface SessionStoreState {
   pendingStationShift: PendingStationShift | null;
   /** Physical plates on one side for the current active set. */
   loadedPlatesPerSideKg: number[];
-  sessionEffort: EffortLevel;
+  sessionEffort: EffortLevel | null;
   sessionNote: string;
   safeBonusEnabled: boolean;
   feedbackMuted: boolean;
@@ -103,7 +103,7 @@ export interface SessionStoreState {
   setStationEnvironment: (environment: StationEnvironment) => void;
   continueStationShift: () => void;
   bankSession: () => void;
-  setEffort: (effort: EffortLevel) => void;
+  setEffort: (effort: EffortLevel | null) => void;
   setSessionNote: (note: string) => void;
   toggleSafeBonus: () => void;
   toggleFeedbackMuted: () => void;
@@ -163,7 +163,12 @@ function buildBankedPartial(
 > {
   const sessionsBanked = state.sessionsBanked + 1;
   const addedKg = computeBankedKg(completedSets, state.targetWeightKg);
-  const nextUp = buildNextUp(state.programId, state.workoutId);
+  const nextUp = buildNextUp(
+    state.programId,
+    state.workoutId,
+    completedSets,
+    state.battery
+  );
   const log: BankedSessionLog = {
     id: `session-${sessionsBanked}`,
     programId: state.programId,
