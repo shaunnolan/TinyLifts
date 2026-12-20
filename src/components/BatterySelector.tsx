@@ -6,7 +6,13 @@ import {
   BatteryLevel,
 } from '../program/programEngine';
 import { useTheme } from '../theme/ThemeProvider';
-import { fontFamilies, radii, spacing, touchTargets } from '../theme/tokens';
+import {
+  fontFamilies,
+  radii,
+  spacing,
+  touchTargets,
+  typography,
+} from '../theme/tokens';
 import { AppText } from './ui';
 
 function BatteryCellIcon({
@@ -220,12 +226,13 @@ const styles = StyleSheet.create({
   },
   detailStrip: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 6,
     borderWidth: 1,
     borderRadius: radii.pill,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    minHeight: typography['body-sm'].lineHeight + 20,
   },
   detailCheck: {
     fontFamily: fontFamilies.bold,

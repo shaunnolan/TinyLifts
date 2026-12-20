@@ -43,6 +43,7 @@
 * **Stopping Early vs. Switching Modes:** Users who run low on energy mid-session do not need to change battery mode—they use the existing Screen 2 escape hatch (`Bank today & head home`) to close and bank what they lifted with zero penalty.
 * **Distinction from Effort Logging:** Subjective effort tagging (`Easy` | `Solid` | `Grind`) happens once at session completion (Screen 5), not per set.
 * **Text Framing:** States are strictly described as `Low Battery`, `Half Battery`, and `Full Battery`. Visual rendering of the battery state indicator is governed entirely by the style guide.
+* **Compact Detail Copy:** Keep the active detail strip copy compact and single-line for all three states so switching energy levels never wraps or shifts the launch layout.
 
 ### C. The Empty Bar Contract
 * **Rule:** The default first move of every session is **Squat — Empty Bar (5 reps × 20 kg)**.
@@ -147,6 +148,7 @@
      - `Low Battery`: 1 Lift • ~10 min • 1 top set • Go home guilt-free
      - `Half Battery`: 3×5 Reduced • ~25 min • 3 sets • Half fatigue
      - `Full Battery`: 5×5 Standard • ~50 min • Full program
+   - Active detail strip copy stays compact and single-line across all three states: `Low Battery: 1 top work set, guilt-free.` | `Half Battery: Reduced volume, half the fatigue.` | `Full Battery: Full program, standard volume.`
    - Sets the starting session scope; do not re-prompt during active sets, rest, or station shifts.
    - Visual rendering of the battery state indicator is governed by the style guide.
 4. **The Empty Bar Contract:**
