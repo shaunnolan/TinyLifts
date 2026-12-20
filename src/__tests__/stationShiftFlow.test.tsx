@@ -152,7 +152,7 @@ describe('Station Shift flow', () => {
     ).toBeTruthy();
     expect(screen.queryByText(/pairs per side/i)).toBeNull();
     expect(
-      screen.getByText('Next: Bench press — Empty bar (20 kg × 5)')
+      screen.getByText('Next: Bench press — Empty bar (5 reps × 20 kg)')
     ).toBeTruthy();
     expect(screen.getByText('Bar is empty (20 kg) and ready.')).toBeTruthy();
     expect(screen.queryByText(/Bar stack synced/i)).toBeNull();
@@ -241,7 +241,7 @@ describe('Station Shift flow', () => {
       screen.getByText('Keep plates loaded (weight matches next target).')
     ).toBeTruthy();
     expect(screen.getByText('Move to barbell row station')).toBeTruthy();
-    expect(screen.getByText('Next: Barbell row — 40 kg × 5 reps')).toBeTruthy();
+    expect(screen.getByText('Next: Barbell row — 5 reps × 40 kg')).toBeTruthy();
     expect(screen.queryByTestId('station-next-subtext')).toBeNull();
     expect(screen.queryByText(/Keep current plates on/)).toBeNull();
     expect(screen.queryByText(/Bar stack synced/i)).toBeNull();
@@ -284,7 +284,7 @@ describe('Station Shift flow', () => {
     expect(screen.queryByText(/Roll flat bench/i)).toBeNull();
     expect(screen.queryByText(/Clear flat bench/i)).toBeNull();
     expect(
-      screen.getByText('Next: Overhead press — Empty bar (20 kg × 5)')
+      screen.getByText('Next: Overhead press — Empty bar (5 reps × 20 kg)')
     ).toBeTruthy();
     expect(screen.getByText('Bar is empty (20 kg) and ready.')).toBeTruthy();
     expect(screen.getByText('Continue to Overhead press')).toBeTruthy();
@@ -292,7 +292,7 @@ describe('Station Shift flow', () => {
     await fireEvent.press(screen.getByTestId('station-env-separate-station'));
     expect(screen.getByText('Move to press station')).toBeTruthy();
     expect(screen.queryByText(/bench/i)).toBeNull();
-    expect(screen.getByText('Next: Overhead press — Empty bar (20 kg × 5)')).toBeTruthy();
+    expect(screen.getByText('Next: Overhead press — Empty bar (5 reps × 20 kg)')).toBeTruthy();
   });
 
   it('uses neutral badges, pill, and banner in dark theme while reserving emerald for CTA and selected toggle', async () => {

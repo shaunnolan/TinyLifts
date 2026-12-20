@@ -372,9 +372,9 @@ function buildSteps(params: {
       steps.push({
         id: 'target',
         kind: 'check',
-        text: `Next target: ${toName} empty bar (${formatWeightKg(
+        text: `Next target: ${toName} empty bar (${nextReps} reps × ${formatWeightKg(
           achievedWeightKg
-        )} kg × ${nextReps}) · set up ground bar empty`,
+        )} kg) · set up ground bar empty`,
       });
     } else {
       steps.push({
@@ -540,12 +540,12 @@ export function buildStationShiftPlan(
 
   const achievedWeightKg = platePlan.achievedWeightKg;
   const statusLine = nextIsEmptyBar
-    ? `Next: ${toLiftName} — Empty bar (${formatWeightKg(
+    ? `Next: ${toLiftName} — Empty bar (${nextReps} reps × ${formatWeightKg(
         achievedWeightKg
-      )} kg × ${nextReps})`
-    : `Next: ${toLiftName} — ${formatWeightKg(
+      )} kg)`
+    : `Next: ${toLiftName} — ${nextReps} reps × ${formatWeightKg(
         achievedWeightKg
-      )} kg × ${nextReps} reps`;
+      )} kg`;
 
   return {
     scenario,
