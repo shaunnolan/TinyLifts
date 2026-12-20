@@ -33,7 +33,8 @@
           "imageWidth": 240,
           "resizeMode": "contain"
         }
-      ]
+      ],
+      "expo-audio"
     ]
   }
 }

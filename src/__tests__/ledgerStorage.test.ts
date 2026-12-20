@@ -1,0 +1,253 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  DEFAULT_EFFORT_LEVEL,
+  EMPTY_LIFETIME_LEDGER,
+  LifetimeBankLedger,
+} from '../ledger/ledgerMath';
+import {
+  clearLifetimeLedgerStorage,
+  flushLedgerPersistence,
+  LIFETIME_LEDGER_STORAGE_KEY,
+  loadLifetimeLedger,
+  normalizeLifetimeLedger,
+  saveLifetimeLedger,
+} from '../storage/ledgerStorage';
+import {
+  hydrateLedgerFromStorage,
+  useSessionStore,
+} from '../store/sessionStore';
+
+function resetStore() {
+  useSessionStore.setState({
+    phase: 'launch',
+    programId: 'stronglifts-5x5',
+    workoutId: 'A',
+    battery: 'full',
+    targetWeightKg: 20,
+    sessionsBanked: 0,
+    lifetimeBankKg: 0,
+    completedSets: [],
+    completedRunwaySteps: [],
+    runwayExpanded: false,
+    sessionEffort: DEFAULT_EFFORT_LEVEL,
+    sessionNote: '',
+    safeBonusEnabled: false,
+    feedbackMuted: false,
+    lastSession: null,
+    sessionHistory: [],
+  });
+}
+
+const sampleLedger: LifetimeBankLedger = {
+  lifetimeBankKg: 450,
+  sessionsBanked: 2,
+  feedbackMuted: true,
+  lastSession: {
+    id: 'session-2',
+    programId: 'stronglifts-5x5',
+    workoutId: 'A',
+    battery: 'low',
+    completedSets: [
+      { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
+      { liftId: 'squat', role: 'work', ordinal: 1, reps: 5 },
+    ],
+    addedKg: 450,
+    effort: 'grind',
+    note: 'Heavy but done',
+    safeBonus: false,
+    nextUpWorkoutId: 'A',
+    nextUpLabel: 'Next up: Bench press — Empty bar (20 kg × 5)',
+    bankedAt: '2026-01-01T10:00:00.000Z',
+  },
+  sessionHistory: [],
+};
+sampleLedger.sessionHistory = [sampleLedger.lastSession!];
+
+describe('Ledger persistence storage', () => {
+  beforeEach(async () => {
+    await clearLifetimeLedgerStorage();
+    await AsyncStorage.clear();
+    resetStore();
+    jest.clearAllMocks();
+  });
+
+  it('round-trips a ledger through AsyncStorage', async () => {
+    await saveLifetimeLedger(sampleLedger);
+    await flushLedgerPersistence();
+
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+      LIFETIME_LEDGER_STORAGE_KEY,
+      JSON.stringify(sampleLedger)
+    );
+    expect(await loadLifetimeLedger()).toEqual(sampleLedger);
+  });
+
+  it('returns null for missing or corrupt payloads', async () => {
+    expect(await loadLifetimeLedger()).toBeNull();
+
+    await AsyncStorage.setItem(LIFETIME_LEDGER_STORAGE_KEY, '{not valid json');
+    expect(await loadLifetimeLedger()).toBeNull();
+  });
+
+  it('normalizes partial payloads and invalid fields defensively', () => {
+    expect(normalizeLifetimeLedger(null)).toEqual(EMPTY_LIFETIME_LEDGER);
+    expect(
+      normalizeLifetimeLedger({
+        lifetimeBankKg: -40,
+        sessionsBanked: 'nope',
+        feedbackMuted: true,
+        sessionHistory: [
+          {
+            id: 7,
+            workoutId: 'Z',
+            battery: 'turbo',
+            effort: 'wild',
+            completedSets: [
+              { liftId: 'squat', role: 'work', ordinal: 'bad', reps: 5 },
+              { role: 'unknown' },
+            ],
+          },
+        ],
+      })
+    ).toMatchObject({
+      lifetimeBankKg: 0,
+      sessionsBanked: 0,
+      feedbackMuted: true,
+      lastSession: {
+        programId: 'stronglifts-5x5',
+        workoutId: 'A',
+        battery: 'full',
+        effort: null,
+        completedSets: [{ role: 'work', ordinal: 1, reps: 5 }],
+      },
+    });
+  });
+});
+
+describe('Session store ledger + session log persistence', () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    await clearLifetimeLedgerStorage();
+    resetStore();
+    jest.clearAllMocks();
+  });
+
+  it('persists a banked workout and restores it across a simulated restart', async () => {
+    const store = useSessionStore.getState();
+    store.startEmptyBar();
+    useSessionStore.getState().completeCurrentSet(); // warm-up 5 × 20 = 100 kg
+    useSessionStore.getState().finishRest();
+    useSessionStore.getState().bankSession();
+    expect(useSessionStore.getState().lastSession?.effort).toBeNull();
+    useSessionStore.getState().setEffort('grind');
+    useSessionStore.getState().setSessionNote('  Last rep was a grind  ');
+    await flushLedgerPersistence();
+
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(100);
+    expect(useSessionStore.getState().sessionsBanked).toBe(1);
+    expect(useSessionStore.getState().lastSession).toMatchObject({
+      workoutId: 'A',
+      battery: 'full',
+      addedKg: 100,
+      effort: 'grind',
+      note: 'Last rep was a grind',
+      nextUpWorkoutId: 'A',
+      nextUpLabel: 'Next up: Squat — Empty bar (20 kg × 5)',
+      completedSets: [
+        { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
+      ],
+    });
+
+    // Simulate a cold app start: wipe memory, keep disk, hydrate.
+    resetStore();
+    expect(useSessionStore.getState().sessionsBanked).toBe(0);
+    const restored = await hydrateLedgerFromStorage();
+
+    expect(restored).not.toBeNull();
+    const hydrated = useSessionStore.getState();
+    expect(hydrated.lifetimeBankKg).toBe(100);
+    expect(hydrated.sessionsBanked).toBe(1);
+    expect(hydrated.lastSession?.effort).toBe('grind');
+    expect(hydrated.lastSession?.note).toBe('Last rep was a grind');
+    expect(hydrated.lastSession?.nextUpLabel).toContain('Next up:');
+    expect(hydrated.lastSession?.completedSets).toHaveLength(1);
+    expect(hydrated.sessionHistory).toHaveLength(1);
+  });
+
+  it('accumulates lifetime bank and sessions across consecutive sessions', async () => {
+    useSessionStore.getState().startEmptyBar();
+    useSessionStore.getState().completeCurrentSet();
+    useSessionStore.getState().finishRest();
+    useSessionStore.getState().bankSession();
+    await flushLedgerPersistence();
+
+    useSessionStore.getState().resetToLaunch();
+    expect(useSessionStore.getState().workoutId).toBe('B');
+
+    useSessionStore.getState().startEmptyBar();
+    useSessionStore.getState().completeCurrentSet();
+    useSessionStore.getState().finishRest();
+    useSessionStore.getState().bankSession();
+    await flushLedgerPersistence();
+
+    const state = useSessionStore.getState();
+    expect(state.lifetimeBankKg).toBe(200);
+    expect(state.sessionsBanked).toBe(2);
+    expect(state.sessionHistory).toHaveLength(2);
+    expect(state.lastSession?.workoutId).toBe('B');
+    expect(state.lastSession?.nextUpWorkoutId).toBe('B');
+    expect(state.lastSession?.nextUpLabel).toBe(
+      'Next up: Squat — Empty bar (20 kg × 5)'
+    );
+
+    resetStore();
+    await hydrateLedgerFromStorage();
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(200);
+    expect(useSessionStore.getState().sessionsBanked).toBe(2);
+    expect(useSessionStore.getState().sessionHistory).toHaveLength(2);
+  });
+
+  it('persists when all scheduled lifts are finished without an early bank tap', async () => {
+    // Low Battery has a warm-up and one work set, so two taps finish it.
+    useSessionStore.setState({ battery: 'low' });
+    useSessionStore.getState().startEmptyBar();
+    useSessionStore.getState().completeCurrentSet();
+    expect(useSessionStore.getState().phase).toBe('rest');
+    useSessionStore.getState().finishRest();
+    expect(useSessionStore.getState().phase).toBe('active');
+    useSessionStore.getState().completeCurrentSet();
+    await flushLedgerPersistence();
+
+    const state = useSessionStore.getState();
+    expect(state.phase).toBe('banked');
+    expect(state.sessionsBanked).toBe(1);
+    expect(state.lifetimeBankKg).toBe(200);
+    expect(state.lastSession?.completedSets).toHaveLength(2);
+    expect(state.lastSession?.addedKg).toBe(200);
+    expect(await loadLifetimeLedger()).toMatchObject({
+      lifetimeBankKg: 200,
+      sessionsBanked: 1,
+    });
+  });
+
+  it('persists mute preference changes across restarts', async () => {
+    useSessionStore.getState().toggleFeedbackMuted();
+    await flushLedgerPersistence();
+
+    expect(useSessionStore.getState().feedbackMuted).toBe(true);
+    resetStore();
+    await hydrateLedgerFromStorage();
+    expect(useSessionStore.getState().feedbackMuted).toBe(true);
+  });
+
+  it('does not let a stale storage read overwrite a fresher in-memory session', async () => {
+    await saveLifetimeLedger({ ...sampleLedger, sessionsBanked: 1 });
+    await flushLedgerPersistence();
+
+    useSessionStore.setState({ sessionsBanked: 3, lifetimeBankKg: 900 });
+    await hydrateLedgerFromStorage();
+
+    expect(useSessionStore.getState().sessionsBanked).toBe(3);
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(900);
+  });
+});
