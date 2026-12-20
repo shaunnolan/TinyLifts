@@ -75,6 +75,9 @@ function latestAudioPlayer() {
 async function bankAfterWarmup(screen: Awaited<ReturnType<typeof renderScreen>>) {
   await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
   await fireEvent.press(screen.getByTestId('done-reps-button'));
+  await act(async () => {
+    useSessionStore.getState().finishRest();
+  });
   await fireEvent.press(screen.getByTestId('bank-today-button'));
 }
 
@@ -419,6 +422,10 @@ describe('Session Complete & Banked payoff', () => {
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
     await fireEvent.press(screen.getByTestId('done-reps-button'));
+    expect(screen.getByTestId('rest-timer-screen')).toBeTruthy();
+    await act(async () => {
+      useSessionStore.getState().finishRest();
+    });
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('done-reps-button'));

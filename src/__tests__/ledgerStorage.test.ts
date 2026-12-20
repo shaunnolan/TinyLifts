@@ -137,6 +137,7 @@ describe('Session store ledger + session log persistence', () => {
     const store = useSessionStore.getState();
     store.startEmptyBar();
     useSessionStore.getState().completeCurrentSet(); // warm-up 5 × 20 = 100 kg
+    useSessionStore.getState().finishRest();
     useSessionStore.getState().bankSession();
     useSessionStore.getState().setEffort('grind');
     useSessionStore.getState().setSessionNote('  Last rep was a grind  ');
@@ -177,6 +178,7 @@ describe('Session store ledger + session log persistence', () => {
   it('accumulates lifetime bank and sessions across consecutive sessions', async () => {
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
+    useSessionStore.getState().finishRest();
     useSessionStore.getState().bankSession();
     await flushLedgerPersistence();
 
@@ -185,6 +187,7 @@ describe('Session store ledger + session log persistence', () => {
 
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
+    useSessionStore.getState().finishRest();
     useSessionStore.getState().bankSession();
     await flushLedgerPersistence();
 
@@ -207,6 +210,8 @@ describe('Session store ledger + session log persistence', () => {
     useSessionStore.setState({ battery: 'low' });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
+    expect(useSessionStore.getState().phase).toBe('rest');
+    useSessionStore.getState().finishRest();
     expect(useSessionStore.getState().phase).toBe('active');
     useSessionStore.getState().completeCurrentSet();
     await flushLedgerPersistence();
