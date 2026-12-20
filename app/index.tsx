@@ -6,6 +6,7 @@ import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
+import { SessionCompleteScreen } from '../src/components/SessionCompleteScreen';
 import { StationShiftScreen } from '../src/components/StationShiftScreen';
 import {
   AppText,
@@ -16,6 +17,7 @@ import {
   StatusPill,
   SurfaceCard,
 } from '../src/components/ui';
+import { formatCarryoverSummary } from '../src/ledger/ledgerMath';
 import {
   BATTERY_META,
   getCurrentPlannedSet,
@@ -154,48 +156,7 @@ function ActiveSetScreen() {
 }
 
 function BankedScreen() {
-  const {
-    programId,
-    workoutId,
-    battery,
-    sessionsBanked,
-    completedSets,
-    resetToLaunch,
-  } = useSessionStore();
-  const plan = useMemo(
-    () => selectSessionPlan({ programId, workoutId, battery }),
-    [programId, workoutId, battery]
-  );
-  const setWord = completedSets.length === 1 ? 'set' : 'sets';
-
-  return (
-    <ScreenContainer testID="banked-screen">
-      <StatusPill label="Banked" accent />
-
-      <SurfaceCard selected>
-        <View style={styles.cardStack}>
-          <AppText variant="h1">Workout saved! You banked it.</AppText>
-          <AppText variant="body-md" color="secondary">
-            {`You completed ${completedSets.length} ${setWord} on ${plan.programName} • Workout ${workoutId}.`}
-          </AppText>
-          <AppText variant="body-md" color="secondary">
-            {`${BATTERY_META[battery].label}. Total sessions banked: `}
-            <AppText variant="body-md" tabular>
-              {sessionsBanked}
-            </AppText>
-          </AppText>
-        </View>
-      </SurfaceCard>
-
-      <View style={styles.actions}>
-        <PrimaryButton
-          testID="return-home-button"
-          label="Back to home"
-          onPress={resetToLaunch}
-        />
-      </View>
-    </ScreenContainer>
-  );
+  return <SessionCompleteScreen />;
 }
 
 export default function EmptyBarSmokeScreen() {
@@ -205,6 +166,7 @@ export default function EmptyBarSmokeScreen() {
     workoutId,
     battery,
     targetWeightKg,
+    lastSession,
     setBattery,
     startEmptyBar,
   } = useSessionStore();
@@ -241,6 +203,19 @@ export default function EmptyBarSmokeScreen() {
           Welcome back. Zero pressure today.
         </AppText>
       </View>
+
+      {lastSession ? (
+        <SurfaceCard compact>
+          <View testID="last-session-carryover" style={styles.cardStack}>
+            <AppText variant="caption" color="secondary">
+              Last session banked
+            </AppText>
+            <AppText variant="body-sm" color="primary">
+              {formatCarryoverSummary(lastSession.effort, lastSession.note)}
+            </AppText>
+          </View>
+        </SurfaceCard>
+      ) : null}
 
       <RunwayChecklist />
 
