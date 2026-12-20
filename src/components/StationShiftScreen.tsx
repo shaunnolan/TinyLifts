@@ -5,7 +5,6 @@ import {
   STATION_ENVIRONMENT_OPTIONS,
   StationShiftStepKind,
 } from '../program/stationShift';
-import { formatWeightKg } from '../solver/plateSolver';
 import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { fontFamilies, radii, spacing, touchTargets } from '../theme/tokens';
@@ -58,10 +57,6 @@ export function StationShiftScreen() {
   if (!plan) {
     return null;
   }
-
-  const nextSubtext = plan.nextIsEmptyBar
-    ? `Bar is empty (${formatWeightKg(plan.toWeightKg)} kg) and ready.`
-    : null;
 
   return (
     <ScreenContainer
@@ -193,15 +188,6 @@ export function StationShiftScreen() {
           >
             {plan.statusLine}
           </AppText>
-          {nextSubtext ? (
-            <AppText
-              testID="station-next-subtext"
-              variant="body-sm"
-              color="secondary"
-            >
-              {nextSubtext}
-            </AppText>
-          ) : null}
         </View>
       </SurfaceCard>
     </ScreenContainer>
