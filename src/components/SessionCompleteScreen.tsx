@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FeedbackMuteToggle } from './FeedbackMuteToggle';
+import { OutcomeCard } from './OutcomeCard';
 import { BankedHeroCard } from './sessionComplete/BankedHeroCard';
 import { EffortLogger } from './sessionComplete/EffortLogger';
 import { ForwardMomentumBridgeCard } from './sessionComplete/ForwardMomentumBridgeCard';
@@ -10,6 +11,7 @@ import {
   AppText,
   ScreenContainer,
   StatusPill,
+  SurfaceCard,
 } from './ui';
 import { triggerVaultLockPayoff } from '../feedback/vaultLockFeedback';
 import { pickDopamineSnack } from '../ledger/dopamineSnacks';
@@ -18,6 +20,7 @@ import {
   computeBankedKg,
 } from '../ledger/ledgerMath';
 import { BATTERY_META } from '../program/programEngine';
+import { formatWeightKg } from '../solver/plateSolver';
 import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { spacing } from '../theme/tokens';
@@ -43,6 +46,8 @@ export function SessionCompleteScreen({
     sessionNote,
     safeBonusEnabled,
     lastSession,
+    lastSetFeedback,
+    pendingDeloads,
     setEffort,
     setSessionNote,
     toggleSafeBonus,
@@ -140,6 +145,35 @@ export function SessionCompleteScreen({
         affirmation={affirmation}
       />
 
+      {lastSetFeedback ? (
+        <OutcomeCard
+          testID="short-set-outcome"
+          message={lastSetFeedback.message}
+          detail={`${lastSetFeedback.actualReps} of ${lastSetFeedback.targetReps} reps logged. Same weight next time.`}
+        />
+      ) : null}
+
+      {pendingDeloads.map((deload) => (
+        <SurfaceCard
+          key={`${deload.liftId}-${deload.newWeightKg}`}
+          testID={`deload-message-${deload.liftId}`}
+        >
+          <View style={styles.deloadStack}>
+            <AppText variant="caption" color="secondary">
+              Next session
+            </AppText>
+            <AppText variant="body-md" color="primary">
+              {deload.message}
+            </AppText>
+            <AppText variant="body-sm" color="secondary" tabular>
+              {`${deload.liftName}: ${formatWeightKg(
+                deload.previousWeightKg
+              )} kg → ${formatWeightKg(deload.newWeightKg)} kg`}
+            </AppText>
+          </View>
+        </SurfaceCard>
+      ))}
+
       <ForwardMomentumBridgeCard nextUpLabel={nextUp.label} />
 
       <EffortLogger
@@ -172,5 +206,8 @@ const styles = StyleSheet.create({
   footer: {
     borderTopWidth: 1,
     paddingTop: spacing.sectionGap,
+  },
+  deloadStack: {
+    gap: 4,
   },
 });

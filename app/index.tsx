@@ -1,9 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BarbellSleeve } from '../src/components/BarbellSleeve';
 import { BatterySelector } from '../src/components/BatterySelector';
 import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
+import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
+import { OutcomeCard } from '../src/components/OutcomeCard';
 import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
 import { SessionCompleteScreen } from '../src/components/SessionCompleteScreen';
@@ -37,10 +39,12 @@ function ActiveSetScreen() {
     liftWeights,
     loadedPlatesPerSideKg,
     completedSets,
+    lastSetFeedback,
     completeCurrentSet,
     bankSession,
     resetToLaunch,
   } = useSessionStore();
+  const [showRepGrid, setShowRepGrid] = useState(false);
 
   const plan = useMemo(
     () => selectSessionPlan({ programId, workoutId, battery }),
@@ -50,6 +54,15 @@ function ActiveSetScreen() {
     () => getCurrentPlannedSet(plan, completedSets),
     [plan, completedSets]
   );
+
+  useEffect(() => {
+    setShowRepGrid(false);
+  }, [currentSet?.key]);
+
+  const handleCompleteSet = (actualReps?: number) => {
+    setShowRepGrid(false);
+    completeCurrentSet(actualReps);
+  };
   const currentWeightKg = currentSet
     ? selectSetWeightKg({ liftWeights }, currentSet)
     : 20;
@@ -105,8 +118,20 @@ function ActiveSetScreen() {
           <PrimaryButton
             testID="done-reps-button"
             label={`Done — ${currentSet.reps} reps`}
-            onPress={completeCurrentSet}
+            onPress={() => handleCompleteSet()}
           />
+          {showRepGrid ? (
+            <NeutralRepGrid
+              targetReps={currentSet.reps}
+              onSelect={handleCompleteSet}
+            />
+          ) : currentSet.reps > 1 ? (
+            <SecondaryButton
+              testID="hit-fewer-reps-button"
+              label={`Hit fewer than ${currentSet.reps} reps`}
+              onPress={() => setShowRepGrid(true)}
+            />
+          ) : null}
           {completedSets.length > 0 ? (
             <SecondaryButton
               testID="bank-today-button"
@@ -151,6 +176,14 @@ function ActiveSetScreen() {
           )}
         </View>
       </SurfaceCard>
+
+      {lastSetFeedback ? (
+        <OutcomeCard
+          testID="short-set-outcome"
+          message={lastSetFeedback.message}
+          detail={`${lastSetFeedback.actualReps} of ${lastSetFeedback.targetReps} reps logged. Same weight next time.`}
+        />
+      ) : null}
     </ScreenContainer>
   );
 }
