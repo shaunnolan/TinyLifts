@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light theme: Chalk & Steel (matches src/theme/tokens.ts) -->
+    <color name="tinylifts_widget_canvas">#EEF1F3</color>
+    <color name="tinylifts_widget_card">#FFFFFF</color>
+    <color name="tinylifts_widget_border">#DDE3E8</color>
+    <color name="tinylifts_widget_ink_primary">#12161A</color>
+    <color name="tinylifts_widget_ink_secondary">#56606B</color>
+    <color name="tinylifts_widget_accent">#10B981</color>
+    <color name="tinylifts_widget_on_accent">#FFFFFF</color>
+</resources>

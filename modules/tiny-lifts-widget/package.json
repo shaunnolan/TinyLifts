@@ -1,0 +1,6 @@
+{
+  "name": "tiny-lifts-widget",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Expo module that syncs the next tiny action to the Tiny Lifts Android home-screen widget."
+}
