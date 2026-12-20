@@ -30,7 +30,7 @@
   - Shoes on
   - Audio connected / playlist queued
   - Rack cleared & ready
-* **Behavior:** Tapping through instantly unlocks the first lift, transforming prep from an obstacle into momentum.
+* **Behavior:** Strictly optional and collapsed by default; never gates or delays starting the first lift. Checking items updates a simple completion count (`0/4` to `4/4`) and collapses again once all items are ticked.
 
 ### B. Task Triage / Battery Level Selector (Launch Only)
 * **Purpose:** Eradicate task initiation anxiety before a workout starts by matching the planned session scope to the user's starting energy.
