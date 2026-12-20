@@ -148,7 +148,7 @@ describe('Station Shift flow', () => {
 
     expect(screen.getByText('Roll flat bench into rack')).toBeTruthy();
     expect(
-      screen.getByText('Remove all plates: slide off the 20 kg and 5 kg plates per side · return heavy plates to tree')
+      screen.getByText('Remove all plates: slide off the 5 kg and 20 kg plates per side · return plates to tree')
     ).toBeTruthy();
     expect(screen.queryByText(/pairs per side/i)).toBeNull();
     expect(

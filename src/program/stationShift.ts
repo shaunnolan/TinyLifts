@@ -311,16 +311,16 @@ function buildSteps(params: {
       const platesToRemove = targetIsEmpty
         ? currentPlates
         : platePlan.toRemove.length > 0
-          ? platePlan.toRemove
+          ? [...platePlan.toRemove].reverse()
           : currentPlates;
       steps.push({
         id: 'unload',
         kind: 'unload',
         text: targetIsEmpty
-          ? `Remove all plates: slide off the ${describePlatesPerSide(
+          ? `Remove all plates: slide off the ${describePlatesForUnload(
               platesToRemove
-            )} per side · return heavy plates to tree`
-          : `Remove heavy plates: slide off the ${describePlatesPerSide(
+            )} per side · return plates to tree`
+          : `Remove heavy plates: slide off the ${describePlatesForUnload(
               platesToRemove
             )} per side · return plates to tree`,
       });
@@ -363,7 +363,7 @@ function buildSteps(params: {
       steps.push({
         id: 'unload',
         kind: 'unload',
-        text: `Unload rack bar completely: remove the ${describePlatesPerSide(
+        text: `Unload rack bar completely: remove the ${describePlatesForUnload(
           currentPlates
         )} per side · leave station tidy`,
       });
@@ -416,7 +416,7 @@ function buildSteps(params: {
       steps.push({
         id: 'unload',
         kind: 'unload',
-        text: `Remove all plates: slide off the ${describePlatesPerSide(
+        text: `Remove all plates: slide off the ${describePlatesForUnload(
           currentPlates
         )} per side · strip bench bar to empty (${formatWeightKg(
           barWeightKg
