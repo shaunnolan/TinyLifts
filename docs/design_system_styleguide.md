@@ -114,7 +114,10 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Visual States:**
   * **Selected:** `Selected Tint` background, `Selected Border` (`1.5px`), bold primary text, and a small green check badge.
   * **Unselected:** Subtle border (`1px`), muted proportional battery icon, and `caption` metadata (`1 Lift • ~10m`, `3×5 • ~25m`, `5×5 • ~50m`).
-* **Active Detail Strip:** A dedicated full-width helper banner immediately below the row explaining the selection: `✓ Low Battery: 1 top work set. Go home guilt-free.`
+* **Active Detail Strip:** A dedicated full-width helper banner immediately below the row explaining the selection. Keep all three detail strings compact and parallel so each stays on one line at the same strip height (no downward shift when switching options):
+  * `✓ Low Battery: 1 top work set, guilt-free.`
+  * `✓ Half Battery: Reduced volume, half the fatigue.`
+  * `✓ Full Battery: Full program, standard volume.`
 
 ### 5.3. The Empty Bar Contract Card
 * **Layout:** Centered or prominent card in the primary viewport on launch.
