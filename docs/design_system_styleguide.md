@@ -176,17 +176,18 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
   * Title (`h1`, Figtree ExtraBold, sentence case, single line): `Workout banked.`
   * Subtitle (`body-sm`, `Secondary Ink`): `Every single rep counted today.`
 * **Unified "Banked" Hero Card:** Combines session summary, vault confirmation, cumulative bank update, and affirmation into a single `Card Background` container (`12px` radius, `1px` neutral border, `12px–14px` padding). No giant circular seal, no button-like `Deposited into...` pill, and no confetti animations.
-  * **Top row (compact horizontal lock badge + summary):** Inline pill badge (`Selected Tint` fill, `Selected Border` stroke, `caption` semibold, sentence case) reading `✓ Vault locked`, beside the concise session summary (`body-md` semibold, e.g., `Squat • 1 set, 5 reps`).
-  * **Focal row (volume delta):** Bold `tabular-nums` (`h1`, `28px` ExtraBold, `Selected Border` or `Primary Ink`) e.g., `+ 100 kg` inline with `added to your lifetime bank` (`body-md`, `Secondary Ink`).
-  * **Metadata line (two-column split):** Quiet `body-sm` `Secondary Ink` with `tabular-nums` (e.g., `Session: 20 kg warm-up` | `Lifetime: 100 kg · 1 session`—correctly singular/pluralized).
+* **Top row (compact horizontal lock badge + summary):** Inline pill badge (`Selected Tint` fill, `Selected Border` stroke, `caption` semibold, sentence case) reading `✓ Vault locked`, beside the concise session summary (`body-md` semibold, e.g., `Squat • 1 × 5 @ 20 kg`).
+  * **Two-column stat split:** Two equal-width columns separated by a subtle `1px` vertical `Border / Separator` divider—no prose sentences:
+    * **Left column:** `+{volume} kg` (`h1`, `28px` ExtraBold, `Primary Ink`, `tabular-nums`, no space after `+`) above `Volume today` (`body-sm`, `Secondary Ink`).
+    * **Right column:** `{total} kg` (`h1`, `28px` ExtraBold, `Primary Ink`, `tabular-nums`) above `Lifetime · {count} session(s)` (`body-sm`, `Secondary Ink`, singular/pluralized).
   * **Strict Additive Rule:** Never render streaks, overdue days, missed workouts, or calendar grids.
-  * **Embedded Affirmation Strip:** Compact footer strip tucked inside the bottom of the same card using `Selected Tint` fill (`8px` radius, `8px–10px` padding, no heavy border) showing one short rotating quote in `body-sm` (e.g., *"Inertia: defeated. You got under the bar today. Future you says thanks."*).
+  * **Embedded Affirmation Strip:** Compact footer strip tucked inside the bottom of the same card using `Selected Tint` fill (`8px` radius, `8px–10px` padding, no heavy border) showing one short rotating quote in `body-sm`.
   * **Subtle Payoff Motion:** Gentle card settle/slide-in (`~320ms`, `easeOutExpo`) echoing a deposit slotting into place; no confetti or particle bursts.
-* **Forward Momentum Bridge (Compact):** Single quiet neutral card (`1px` `Border / Separator` outline, small monochrome bookmark icon—no green side stripe or button-like styling):
+* **Forward Momentum Bridge (Compact):** Single quiet neutral card (`1px` `Border / Separator` outline, small monochrome bookmark icon—no nested sub-cards or carried-forward effort boxes):
   * Line 1 (`body-md` semibold, `Primary Ink`): `Next up: Bench press — Empty bar (20 kg × 5)`
-  * Line 2 (`body-sm`, `Secondary Ink`): `Your spot is saved.` *(do not repeat "Spot saved" on both lines)*
+  * Line 2 (`body-sm`, `Secondary Ink`): `Your spot is saved.`
 * **Optional 2-Tap Logging:**
-  * Label (`body-md` semibold, sentence case): `How did it feel today?`
+  * Label (`body-md` semibold, `Primary Ink`, sentence case): `How did it feel today?` *(no "Last time" or prior-session effort reference on this screen)*.
   * Three equal-width segmented chips (`48px` minimum height, `8px` radius): `[ Easy ]` | `[ Solid ]` | `[ Grind ]`. **None pre-selected by default.**
     * **Unselected:** `Card Background`, `1px` `Border / Separator`, `Secondary Ink`.
     * **Selected:** `Selected Tint`, `Selected Border` (`1.5px`), `Primary Ink` bold, small checkmark.

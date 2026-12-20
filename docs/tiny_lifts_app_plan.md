@@ -224,8 +224,8 @@
    - Audio: Warm, subtle mechanical thud/chime (respecting mute toggle; must not interrupt background audio).
    - Visual confirmation of the session being locked/deposited (animation style and card structure governed by the style guide; no confetti).
 3. **Unified Session Summary & Additive Cumulative Ledger:**
-   - Confirmation label (`Vault locked`) paired with the completed session summary (lift, sets, reps logged, and warm-up/work context).
-   - Volume delta added to the lifetime bank (e.g., `+ 100 kg added to your lifetime bank`), plus lifetime total and total sessions banked with proper singular/plural grammar (`1 session` vs. `12 sessions`).
+   - Confirmation label (`Vault locked`) paired with the completed lift/session summary (e.g., `Squat • 1 × 5 @ 20 kg` for single-lift sessions, or concise sets/lifts summary for Half/Full Battery sessions).
+   - Two-stat volume summary: session volume added (e.g., `+100 kg` / `Volume today`) and lifetime cumulative volume with session count (e.g., `200 kg` / `Lifetime · 2 sessions`, handling `1 session` vs. `2 sessions`).
    - **Strict Additive Rule:** Never display streaks, overdue days, missed workouts, or calendar grids.
 4. **Randomized "Dopamine Snack" Affirmation (Rotating Pool):**
    - Display one short rotating affirmation per session (e.g., *"Inertia: defeated. You got under the bar today. Future you says thanks."* or *"Even the smallest deposit earns interest. Banked. Go rest."*).
@@ -233,7 +233,8 @@
    - Bookmark the actual next scheduled lift/session so it does not repeat the lift just completed unless it is genuinely next in the queue (e.g., `Next up: Bench press — Empty bar (20 kg × 5)` with subtext `Your spot is saved.`).
 6. **Optional 2-Tap Logging:**
    - Effort question: `How did it feel today?` with three options: `Easy` | `Solid` | `Grind`.
-   - **Default State:** Unselected (`null`) by default—do not pre-select `Solid`. Closing without tapping leaves effort unrecorded rather than skewing history.
+   - **No Prior-Session Echo:** Do not display previous/carried-forward effort ratings anywhere on Screen 5 (including inside the Forward Momentum Bridge or beside the effort prompt).
+   - **Default State:** Unselected (`null`) by default—closing without tapping leaves effort unrecorded.
    - Optional quick note text field.
 7. **Primary CTA:** `Bank workout & close` (saves effort/note if entered, records session if not yet finalized, and closes cleanly).
 

@@ -144,18 +144,27 @@ describe('Session Complete & Banked payoff', () => {
     );
     expect(lockBadge).toHaveTextContent('✓ Vault locked');
     expect(screen.getByTestId('hero-session-summary')).toHaveTextContent(
-      'Squat • 1 set, 5 reps'
+      'Squat • 1 × 5 @ 20 kg'
     );
+
+    // Two-column volume stat split with neutral 1px divider.
+    expect(screen.getByTestId('hero-stats-row')).toBeTruthy();
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
-      '+ 100 kg'
+      '+100 kg'
     );
-    expect(screen.getByText('added to your lifetime bank')).toBeTruthy();
-    expect(screen.getByTestId('hero-session-meta')).toHaveTextContent(
-      'Session: 20 kg warm-up'
+    expect(screen.getByText('Volume today')).toBeTruthy();
+    expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
+      '100 kg'
     );
-    expect(screen.getByTestId('hero-lifetime-meta')).toHaveTextContent(
-      'Lifetime: 100 kg · 1 session'
-    );
+    expect(screen.getByText('Lifetime · 1 session')).toBeTruthy();
+    const divider = screen.getByTestId('hero-stats-divider');
+    expect(flattenedStyle(divider).width).toBe(1);
+    expect(flattenedStyle(divider).backgroundColor).toBe(lightPalette.border);
+    expect(flattenedStyle(screen.getByTestId('hero-volume-column')).flex).toBe(1);
+    expect(flattenedStyle(screen.getByTestId('hero-lifetime-column')).flex).toBe(1);
+    expect(screen.queryByText('added to your lifetime bank')).toBeNull();
+    expect(screen.queryByTestId('hero-session-meta')).toBeNull();
+    expect(screen.queryByTestId('hero-lifetime-meta')).toBeNull();
     expect(screen.getByTestId('affirmation-strip')).toBeTruthy();
     expect(
       flattenedStyle(screen.getByTestId('affirmation-strip')).backgroundColor
@@ -174,6 +183,8 @@ describe('Session Complete & Banked payoff', () => {
       'Your spot is saved.'
     );
     expect(screen.queryByText(/· Spot saved/)).toBeNull();
+    expect(screen.queryByTestId('carried-forward-summary')).toBeNull();
+    expect(screen.queryByText(/Carried forward|Last time:/)).toBeNull();
 
     // No effort chip is pre-selected.
     expect(useSessionStore.getState().sessionEffort).toBeNull();
@@ -301,17 +312,16 @@ describe('Session Complete & Banked payoff', () => {
 
     expect(screen.getByText('Low Battery session • Workout A')).toBeTruthy();
     expect(screen.getByTestId('hero-session-summary')).toHaveTextContent(
-      'Squat • 2 sets, 10 reps'
-    );
-    expect(screen.getByTestId('hero-session-meta')).toHaveTextContent(
-      'Session: 1 top set of 70 kg • 20 kg warm-up'
+      'Squat • 2 × 5 @ 20/70 kg'
     );
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
-      '+ 450 kg'
+      '+450 kg'
     );
-    expect(screen.getByTestId('hero-lifetime-meta')).toHaveTextContent(
-      'Lifetime: 800 kg · 3 sessions'
+    expect(screen.getByText('Volume today')).toBeTruthy();
+    expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
+      '800 kg'
     );
+    expect(screen.getByText('Lifetime · 3 sessions')).toBeTruthy();
     expect(screen.getByTestId('next-up-label')).toHaveTextContent(
       'Next up: Bench press — Empty bar (20 kg × 5)'
     );
@@ -323,6 +333,9 @@ describe('Session Complete & Banked payoff', () => {
     const hero = screen.getByTestId('banked-hero-card');
     expect(flattenedStyle(hero).backgroundColor).toBe(darkPalette.card);
     expect(flattenedStyle(hero).borderColor).toBe(darkPalette.border);
+    expect(
+      flattenedStyle(screen.getByTestId('hero-stats-divider')).backgroundColor
+    ).toBe(darkPalette.border);
     const lockBadge = screen.getByTestId('vault-locked-badge');
     expect(flattenedStyle(lockBadge).backgroundColor).toBe(
       darkPalette.selectedTint
@@ -410,7 +423,7 @@ describe('Session Complete & Banked payoff', () => {
     expect(useSessionStore.getState().lastSession?.effort).toBeNull();
   });
 
-  it('banks, closes to Launch, and carries effort/note into the next session bridge', async () => {
+  it('banks, closes to Launch, preserves stored effort, and never echoes it on the next Screen 5', async () => {
     const screen = await renderScreen('light');
     await bankAfterWarmup(screen);
 
@@ -431,14 +444,19 @@ describe('Session Complete & Banked payoff', () => {
     expect(useSessionStore.getState().sessionEffort).toBeNull();
     expect(useSessionStore.getState().sessionNote).toBe('');
 
-    // Next session banks and surfaces the prior session's log in its bridge.
+    // Next session banks; Screen 5 has no carried-forward box or Last time echo.
     await bankAfterWarmup(screen);
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
-    expect(screen.getByTestId('hero-lifetime-meta')).toHaveTextContent(
-      'Lifetime: 200 kg · 2 sessions'
+    expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
+      '200 kg'
     );
-    expect(screen.getByTestId('carried-forward-summary')).toHaveTextContent(
-      'Last time: Grind — "Heavy but finished"'
+    expect(screen.getByText('Lifetime · 2 sessions')).toBeTruthy();
+    expect(screen.queryByTestId('carried-forward-summary')).toBeNull();
+    expect(screen.queryByText(/Carried forward|Last time:/)).toBeNull();
+    // Historical effort remains intact in persistence.
+    expect(useSessionStore.getState().sessionHistory[0].effort).toBe('grind');
+    expect(useSessionStore.getState().sessionHistory[0].note).toBe(
+      'Heavy but finished'
     );
   });
 
@@ -513,14 +531,15 @@ describe('Session Complete & Banked payoff', () => {
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
     expect(screen.getByTestId('hero-session-summary')).toHaveTextContent(
-      'Squat • 2 sets, 10 reps'
+      'Squat • 2 × 5 @ 20 kg'
     );
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
-      '+ 200 kg'
+      '+200 kg'
     );
-    expect(screen.getByTestId('hero-lifetime-meta')).toHaveTextContent(
-      'Lifetime: 200 kg · 1 session'
+    expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
+      '200 kg'
     );
+    expect(screen.getByText('Lifetime · 1 session')).toBeTruthy();
     expect(screen.getByTestId('next-up-label')).toHaveTextContent(
       'Next up: Bench press — Empty bar (20 kg × 5)'
     );

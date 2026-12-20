@@ -67,29 +67,32 @@ describe('Lifetime ledger math', () => {
     expect(totalCompletedReps([set('warmup', 5), set('work', 5)])).toBe(10);
   });
 
-  it('formats the hero session summary with singular/plural grammar', () => {
-    expect(formatHeroSessionSummary([set('warmup', 5)])).toBe(
-      'Squat • 1 set, 5 reps'
+  it('formats the hero session summary as concise sets × reps @ weight', () => {
+    expect(formatHeroSessionSummary([set('warmup', 5)], 20)).toBe(
+      'Squat • 1 × 5 @ 20 kg'
     );
     expect(
-      formatHeroSessionSummary([set('warmup', 5), set('work', 5)])
-    ).toBe('Squat • 2 sets, 10 reps');
+      formatHeroSessionSummary([set('warmup', 5), set('work', 5)], 70)
+    ).toBe('Squat • 2 × 5 @ 20/70 kg');
     expect(
       formatHeroSessionSummary([
         { liftId: 'bench-press', role: 'work', ordinal: 1, reps: 1 },
-      ])
-    ).toBe('Bench press • 1 set, 1 rep');
+      ], 20)
+    ).toBe('Bench press • 1 × 1 @ 20 kg');
     expect(
-      formatHeroSessionSummary([
-        set('warmup', 5),
-        {
-          liftId: 'bench-press',
-          role: 'work',
-          ordinal: 1,
-          reps: 5,
-        },
-      ])
-    ).toBe('Squat + Bench press • 2 sets, 10 reps');
+      formatHeroSessionSummary(
+        [
+          set('warmup', 5),
+          {
+            liftId: 'bench-press',
+            role: 'work',
+            ordinal: 1,
+            reps: 5,
+          },
+        ],
+        20
+      )
+    ).toBe('Squat 1 × 5 @ 20 kg • Bench press 1 × 5 @ 20 kg');
   });
 
   it('formats session counts with singular/plural grammar', () => {
