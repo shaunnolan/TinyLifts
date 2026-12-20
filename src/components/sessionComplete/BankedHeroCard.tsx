@@ -4,7 +4,6 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import {
   formatHeroSessionSummary,
   formatSessionCount,
-  formatVaultDetails,
 } from '../../ledger/ledgerMath';
 import { formatWeightKg } from '../../solver/plateSolver';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -30,10 +29,10 @@ const SETTLE_DURATION_MS = 320;
 const SETTLE_EASING = Easing.bezier(0.16, 1, 0.3, 1);
 
 /**
- * Unified "Banked" hero card: combines the vault confirmation, session
- * summary, additive lifetime bank delta, lifetime metadata, and rotating
- * affirmation into one quiet neutral-bordered container. A gentle settle
- * animation echoes a deposit slotting into place; no confetti or seal.
+ * Unified "Banked" hero card: combines the vault confirmation, concise
+ * sets × reps @ weight summary, two-column volume stat split, and rotating
+ * affirmation in one neutral-bordered container. A gentle settle animation
+ * echoes a deposit slotting into place; no confetti or seal.
  */
 export function BankedHeroCard({
   completedSets,
@@ -73,8 +72,7 @@ export function BankedHeroCard({
     outputRange: [0.4, 1],
   });
 
-  const summary = formatHeroSessionSummary(completedSets);
-  const details = formatVaultDetails(completedSets, targetWeightKg);
+  const summary = formatHeroSessionSummary(completedSets, targetWeightKg);
   const lifetimeCount = formatSessionCount(sessionsBanked);
 
   return (
@@ -119,39 +117,39 @@ export function BankedHeroCard({
         </AppText>
       </View>
 
-      <View testID="hero-volume-row" style={styles.volumeRow}>
-        <AppText
-          testID="hero-volume-delta"
-          variant="h1"
-          color="primary"
-          tabular
-        >
-          {`+ ${formatWeightKg(addedKg)} kg`}
-        </AppText>
-        <AppText variant="body-md" color="secondary">
-          added to your lifetime bank
-        </AppText>
-      </View>
+      <View testID="hero-stats-row" style={styles.statsRow}>
+        <View testID="hero-volume-column" style={styles.statColumn}>
+          <AppText
+            testID="hero-volume-delta"
+            variant="h1"
+            color="primary"
+            tabular
+          >
+            {`+${formatWeightKg(addedKg)} kg`}
+          </AppText>
+          <AppText variant="body-sm" color="secondary">
+            Volume today
+          </AppText>
+        </View>
 
-      <View testID="hero-meta-row" style={styles.metaRow}>
-        <AppText
-          testID="hero-session-meta"
-          variant="body-sm"
-          color="secondary"
-          tabular
-          style={styles.metaText}
-        >
-          {`Session: ${details}`}
-        </AppText>
-        <AppText
-          testID="hero-lifetime-meta"
-          variant="body-sm"
-          color="secondary"
-          tabular
-          style={styles.metaText}
-        >
-          {`Lifetime: ${formatWeightKg(lifetimeBankKg)} kg · ${lifetimeCount}`}
-        </AppText>
+        <View
+          testID="hero-stats-divider"
+          style={[styles.statsDivider, { backgroundColor: colors.border }]}
+        />
+
+        <View testID="hero-lifetime-column" style={styles.statColumn}>
+          <AppText
+            testID="hero-lifetime-total"
+            variant="h1"
+            color="primary"
+            tabular
+          >
+            {`${formatWeightKg(lifetimeBankKg)} kg`}
+          </AppText>
+          <AppText variant="body-sm" color="secondary" tabular>
+            {`Lifetime · ${lifetimeCount}`}
+          </AppText>
+        </View>
       </View>
 
       <View
@@ -199,22 +197,18 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontFamily: fontFamilies.semibold,
   },
-  volumeRow: {
+  statsRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    flexWrap: 'wrap',
-    columnGap: 6,
-    rowGap: 2,
+    alignItems: 'stretch',
+    gap: spacing.sectionGap,
   },
-  metaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    columnGap: 12,
-    rowGap: 4,
+  statColumn: {
+    flex: 1,
+    gap: 2,
   },
-  metaText: {
-    flexShrink: 1,
+  statsDivider: {
+    width: 1,
+    alignSelf: 'stretch',
   },
   affirmationStrip: {
     borderRadius: radii.pill,

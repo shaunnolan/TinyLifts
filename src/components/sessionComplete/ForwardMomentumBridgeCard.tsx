@@ -1,10 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import {
-  EffortLevel,
-  formatCarryoverSummary,
-} from '../../ledger/ledgerMath';
 import { useTheme } from '../../theme/ThemeProvider';
 import {
   fontFamilies,
@@ -15,20 +11,12 @@ import { AppText } from '../ui';
 
 export interface ForwardMomentumBridgeCardProps {
   nextUpLabel: string;
-  previousEffort?: EffortLevel | null;
-  previousNote?: string;
 }
 
 export function ForwardMomentumBridgeCard({
   nextUpLabel,
-  previousEffort = null,
-  previousNote = '',
 }: ForwardMomentumBridgeCardProps) {
   const { colors } = useTheme();
-  const carryoverSummary = formatCarryoverSummary(
-    previousEffort,
-    previousNote
-  );
 
   return (
     <View
@@ -65,29 +53,6 @@ export function ForwardMomentumBridgeCard({
           </AppText>
         </View>
       </View>
-
-      {carryoverSummary ? (
-        <View
-          style={[
-            styles.carryover,
-            {
-              backgroundColor: colors.surfaceTint,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          <AppText variant="caption" color="secondary">
-            Carried forward from last session
-          </AppText>
-          <AppText
-            testID="carried-forward-summary"
-            variant="body-sm"
-            color="primary"
-          >
-            {carryoverSummary}
-          </AppText>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -97,7 +62,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radii.card,
     padding: spacing.cardPaddingCompact,
-    gap: 8,
   },
   row: {
     flexDirection: 'row',
@@ -110,12 +74,5 @@ const styles = StyleSheet.create({
   },
   nextUpLabel: {
     fontFamily: fontFamilies.semibold,
-  },
-  carryover: {
-    borderWidth: 1,
-    borderRadius: radii.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 2,
   },
 });

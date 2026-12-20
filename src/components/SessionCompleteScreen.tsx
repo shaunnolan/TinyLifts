@@ -43,7 +43,6 @@ export function SessionCompleteScreen({
     sessionNote,
     safeBonusEnabled,
     lastSession,
-    sessionHistory,
     setEffort,
     setSessionNote,
     toggleSafeBonus,
@@ -89,11 +88,6 @@ export function SessionCompleteScreen({
       ),
     [programId, workoutId, effectiveCompletedSets, battery]
   );
-
-  const previousSession =
-    sessionHistory.length > 1
-      ? sessionHistory[sessionHistory.length - 2]
-      : null;
 
   return (
     <ScreenContainer
@@ -146,11 +140,7 @@ export function SessionCompleteScreen({
         affirmation={affirmation}
       />
 
-      <ForwardMomentumBridgeCard
-        nextUpLabel={nextUp.label}
-        previousEffort={previousSession?.effort ?? null}
-        previousNote={previousSession?.note ?? ''}
-      />
+      <ForwardMomentumBridgeCard nextUpLabel={nextUp.label} />
 
       <EffortLogger
         effort={sessionEffort}

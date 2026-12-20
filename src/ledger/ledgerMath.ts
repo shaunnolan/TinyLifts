@@ -33,7 +33,7 @@ export const EFFORT_OPTIONS: ReadonlyArray<{
 export const DEFAULT_EFFORT_LEVEL: EffortLevel | null = null;
 
 export function effortLabel(effort: EffortLevel): string {
-  return EFFORT_OPTIONS.find((option) => option.id === effort)?.label ?? 'Solid';
+  return EFFORT_OPTIONS.find((option) => option.id === effort)?.label ?? effort;
 }
 
 export function formatCarryoverSummary(
@@ -261,25 +261,49 @@ export function totalCompletedReps(
   return completedSets.reduce((sum, set) => sum + set.reps, 0);
 }
 
-/** e.g. "Squat • 1 set, 5 reps" / "Squat • 2 sets, 10 reps". */
+/**
+ * Concise sets × reps @ weight summary, e.g.:
+ * - "Squat • 1 × 5 @ 20 kg" (single lift / single weight)
+ * - "Squat • 2 × 5 @ 20/70 kg" (warm-up + work weight)
+ * - "Squat 6 × 5 @ 20 kg • Bench press 5 × 5 @ 20 kg" (multi-lift)
+ */
 export function formatHeroSessionSummary(
-  completedSets: readonly CompletedSetRecord[]
+  completedSets: readonly CompletedSetRecord[],
+  targetWeightKg: number = DEFAULT_BAR_WEIGHT_KG
 ): string {
-  const seen = new Set<LiftId>();
-  const liftNames: string[] = [];
+  if (completedSets.length === 0) {
+    return 'Session';
+  }
+
+  const setsByLift = new Map<LiftId, CompletedSetRecord[]>();
   for (const set of completedSets) {
-    if (!seen.has(set.liftId)) {
-      seen.add(set.liftId);
-      liftNames.push(sentenceCaseLiftName(set.liftId));
+    const existing = setsByLift.get(set.liftId);
+    if (existing) {
+      existing.push(set);
+    } else {
+      setsByLift.set(set.liftId, [set]);
     }
   }
 
-  const setCount = completedSets.length;
-  const repsCount = totalCompletedReps(completedSets);
-  const liftLabel = liftNames.length > 0 ? liftNames.join(' + ') : 'Session';
-  return `${liftLabel} • ${setCount} ${
-    setCount === 1 ? 'set' : 'sets'
-  }, ${repsCount} ${repsCount === 1 ? 'rep' : 'reps'}`;
+  const segments = [...setsByLift.entries()].map(([liftId, sets]) => {
+    const repsValues = Array.from(new Set(sets.map((set) => set.reps)));
+    const weights: number[] = [];
+    for (const set of sets) {
+      const weightKg = effectiveSetWeightKg(set, targetWeightKg);
+      if (!weights.some((existing) => Math.abs(existing - weightKg) < 1e-9)) {
+        weights.push(weightKg);
+      }
+    }
+    const stats = `${sets.length} × ${repsValues.join(
+      '/'
+    )} @ ${weights.map((weight) => formatWeightKg(weight)).join('/')} kg`;
+    return { name: sentenceCaseLiftName(liftId), stats };
+  });
+
+  if (segments.length === 1) {
+    return `${segments[0].name} • ${segments[0].stats}`;
+  }
+  return segments.map((segment) => `${segment.name} ${segment.stats}`).join(' • ');
 }
 
 /** e.g. "1 session" / "2 sessions". */
