@@ -31,3 +31,34 @@ jest.mock('expo-audio', () => ({
   })),
   setAudioModeAsync: jest.fn(() => Promise.resolve()),
 }));
+
+jest.mock('expo-notifications', () => ({
+  AndroidImportance: { NONE: 2, MIN: 3, LOW: 4, DEFAULT: 5, HIGH: 6 },
+  SchedulableTriggerInputTypes: {
+    DAILY: 'daily',
+    TIME_INTERVAL: 'timeInterval',
+  },
+  getPermissionsAsync: jest.fn(() =>
+    Promise.resolve({
+      status: 'granted',
+      granted: true,
+      canAskAgain: true,
+      expires: 'never',
+    })
+  ),
+  requestPermissionsAsync: jest.fn(() =>
+    Promise.resolve({
+      status: 'granted',
+      granted: true,
+      canAskAgain: true,
+      expires: 'never',
+    })
+  ),
+  setNotificationChannelAsync: jest.fn(() => Promise.resolve(null)),
+  scheduleNotificationAsync: jest.fn((request) =>
+    Promise.resolve(request.identifier ?? 'scheduled-notification')
+  ),
+  cancelScheduledNotificationAsync: jest.fn(() => Promise.resolve()),
+  cancelAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve()),
+  setNotificationHandler: jest.fn(),
+}));
