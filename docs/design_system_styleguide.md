@@ -201,7 +201,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
     * **Missed *work* set in session:** Replace the quote inside this strip with calm end-of-session copy omitting `"Rest up"` (e.g., `Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover.`).
   * **Subtle Payoff Motion:** Gentle card settle/slide-in (`~320ms`, `easeOutExpo`) echoing a deposit slotting into place; no confetti or particle bursts.
 * **Forward Momentum Bridge (Compact):** Single quiet neutral card (`1px` `Border / Separator` outline, small monochrome bookmark icon—no nested sub-cards or carried-forward effort boxes):
-  * Line 1 (`body-md` semibold, `Primary Ink`): `Next up: Bench press — Empty bar (5 reps × 20 kg)`
+  * Line 1 (`body-md` semibold, `Primary Ink`): `Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)`
   * Line 2 (`body-sm`, `Secondary Ink`): `Your spot is saved.`
 * **Optional 2-Tap Logging:**
   * Label (`body-md` semibold, `Primary Ink`, sentence case): `How did it feel today?` *(no "Last time" or prior-session effort reference on this screen)*.

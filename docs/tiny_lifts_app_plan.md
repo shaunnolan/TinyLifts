@@ -40,7 +40,7 @@
   - **Low Battery (1-Lift Maintenance • ~10 min):** Warm-up + 1 top work set of the primary scheduled lift (e.g., Squat). Done, banked, guilt-free.
   - **Half Battery (3×5 Reduced Volume • ~25 min):** 3 working sets across planned lifts (drops from 5×5 to 3×5) to lock in consistency with half the fatigue.
   - **Full Battery (Standard Volume • ~50 min):** The complete scheduled program (e.g., 5×5 across scheduled lifts).
-* **Stopping Early vs. Switching Modes:** Users who run low on energy mid-session do not need to change battery mode—they use the existing Screen 2 escape hatch (`Bank today & head home`) to close and bank what they lifted with zero penalty.
+* **Stopping Early vs. Switching Modes:** Users who run low on energy mid-session do not need to change battery mode—they use the existing Screen 2 escape hatch (`Bank today & head home`). If at least 1 set has been logged (including warm-up-only), route directly to Screen 5 to bank the session and advance the workout rotation. If 0 sets have been logged, return quietly to Screen 1 without opening Screen 5 or advancing the schedule.
 * **Distinction from Effort Logging:** Subjective effort tagging (`Easy` | `Solid` | `Grind`) happens once at session completion (Screen 5), not per set.
 * **Text Framing:** States are strictly described as `Low Battery`, `Half Battery`, and `Full Battery`. Visual rendering of the battery state indicator is governed entirely by the style guide.
 * **Compact Detail Copy:** Keep the active detail strip copy compact and single-line for all three states so switching energy levels never wraps or shifts the launch layout.
@@ -185,7 +185,7 @@
 5. **Actions (Pinned Stable Footer):**
    - *Warm-up sets (empty bar & ramp-up):*
      - Primary: `Done`
-     - Escape hatch: `Bank today & head home`
+     - Escape hatch: `Bank today & head home` (direct exit permission; routes to Screen 5 if ≥ 1 set is logged, or quietly back to Screen 1 if 0 sets are logged—never leaves Screen 2 hanging on a missed-rep banner)
      - Omit `Hit fewer than 5 reps`. Warm-up sets never write to missed-rep, stall, or `"Same weight next time"` state.
    - *Work sets (including Low Battery's `Work set 1 of 1`):*
      - Primary: `Done — 5 reps` (one tap advances the set; fixed footer so it never shifts between sets or exercises)
@@ -266,7 +266,8 @@
    - **Default (all work sets hit 5 reps, or warm-up-only session):** Display one short rotating affirmation per session (e.g., *"Inertia: defeated. You got under the bar today. Future you says thanks."* or *"Even the smallest deposit earns interest. Banked. Go rest."*).
    - **Missed work set:** Derive from the session's recorded *work-set* outcomes (never warm-ups, and never leftover banner state from Screen 3). Replace the rotating affirmation with end-of-session copy omitting `"Rest up"` (e.g., `Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover.`, using the most recent missed work set if more than one fell short).
 5. **The Forward Momentum Bridge:**
-   - Bookmark the actual next scheduled lift/session so it does not repeat the lift just completed unless it is genuinely next in the queue (e.g., `Next up: Bench press — Empty bar (5 reps × 20 kg)` with subtext `Your spot is saved.`).
+   - Always advance the scheduled workout rotation once a session is banked (including warm-up-only and partial Low Battery sessions), e.g., `Workout A` → `Workout B` → `Workout A`.
+   - Include the upcoming workout label alongside its first lift so repeating a shared lift (like Squat) clearly signals progression (e.g., `Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)` with subtext `Your spot is saved.`).
 6. **Optional 2-Tap Logging:**
    - Effort question: `How did it feel today?` with three options: `Easy` | `Solid` | `Grind`.
    - **No Prior-Session Echo:** Do not display previous/carried-forward effort ratings anywhere on Screen 5 (including inside the Forward Momentum Bridge or beside the effort prompt).
@@ -314,3 +315,13 @@
 ### D. Audio & Haptic Disruption
 * Provide a direct toggle for mute/sound/haptic preference.
 * Audio cues must not disrupt background music or headphone playback.
+
+### E. Early Exit & Workout Rotation
+* **0 Sets Logged:** Tapping `Bank today & head home` before completing any set returns quietly to Screen 1. Do not display Screen 5, do not record an empty session, do not increment the lifetime session count, and do not advance the workout rotation.
+* **≥ 1 Set Logged (Warm-Up-Only or Partial Session):** Tapping `Bank today & head home` routes directly to Screen 5 (Session Complete & "Banked" Payoff):
+  - Persist all logged sets to session history and the lifetime bank.
+  - Advance the scheduled workout rotation (e.g., `Workout A` → `Workout B`).
+  - Leave working weights unchanged for lifts whose work sets were not completed; do not count warm-ups or unattempted work sets toward the 3-session stall/deload counter.
+  - Show the normal rotating affirmation inside the hero card unless a logged *work* set fell short.
+  - Keep effort (`Easy | Solid | Grind`) unselected (`null`) by default.
+* **Single Commit:** Persist the banked session and advance the workout rotation exactly once per completed session (never double-advance across mount and CTA close).
