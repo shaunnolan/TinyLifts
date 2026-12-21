@@ -199,7 +199,12 @@ export interface CompletedSetRecord {
   liftId: LiftId;
   role: SetRole;
   ordinal: number;
+  /** Actual reps completed for this set. */
   reps: number;
+  /** Planned target reps for this set; defaults to reps for legacy records. */
+  targetReps?: number;
+  /** Target working weight in kg used for this set. */
+  targetWeightKg?: number;
 }
 
 export function setKey(

@@ -46,12 +46,25 @@ function sanitizeCompletedSet(value: unknown): CompletedSetRecord | null {
   if (!role) {
     return null;
   }
-  return {
-    liftId: (typeof value.liftId === 'string' ? value.liftId : 'squat') as CompletedSetRecord['liftId'],
+  const record: CompletedSetRecord = {
+    liftId: (typeof value.liftId === 'string'
+      ? value.liftId
+      : 'squat') as CompletedSetRecord['liftId'],
     role,
     ordinal: Math.max(1, Math.round(finiteNumber(value.ordinal, 1))),
     reps: Math.max(0, Math.round(finiteNumber(value.reps, 0))),
   };
+  if (typeof value.targetReps === 'number' && value.targetReps > 0) {
+    record.targetReps = Math.max(1, Math.round(value.targetReps));
+  }
+  if (
+    typeof value.targetWeightKg === 'number' &&
+    Number.isFinite(value.targetWeightKg) &&
+    value.targetWeightKg >= 0
+  ) {
+    record.targetWeightKg = value.targetWeightKg;
+  }
+  return record;
 }
 
 function sanitizeEffort(value: unknown): EffortLevel | null {

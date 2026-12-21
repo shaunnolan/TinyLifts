@@ -10,6 +10,7 @@ import {
   AppText,
   ScreenContainer,
   StatusPill,
+  SurfaceCard,
 } from './ui';
 import { triggerVaultLockPayoff } from '../feedback/vaultLockFeedback';
 import { pickDopamineSnack } from '../ledger/dopamineSnacks';
@@ -18,6 +19,11 @@ import {
   computeBankedKg,
 } from '../ledger/ledgerMath';
 import { BATTERY_META } from '../program/programEngine';
+import {
+  formatVaultMissedRepAffirmation,
+  getLastMissedWorkSet,
+} from '../program/progression';
+import { formatWeightKg } from '../solver/plateSolver';
 import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { spacing } from '../theme/tokens';
@@ -43,6 +49,7 @@ export function SessionCompleteScreen({
     sessionNote,
     safeBonusEnabled,
     lastSession,
+    pendingDeloads,
     setEffort,
     setSessionNote,
     toggleSafeBonus,
@@ -78,16 +85,20 @@ export function SessionCompleteScreen({
     [effectiveCompletedSets, targetWeightKg, lastSession]
   );
 
+  const sessionWorkoutId = lastSession?.workoutId ?? workoutId;
+
   const nextUp = useMemo(
-    () =>
-      buildNextUp(
-        programId,
-        workoutId,
-        effectiveCompletedSets,
-        battery
-      ),
-    [programId, workoutId, effectiveCompletedSets, battery]
+    () => buildNextUp(programId, sessionWorkoutId),
+    [programId, sessionWorkoutId]
   );
+
+  const missedWorkSet = useMemo(
+    () => getLastMissedWorkSet(effectiveCompletedSets),
+    [effectiveCompletedSets]
+  );
+  const affirmationText = missedWorkSet
+    ? formatVaultMissedRepAffirmation(missedWorkSet)
+    : affirmation;
 
   return (
     <ScreenContainer
@@ -113,7 +124,7 @@ export function SessionCompleteScreen({
     >
       <View style={styles.topRow}>
         <StatusPill
-          label={`${BATTERY_META[battery].label} session • Workout ${workoutId}`}
+          label={`${BATTERY_META[battery].label} session • Workout ${sessionWorkoutId}`}
         />
         <FeedbackMuteToggle />
       </View>
@@ -137,8 +148,29 @@ export function SessionCompleteScreen({
         addedKg={addedKg}
         lifetimeBankKg={lifetimeBankKg}
         sessionsBanked={sessionsBanked}
-        affirmation={affirmation}
+        affirmation={affirmationText}
       />
+
+      {pendingDeloads.map((deload) => (
+        <SurfaceCard
+          key={`${deload.liftId}-${deload.newWeightKg}`}
+          testID={`deload-message-${deload.liftId}`}
+        >
+          <View style={styles.deloadStack}>
+            <AppText variant="caption" color="secondary">
+              Next session
+            </AppText>
+            <AppText variant="body-md" color="primary">
+              {deload.message}
+            </AppText>
+            <AppText variant="body-sm" color="secondary" tabular>
+              {`${deload.liftName}: ${formatWeightKg(
+                deload.previousWeightKg
+              )} kg → ${formatWeightKg(deload.newWeightKg)} kg`}
+            </AppText>
+          </View>
+        </SurfaceCard>
+      ))}
 
       <ForwardMomentumBridgeCard nextUpLabel={nextUp.label} />
 
@@ -172,5 +204,8 @@ const styles = StyleSheet.create({
   footer: {
     borderTopWidth: 1,
     paddingTop: spacing.sectionGap,
+  },
+  deloadStack: {
+    gap: 4,
   },
 });
