@@ -28,7 +28,7 @@ import {
   DeloadEvent,
   evaluateDeloads,
   PersistedProgressionState,
-  SHORT_SET_MESSAGE,
+  REST_MISSED_REP_HEADLINE,
 } from '../program/progression';
 import {
   buildStationShiftPlan,
@@ -82,6 +82,7 @@ export interface PendingStationShift {
 export interface ShortSetFeedback {
   liftId: LiftId;
   liftName: string;
+  role: 'work';
   actualReps: number;
   targetReps: number;
   message: string;
@@ -247,7 +248,11 @@ function resolveActualReps(
 
 type RestCompletedPatch = Pick<
   SessionStoreState,
-  'phase' | 'restEndsAt' | 'restDurationMs' | 'restCuePlayed'
+  | 'phase'
+  | 'restEndsAt'
+  | 'restDurationMs'
+  | 'restCuePlayed'
+  | 'lastSetFeedback'
 >;
 
 function getRestCompletedPatch(): RestCompletedPatch {
@@ -256,6 +261,7 @@ function getRestCompletedPatch(): RestCompletedPatch {
     restEndsAt: null,
     restDurationMs: REST_DURATION_MS,
     restCuePlayed: false,
+    lastSetFeedback: null,
   };
 }
 
@@ -317,7 +323,12 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       }
 
       const targetWeightKg = selectSetWeightKg(state, currentSet);
-      const reps = resolveActualReps(actualReps, currentSet.reps);
+      const isWorkSet = currentSet.role === 'work';
+      // Warm-up sets always log their full target reps; the neutral rep grid
+      // and missed-rep state only apply to heavy work sets.
+      const reps = isWorkSet
+        ? resolveActualReps(actualReps, currentSet.reps)
+        : currentSet.reps;
       const completedSets: CompletedSetRecord[] = [
         ...state.completedSets,
         {
@@ -329,14 +340,15 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           targetWeightKg,
         },
       ];
-      const lastSetFeedback: ShortSetFeedback | null =
-        reps < currentSet.reps
+      const shortWorkFeedback: ShortSetFeedback | null =
+        isWorkSet && reps < currentSet.reps
           ? {
               liftId: currentSet.liftId,
               liftName: currentSet.liftName,
+              role: 'work',
               actualReps: reps,
               targetReps: currentSet.reps,
-              message: SHORT_SET_MESSAGE,
+              message: REST_MISSED_REP_HEADLINE,
             }
           : null;
 
@@ -345,7 +357,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         banked = true;
         return {
           ...buildBankedPartial(state, completedSets),
-          lastSetFeedback,
+          lastSetFeedback: null,
           restEndsAt: null,
           restDurationMs: REST_DURATION_MS,
           restCuePlayed: false,
@@ -359,7 +371,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       if (nextSet.liftId !== currentSet.liftId) {
         return {
           completedSets,
-          lastSetFeedback,
+          lastSetFeedback: null,
           phase: 'stationShift',
           restEndsAt: null,
           restDurationMs: REST_DURATION_MS,
@@ -380,7 +392,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
 
       return {
         completedSets,
-        lastSetFeedback,
+        lastSetFeedback: shortWorkFeedback,
         phase: 'rest',
         restEndsAt: Date.now() + REST_DURATION_MS,
         restDurationMs: REST_DURATION_MS,
@@ -477,6 +489,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         restEndsAt: null,
         restDurationMs: REST_DURATION_MS,
         restCuePlayed: false,
+        lastSetFeedback: null,
         pendingStationShift: null,
         loadedPlatesPerSideKg: [...plan.nextPlatesPerSideKg],
       };
@@ -492,7 +505,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       banked = true;
       return {
         ...buildBankedPartial(state, state.completedSets),
-        lastSetFeedback: state.lastSetFeedback,
+        lastSetFeedback: null,
         restEndsAt: null,
         restDurationMs: REST_DURATION_MS,
         restCuePlayed: false,

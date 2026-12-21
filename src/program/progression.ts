@@ -17,6 +17,8 @@ export const MIN_WORKING_WEIGHT_KG = 20;
 
 export const SHORT_SET_MESSAGE =
   "Gravity won that rep today — set logged. Rest up, we'll hit it again next time.";
+export const REST_MISSED_REP_HEADLINE =
+  'Gravity won that rep — set logged. Rest up for the next one.';
 export const DELOAD_MESSAGE =
   'Building speed: dropping weight 10% to move the bar fast today.';
 
@@ -70,6 +72,33 @@ export function getSetTargetWeightKg(
 
 export function isShortSet(set: CompletedSetRecord): boolean {
   return set.reps < getTargetReps(set);
+}
+
+/** Last completed WORK set that fell short of its target reps, if any. */
+export function getLastMissedWorkSet(
+  completedSets: readonly CompletedSetRecord[]
+): CompletedSetRecord | null {
+  for (let index = completedSets.length - 1; index >= 0; index -= 1) {
+    const set = completedSets[index];
+    if (set.role === 'work' && isShortSet(set)) {
+      return set;
+    }
+  }
+  return null;
+}
+
+export function formatRestMissedRepDetail(
+  set: Pick<CompletedSetRecord, 'reps' | 'targetReps'>
+): string {
+  const targetReps = set.targetReps ?? set.reps;
+  return `${set.reps} of ${targetReps} reps logged. Same weight next time.`;
+}
+
+export function formatVaultMissedRepAffirmation(
+  set: Pick<CompletedSetRecord, 'reps' | 'targetReps'>
+): string {
+  const targetReps = set.targetReps ?? set.reps;
+  return `Gravity won a rep today — ${set.reps} of ${targetReps} logged. Same weight next time; bank it and recover.`;
 }
 
 function roundWeight(value: number): number {

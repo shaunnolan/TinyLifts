@@ -294,9 +294,18 @@ export function formatHeroSessionSummary(
         weights.push(weightKg);
       }
     }
-    const stats = `${sets.length} × ${repsValues.join(
-      '/'
-    )} @ ${weights.map((weight) => formatWeightKg(weight)).join('/')} kg`;
+    const weightLabel = `${weights
+      .map((weight) => formatWeightKg(weight))
+      .join('/')} kg`;
+    const stats =
+      repsValues.length === 1
+        ? `${sets.length} × ${repsValues[0]} @ ${weightLabel}`
+        : (() => {
+            const totalReps = sets.reduce((sum, set) => sum + set.reps, 0);
+            return `${sets.length} sets · ${totalReps} ${
+              totalReps === 1 ? 'rep' : 'reps'
+            } @ ${weightLabel}`;
+          })();
     return { name: sentenceCaseLiftName(liftId), stats };
   });
 
