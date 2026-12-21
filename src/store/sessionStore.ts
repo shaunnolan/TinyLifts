@@ -54,6 +54,7 @@ import {
   loadStationEnvironment,
   saveStationEnvironment,
 } from '../storage/stationPreferenceStorage';
+import type { WidgetSnapshotSource } from '../widget/widgetNextAction';
 
 export type SmokePhase =
   | 'launch'
@@ -151,6 +152,27 @@ export function selectSetWeightKg(
   set: Pick<PlannedSet, 'liftId' | 'role'>
 ): number {
   return getSetTargetWeightKg(set, state.liftWeights);
+}
+
+export function selectSessionStateForWidget(
+  state: Pick<
+    SessionStoreState,
+    | 'phase'
+    | 'programId'
+    | 'workoutId'
+    | 'battery'
+    | 'liftWeights'
+    | 'completedSets'
+  >
+): WidgetSnapshotSource {
+  return {
+    phase: state.phase,
+    programId: state.programId,
+    workoutId: state.workoutId,
+    battery: state.battery,
+    liftWeights: state.liftWeights,
+    completedSets: state.completedSets,
+  };
 }
 
 function platesForWeight(
