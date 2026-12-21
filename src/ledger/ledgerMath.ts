@@ -2,14 +2,12 @@ import {
   BATTERY_META,
   BatteryLevel,
   CompletedSetRecord,
-  expandPlanSets,
   generateSessionPlan,
   LiftId,
   LIFT_NAMES,
   nextWorkoutId,
   PROGRAMS,
   ProgramId,
-  setKey,
   WorkoutId,
 } from '../program/programEngine';
 import {
@@ -136,70 +134,31 @@ export function sentenceCaseLiftName(liftId: LiftId): string {
 }
 
 /**
- * Forward Momentum Bridge: derive the actual next queued lift. If the last
- * completed lift still has unfinished sets in this session's plan, it remains
- * next. Otherwise advance through the current workout's lift queue and only
- * rotate to the next workout once the last scheduled lift is complete.
+ * Forward Momentum Bridge: banking any session advances to the next scheduled
+ * workout, so the bridge previews that upcoming workout and its first lift.
  */
 export function buildNextUp(
   programId: ProgramId,
   workoutId: WorkoutId,
-  completedSets: readonly CompletedSetRecord[] = [],
-  battery: BatteryLevel = 'full'
+  _completedSets?: readonly CompletedSetRecord[],
+  _battery?: BatteryLevel
 ): NextUpSummary {
-  const currentWorkout = PROGRAMS[programId].workouts[workoutId];
   const nextId = nextWorkoutId(workoutId);
-  let targetWorkoutId: WorkoutId = nextId;
-  let targetLiftId: LiftId = PROGRAMS[programId].workouts[nextId][0].liftId;
-
-  if (completedSets.length > 0) {
-    const lastCompletedLift =
-      completedSets[completedSets.length - 1].liftId;
-    const plan = generateSessionPlan(programId, workoutId, battery);
-    const plannedForLift = expandPlanSets(plan).filter(
-      (set) => set.liftId === lastCompletedLift
-    );
-    const doneKeys = new Set(
-      completedSets.map((set) => setKey(set.liftId, set.role, set.ordinal))
-    );
-    const liftComplete =
-      plannedForLift.length > 0 &&
-      plannedForLift.every((set) => doneKeys.has(set.key));
-
-    if (!liftComplete) {
-      targetWorkoutId = workoutId;
-      targetLiftId = lastCompletedLift;
-    } else {
-      const currentIndex = currentWorkout.findIndex(
-        (exercise) => exercise.liftId === lastCompletedLift
-      );
-      if (currentIndex >= 0 && currentIndex < currentWorkout.length - 1) {
-        targetWorkoutId = workoutId;
-        targetLiftId = currentWorkout[currentIndex + 1].liftId;
-      } else {
-        const nextWorkout = PROGRAMS[programId].workouts[nextId];
-        targetWorkoutId = nextId;
-        targetLiftId = nextWorkout[0].liftId;
-      }
-    }
-  }
-
-  const targetExercise =
-    PROGRAMS[programId].workouts[targetWorkoutId].find(
-      (exercise) => exercise.liftId === targetLiftId
-    ) ?? PROGRAMS[programId].workouts[targetWorkoutId][0];
-  const liftName = sentenceCaseLiftName(targetLiftId);
-  const reps = targetExercise?.reps ?? 5;
+  const nextWorkout = PROGRAMS[programId].workouts[nextId];
+  const firstExercise = nextWorkout[0];
+  const liftId = firstExercise?.liftId ?? 'squat';
+  const liftName = sentenceCaseLiftName(liftId);
+  const reps = firstExercise?.reps ?? 5;
   const weightKg = DEFAULT_BAR_WEIGHT_KG;
 
   return {
-    workoutId: targetWorkoutId,
+    workoutId: nextId,
     liftName,
     weightKg,
     reps,
-    label: `Next up: ${liftName} — Empty bar (${formatWeightKg(
+    label: `Next up: Workout ${nextId} • ${liftName} — Empty bar (${reps} reps × ${formatWeightKg(
       weightKg
-    )} kg × ${reps})`,
+    )} kg)`,
   };
 }
 

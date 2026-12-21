@@ -186,6 +186,7 @@ function buildBankedPartial(
   SessionStoreState,
   | 'completedSets'
   | 'phase'
+  | 'workoutId'
   | 'sessionsBanked'
   | 'lifetimeBankKg'
   | 'lastSession'
@@ -195,12 +196,7 @@ function buildBankedPartial(
 > {
   const sessionsBanked = state.sessionsBanked + 1;
   const addedKg = computeBankedKg(completedSets, state.targetWeightKg);
-  const nextUp = buildNextUp(
-    state.programId,
-    state.workoutId,
-    completedSets,
-    state.battery
-  );
+  const nextUp = buildNextUp(state.programId, state.workoutId);
   const log: BankedSessionLog = {
     id: `session-${sessionsBanked}`,
     programId: state.programId,
@@ -227,6 +223,9 @@ function buildBankedPartial(
   return {
     completedSets,
     phase: 'banked',
+    // Rotation advances exactly once here, when the session is banked; the
+    // Screen 5 close action must not advance it a second time.
+    workoutId: nextWorkoutId(state.workoutId),
     sessionsBanked,
     lifetimeBankKg: roundPlateWeight(state.lifetimeBankKg + addedKg),
     lastSession: log,
@@ -612,10 +611,6 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       sessionEffort: DEFAULT_EFFORT_LEVEL,
       sessionNote: '',
       safeBonusEnabled: false,
-      workoutId:
-        state.phase === 'banked'
-          ? nextWorkoutId(state.workoutId)
-          : state.workoutId,
     }));
     void persistCurrentLedger();
     void persistProgression();

@@ -85,15 +85,11 @@ export function SessionCompleteScreen({
     [effectiveCompletedSets, targetWeightKg, lastSession]
   );
 
+  const sessionWorkoutId = lastSession?.workoutId ?? workoutId;
+
   const nextUp = useMemo(
-    () =>
-      buildNextUp(
-        programId,
-        workoutId,
-        effectiveCompletedSets,
-        battery
-      ),
-    [programId, workoutId, effectiveCompletedSets, battery]
+    () => buildNextUp(programId, sessionWorkoutId),
+    [programId, sessionWorkoutId]
   );
 
   const missedWorkSet = useMemo(
@@ -128,7 +124,7 @@ export function SessionCompleteScreen({
     >
       <View style={styles.topRow}>
         <StatusPill
-          label={`${BATTERY_META[battery].label} session • Workout ${workoutId}`}
+          label={`${BATTERY_META[battery].label} session • Workout ${sessionWorkoutId}`}
         />
         <FeedbackMuteToggle />
       </View>
