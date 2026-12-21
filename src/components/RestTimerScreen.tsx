@@ -19,6 +19,10 @@ import { CUE_MODE_META } from '../rest/restCueConfig';
 import { triggerSingleCue } from '../rest/restCueFeedback';
 import { getCurrentPlannedSet } from '../program/programEngine';
 import {
+  formatRestMissedRepDetail,
+  REST_MISSED_REP_HEADLINE,
+} from '../program/progression';
+import {
   selectSessionPlan,
   useSessionStore,
 } from '../store/sessionStore';
@@ -43,6 +47,7 @@ export function RestTimerScreen() {
     restEndsAt,
     restDurationMs,
     restCuePlayed,
+    lastSetFeedback,
     finishRest,
     extendRest,
     skipRest,
@@ -130,6 +135,8 @@ export function RestTimerScreen() {
   }
 
   const snack = getRestSnack(elapsedMs);
+  const showMissedRepNotice =
+    lastSetFeedback?.role === 'work' && upcomingSet.role === 'work';
 
   return (
     <ScreenContainer testID="rest-timer-screen">
@@ -140,6 +147,32 @@ export function RestTimerScreen() {
         />
         <CueModeToggle />
       </View>
+
+      {showMissedRepNotice && lastSetFeedback ? (
+        <SurfaceCard
+          compact
+          testID="rest-missed-rep-notice"
+          style={[
+            styles.missedNoticeCard,
+            {
+              backgroundColor: colors.surfaceTint,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <View style={styles.stack}>
+            <AppText variant="body-md" color="primary">
+              {REST_MISSED_REP_HEADLINE}
+            </AppText>
+            <AppText variant="body-sm" color="secondary" tabular>
+              {formatRestMissedRepDetail({
+                reps: lastSetFeedback.actualReps,
+                targetReps: lastSetFeedback.targetReps,
+              })}
+            </AppText>
+          </View>
+        </SurfaceCard>
+      ) : null}
 
       {isRestSnackVisible(remainingMs) ? (
         <View testID="rest-snack-card">
@@ -291,5 +324,9 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderRadius: radii.card,
     padding: spacing.cardPadding,
+  },
+  missedNoticeCard: {
+    borderRadius: radii.card,
+    borderWidth: 1,
   },
 });

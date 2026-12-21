@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FeedbackMuteToggle } from './FeedbackMuteToggle';
-import { OutcomeCard } from './OutcomeCard';
 import { BankedHeroCard } from './sessionComplete/BankedHeroCard';
 import { EffortLogger } from './sessionComplete/EffortLogger';
 import { ForwardMomentumBridgeCard } from './sessionComplete/ForwardMomentumBridgeCard';
@@ -20,6 +19,10 @@ import {
   computeBankedKg,
 } from '../ledger/ledgerMath';
 import { BATTERY_META } from '../program/programEngine';
+import {
+  formatVaultMissedRepAffirmation,
+  getLastMissedWorkSet,
+} from '../program/progression';
 import { formatWeightKg } from '../solver/plateSolver';
 import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
@@ -46,7 +49,6 @@ export function SessionCompleteScreen({
     sessionNote,
     safeBonusEnabled,
     lastSession,
-    lastSetFeedback,
     pendingDeloads,
     setEffort,
     setSessionNote,
@@ -93,6 +95,14 @@ export function SessionCompleteScreen({
       ),
     [programId, workoutId, effectiveCompletedSets, battery]
   );
+
+  const missedWorkSet = useMemo(
+    () => getLastMissedWorkSet(effectiveCompletedSets),
+    [effectiveCompletedSets]
+  );
+  const affirmationText = missedWorkSet
+    ? formatVaultMissedRepAffirmation(missedWorkSet)
+    : affirmation;
 
   return (
     <ScreenContainer
@@ -142,16 +152,8 @@ export function SessionCompleteScreen({
         addedKg={addedKg}
         lifetimeBankKg={lifetimeBankKg}
         sessionsBanked={sessionsBanked}
-        affirmation={affirmation}
+        affirmation={affirmationText}
       />
-
-      {lastSetFeedback ? (
-        <OutcomeCard
-          testID="short-set-outcome"
-          message={lastSetFeedback.message}
-          detail={`${lastSetFeedback.actualReps} of ${lastSetFeedback.targetReps} reps logged. Same weight next time.`}
-        />
-      ) : null}
 
       {pendingDeloads.map((deload) => (
         <SurfaceCard

@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { BarbellSleeve } from '../src/components/BarbellSleeve';
 import { BatterySelector } from '../src/components/BatterySelector';
 import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
-import { OutcomeCard } from '../src/components/OutcomeCard';
 import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
 import { SessionCompleteScreen } from '../src/components/SessionCompleteScreen';
@@ -13,12 +12,12 @@ import { StationShiftScreen } from '../src/components/StationShiftScreen';
 import {
   AppText,
   PrimaryButton,
-  QuietButton,
   ScreenContainer,
-  SecondaryButton,
   StatusPill,
   SurfaceCard,
 } from '../src/components/ui';
+import { useTheme } from '../src/theme/ThemeProvider';
+import { radii } from '../src/theme/tokens';
 import { formatCarryoverSummary } from '../src/ledger/ledgerMath';
 import {
   BATTERY_META,
@@ -32,6 +31,7 @@ import {
 } from '../src/store/sessionStore';
 
 function ActiveSetScreen() {
+  const { colors } = useTheme();
   const {
     programId,
     workoutId,
@@ -39,7 +39,6 @@ function ActiveSetScreen() {
     liftWeights,
     loadedPlatesPerSideKg,
     completedSets,
-    lastSetFeedback,
     completeCurrentSet,
     bankSession,
     resetToLaunch,
@@ -62,6 +61,14 @@ function ActiveSetScreen() {
   const handleCompleteSet = (actualReps?: number) => {
     setShowRepGrid(false);
     completeCurrentSet(actualReps);
+  };
+
+  const handleExitToLaunch = () => {
+    if (completedSets.length > 0) {
+      bankSession();
+    } else {
+      resetToLaunch();
+    }
   };
   const currentWeightKg = currentSet
     ? selectSetWeightKg({ liftWeights }, currentSet)
@@ -109,6 +116,7 @@ function ActiveSetScreen() {
     currentSet.role === 'warmup'
       ? `Warm-up • Set ${currentSet.ordinal} of ${currentSet.totalInRole}`
       : `Work set ${currentSet.ordinal} of ${currentSet.totalInRole}`;
+  const isWarmupSet = currentSet.role === 'warmup';
 
   return (
     <ScreenContainer
@@ -117,34 +125,50 @@ function ActiveSetScreen() {
         <View style={styles.actions}>
           <PrimaryButton
             testID="done-reps-button"
-            label={`Done — ${currentSet.reps} reps`}
+            label={isWarmupSet ? 'Done' : `Done — ${currentSet.reps} reps`}
             onPress={() => handleCompleteSet()}
           />
-          {showRepGrid ? (
-            <NeutralRepGrid
-              targetReps={currentSet.reps}
-              onSelect={handleCompleteSet}
-            />
-          ) : currentSet.reps > 1 ? (
-            <SecondaryButton
-              testID="hit-fewer-reps-button"
-              label={`Hit fewer than ${currentSet.reps} reps`}
-              onPress={() => setShowRepGrid(true)}
-            />
+          {!isWarmupSet ? (
+            showRepGrid ? (
+              <NeutralRepGrid
+                targetReps={currentSet.reps}
+                onSelect={handleCompleteSet}
+              />
+            ) : currentSet.reps > 1 ? (
+              <Pressable
+                testID="hit-fewer-reps-button"
+                accessibilityRole="button"
+                cancelable={false}
+                onPress={() => setShowRepGrid(true)}
+                style={({ pressed }) => [
+                  styles.secondaryAction,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                <AppText variant="body-md" color="secondary">
+                  {`Hit fewer than ${currentSet.reps} reps`}
+                </AppText>
+              </Pressable>
+            ) : null
           ) : null}
-          {completedSets.length > 0 ? (
-            <SecondaryButton
-              testID="bank-today-button"
-              label="Bank today & head home"
-              onPress={bankSession}
-            />
-          ) : (
-            <QuietButton
-              testID="back-to-launch-button"
-              label="Back to launch"
-              onPress={resetToLaunch}
-            />
-          )}
+          <Pressable
+            testID="bank-today-button"
+            accessibilityRole="button"
+            cancelable={false}
+            onPress={handleExitToLaunch}
+            style={({ pressed }) => [
+              styles.exitLink,
+              { opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <AppText variant="body-md" color="secondary">
+              Bank today & head home
+            </AppText>
+          </Pressable>
         </View>
       }
     >
@@ -176,14 +200,6 @@ function ActiveSetScreen() {
           )}
         </View>
       </SurfaceCard>
-
-      {lastSetFeedback ? (
-        <OutcomeCard
-          testID="short-set-outcome"
-          message={lastSetFeedback.message}
-          detail={`${lastSetFeedback.actualReps} of ${lastSetFeedback.targetReps} reps logged. Same weight next time.`}
-        />
-      ) : null}
     </ScreenContainer>
   );
 }
@@ -298,5 +314,21 @@ const styles = StyleSheet.create({
   actions: {
     gap: 8,
     marginTop: 4,
+  },
+  secondaryAction: {
+    width: '100%',
+    minHeight: 48,
+    borderRadius: radii.button,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  exitLink: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    marginTop: 8,
   },
 });
