@@ -1,7 +1,7 @@
 # Tiny Lifts — Design System & Styleguide
 **The Visual Language, Theme Tokens, & UI Component Specifications for Overcoming Executive Dysfunction**
 
-> **Scope of this document:** This guide defines the **visual language, theme, typography, layout tokens, motion, component UI specifications, and voice/tone** of Tiny Lifts. All functional logic, screen-flow routing, and workout program rules reside in the product specification (`workout_app_plan.md`).
+> **Scope of this document:** This guide defines the **visual language, theme tokens, layout tokens, motion, component UI specifications, and voice/tone** of Tiny Lifts. All functional logic, screen-flow routing, and workout program rules reside in the product specification (`tiny_lifts_app_plan.md`).
 
 ---
 
@@ -29,7 +29,7 @@ Chosen for its warm, humanist-geometric curves, approachable posture, and high r
 | `display-1` | 44px | 800 (ExtraBold) | 1.1 | -0.02em | Primary oversized numeric or target displays (`5 reps × 70 kg`) |
 | `display-timer` | 44px | 700 (Bold) | 1.1 | 0.00em | Rest timer countdown display (`02:14`) |
 | `h1` | 28px | 800 (ExtraBold) | 1.2 | -0.01em | Screen titles, app wordmark (`TINY LIFTS`) |
-| `h2` | 20px | 700 (Bold) | 1.3 | -0.01em | Section headers, primary card titles (`Squat — Empty Bar`) |
+| `h2` | 20px | 700 (Bold) | 1.3 | -0.01em | Section headers, primary card titles (`Squat — Empty bar`) |
 | `body-lg` | 16px | 600 (Semibold) | 1.4 | normal | Primary CTA labels, prominent card text |
 | `body-md` | 14px | 400 (Regular) | 1.4 | normal | Standard copy, descriptions, secondary notes |
 | `body-sm` | 12px | 500 (Medium) | 1.4 | +0.01em | Status pills, metadata, secondary labels |
@@ -73,7 +73,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### Semantic Color & Contrast Rules
 * **Emerald (`#10B981`):** Reserved for forward actions, additions, and confirmations (primary CTAs, selected states, "+ Add" indicators).
-* **Red/Amber (`#EF4444` / `#F59E0B`):** Reserved for physical removals and caution (subtracting, unloading, pin/safety adjustments)—never associated with punitive or shaming vocabulary.
+* **Red/Amber (`#EF4444` / `#F59E0B`):** Reserved for physical removals and caution in active barbell diagrams (subtracting, unloading)—never associated with punitive or shaming vocabulary. Sequential checklist badges and step numbers (e.g., Station shift in §5.8) stay visually neutral with monochrome labels/symbols instead of splitting across amber and emerald.adjustments)—never associated with punitive or shaming vocabulary.
 * **Physical Object Outlines:** When rendering light or dark plates/barbells against matching card backgrounds, always apply a visible contrasting stroke (`1–1.5px`) and subtle bevel/shadow so physical shapes remain unmistakably legible in both light and dark themes.
 * **Redundant Indicators:** Never rely on color alone to communicate state. Always pair color shifts with explicit `+`/`-` badges, border icons, or visual symbols.
 
@@ -108,9 +108,9 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### 5.2. Battery Level Selector (Task Triage)
 * **Metaphor Enforcement:** Strictly governed by a proportional 4-segment battery cell icon metaphor across the three selector options (Low, Half, Full). No lightning bolts or mixed power icons.
-  * **Low Battery:** Single active bar `[█░░░]` (1 of 4 cells filled) / `🪫`
-  * **Half Battery:** Two active bars `[██░░]` (2 of 4 cells filled) / `🔋` (half charge)
-  * **Full Battery:** Four active bars `[████]` (4 of 4 cells filled) / `🔋` (full charge)
+  * **Low Battery:** Single active bar `[█░░░]` (1 of 4 cells filled)
+  * **Half Battery:** Two active bars `[██░░]` (2 of 4 cells filled) / (half charge)
+  * **Full Battery:** Four active bars `[████]` (4 of 4 cells filled) / (full charge)
 * **Visual States:**
   * **Selected:** `Selected Tint` background, `Selected Border` (`1.5px`), bold primary text, and a small green check badge.
   * **Unselected:** Subtle border (`1px`), muted proportional battery icon, and `caption` metadata (`1 Lift • ~10m`, `3×5 • ~25m`, `5×5 • ~50m`).
@@ -123,7 +123,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Layout:** Centered or prominent card in the primary viewport on launch.
 * **Graphic:** Proportional vector illustration of the right half of an empty Olympic barbell—inner shaft anchored on the left, shoulder flange stepping up to the open loadable sleeve on the right (keeping the sleeve just under twice the shaft thickness for an authentic silhouette)—labeled `Empty bar (0 plates) • 20 kg`.
 * **Reassurance Box:** Styled inside a warm container with soft border, using `body-md` italic/regular: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
-* **Metadata Badge:** Small pinned icon line: `📍 Rack: J-Cups #12 · Safeties #7 | Home Rack` with an inline `edit` button.
+* **Metadata Badge:** Small pinned icon line: `📍 Rack: J-Cups #12 · Safeties #7 | Home Rack`.
 
 ### 5.4. Zero-Math Delta Loading & Barbell Sleeve Diagram
 * **Proportional Plate Sizing:** Heavier plates are visually wider/thicker than lighter plates.
@@ -136,16 +136,19 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### 5.5. Pre-Work Set Breather
 * **Visual Styling:** Soft amber/gold micro-card with subtle pulse animation.
-* **Elements:** Countdown timer `0:45` in tabular numbers, supportive text: *"Weights are loaded. Catch your breath before Set 1."*, and a secondary button: `Skip to Set`.
+* **Elements:** Countdown timer `0:45` in tabular numbers, supportive text: *"Weights are loaded. Catch your breath before Set 1."*, and a secondary button: `Skip to set`.
 
-### 5.6. Active Set View & Neutral Rep Grid
-* **Focal Number:** `display-1` (`5 reps × 70 kg`), sitting directly above `Work Set • Target: 5 clean reps`.
-* **Stable Action Footer:** Keep the primary action in a fixed footer outside the scrollable set content so it never moves between sets or exercises. One deliberate tap must always advance the set; the button must not require a second tap.
-* **The Touch Grid:**
-  * Primary full-width button `DONE — 5 REPS` (Emerald, `52px` height).
-  * Secondary button `Hit fewer than 5 reps` (Secondary stroke, neutral tint).
-  * When tapped, reveals a neutral 4-button row: `[ 1 ] [ 2 ] [ 3 ] [ 4 ]` without failure labels.
-* **Reframing Outcome Card:** When < 5 reps are selected, display: *"Gravity won that rep today — set logged. Rest up, we'll hit it again next time."*
+### 5.6. Active set view & neutral rep grid
+* **Focal Number:** `display-1` (`5 reps × 70 kg`), sitting directly above `Work set • Target: 5 clean reps`.
+* **Stable Action Footer:** Keep the action stack in a fixed footer outside the scrollable set content so it never moves between sets or exercises. One deliberate tap must always advance the set; the button must not require a second tap.
+* **Warm-Up Sets (2-Action Stack):** Show only the primary CTA and quiet exit link—do **not** render `Hit fewer than 5 reps` or any missed-rep banner:
+  * **Primary CTA:** Full-width `#10B981` emerald button (`52px` height, `8px` radius, `body-lg` semibold, sentence case): `Done`.
+  * **Exit Link:** Centered borderless text link (`Secondary Ink`: `#56606B` / `#94A3B8`, `body-md`, no card, fill, or border), spaced `16px–20px` below the primary CTA with a `44px–48px` minimum tap target: `Bank today & head home`.
+* **Work Sets (3-Tier Action Hierarchy):** Separate intent visually so the bottom stack never reads as three competing slabs:
+  * **Tier 1 (Primary):** Full-width `#10B981` emerald button (`52px–56px` height, `8px` radius, `body-lg` semibold, sentence case): `Done — 5 reps`.
+  * **Tier 2 (Quiet Secondary):** Full-width outline button (`48px` height, `8px` radius, `Card Background` `#FFFFFF` / `#171D24`, `1px` `Border / Separator` `#DDE3E8` / `#26303B`, `Secondary Ink` `#56606B` / `#94A3B8` text—not bold `Primary Ink`, `body-md`, sentence case): `Hit fewer than 5 reps`. When tapped, reveals a neutral 4-button row: `[ 1 ] [ 2 ] [ 3 ] [ 4 ]` without failure labels.
+  * **Tier 3 (Exit Link):** Centered borderless text link (`Secondary Ink`, `body-md`, no card or border), spaced `16px–20px` below Tier 2 with a `44px–48px` minimum tap target: `Bank today & head home`.
+* **Incoming-Set Visual Hygiene:** Never render a missed-rep or stall banner on Screen 2; each incoming set starts visually clean. (Transient missed-rep feedback belongs on Screen 3 in §5.7; end-of-session messaging lives inside Screen 5's embedded affirmation strip in §5.9.)
 
 ### 5.7. Rest Timer, Rest Snacks & The Single-Cue Alert
 * **Timer Display:** Oversized `display-timer` numbers (`02:14`) with a quiet circular or linear shrinking progress bar.
@@ -157,6 +160,15 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
   * Subtext: `Put down phone, set grip, find footing, and lift when braced.`
 * **The Silent State (at 0:00):**
   * Completely silent and still. No buzzers or flashing overlays. The screen transitions quietly to the Active Set layout.
+* **Rest Controls (`+30s` and `Skip rest`):**
+  * **Layout:** Compact single horizontal row positioned directly beneath the countdown timer (`12px` gap) with equal-width or balanced spacing (`+30s` on the left, `Skip rest` on the right). Do not render a `−30s` button.
+  * **Visual Treatment:** Low-profile secondary controls using `Card Background` (`#FFFFFF` / `#171D24`), `1px` `Border / Separator` (`#DDE3E8` / `#26303B`), `Secondary Ink` (`#56606B` / `#94A3B8`) text, `8px` corner radius, and `48px` minimum touch height. Never style either button in bold emerald (`#10B981`), so they neither compete with the countdown nor nudge users to rush recovery.
+  * **Typography & Casing:** Sentence case (`+30s`, `Skip rest`) using `body-md` with `font-variant-numeric: tabular-nums` on `+30s`.
+  * **Disabled State (at ceiling):** When `+30s` reaches the soft ceiling (defined in `tiny_lifts_app_plan.md`), mute the label and border to `Muted Text / Hint` (`#7E8B98` / `#64748B`) with reduced opacity—no warning colors, lock icons, or helper banners.
+* **Missed-Rep Feedback Notice (Transient):**
+  * **Visibility:** Render only during rest following a missed *work* set when another work set remains. Never show after warm-up sets, and clear immediately when leaving rest.
+  * **Visual Treatment:** Keep visually calm and subordinate to the countdown timer—use `Card Background` (`#FFFFFF` / `#171D24`) with a `1px` `Border / Separator` (`#DDE3E8` / `#26303B`) outline (`8px–12px` radius, `12px` padding). Avoid bright emerald borders or loud warning fills.
+  * **Typography & Copy:** Sentence case. Primary line in `body-md` (`Primary Ink`): `Gravity won that rep — set logged. Rest up for the next one.` Supporting line in `body-sm` (`Secondary Ink`, `tabular-nums`): `{logged} of 5 reps logged. Same weight next time.`
 
 ### 5.8. Station shift & environmental selector
 * **Visual hierarchy:** Reserve high-visibility emerald (`#10B981`) strictly for the primary bottom CTA and subtle confirmation state on the selected environment toggle. Keep top context pills, the transition plan banner, and all numbered step badges visually neutral so the screen reads as one calm sequence rather than mixed warnings and completions.
@@ -173,21 +185,23 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### 5.9. Screen 5: Session complete & "Banked" payoff
 * **Layout & Scroll Safety:** Design so the header, unified payoff card, forward bridge, feedback chips, and primary CTA sit comfortably inside a standard `390×844px` viewport without crowding. Keep vertical scrolling enabled for smaller viewports or enlarged system fonts, and pin the primary CTA inside a safe-area bottom footer (`Canvas Background` surface with subtle top `Border / Separator`) so closing is always reachable.
-* **Visual Hierarchy:** Keep outer card borders neutral (`Border / Separator`: `#DDE3E8` / `#26303B`) to avoid competing green outlines. Reserve `#10B981` fill strictly for the primary bottom button, and limit `Selected Tint` (`#ECFDF5` / `#064E3B`) and `Selected Border` (`#059669` / `#34D399`) to the compact lock badge, optional volume delta emphasis, embedded affirmation strip, and selected effort chip.
-* **Header (Compact):**
+* **Visual Hierarchy:** Keep outer card borders neutral (`Border / Separator`: `#DDE3E8` / `#26303B`) to avoid competing green outlines. Reserve `#10B981` fill strictly for the primary bottom button, and limit `Selected Tint` (`#ECFDF5` / `#064E3B`) and `Selected Border` (`#059669` / `#34D399`) to the compact lock badge, embedded affirmation strip, and selected effort chip.* **Header (Compact):**
   * Quiet neutral status pill (`Border / Separator` outline, `Secondary Ink` text): e.g., `Low Battery session • Workout A`
   * Title (`h1`, Figtree ExtraBold, sentence case, single line): `Workout banked.`
   * Subtitle (`body-sm`, `Secondary Ink`): `Every single rep counted today.`
 * **Unified "Banked" Hero Card:** Combines session summary, vault confirmation, cumulative bank update, and affirmation into a single `Card Background` container (`12px` radius, `1px` neutral border, `12px–14px` padding). No giant circular seal, no button-like `Deposited into...` pill, and no confetti animations.
-* **Top row (compact horizontal lock badge + summary):** Inline pill badge (`Selected Tint` fill, `Selected Border` stroke, `caption` semibold, sentence case) reading `✓ Vault locked`, beside the concise session summary (`body-md` semibold, e.g., `Squat • 1 × 5 @ 20 kg`).
-  * **Two-column stat split:** Two equal-width columns separated by a subtle `1px` vertical `Border / Separator` divider—no prose sentences:
+* **Top row (compact horizontal lock badge + summary):** Inline pill badge (`Selected Tint` fill, `Selected Border` stroke, `caption` semibold, sentence case) reading `✓ Vault locked`, beside the concise session summary (`body-md` semibold, `tabular-nums`):
+    * **Uniform rep count across logged sets:** `{sets} × {reps} @ {weight} kg` (e.g., `Squat • 1 × 5 @ 20 kg`).
+    * **Uneven rep counts across logged sets:** `{sets} sets · {total_reps} reps @ {weight} kg` (e.g., `Squat • 2 sets · 3 reps @ 20 kg`). Never join per-set rep counts with `/` after `×`.  * **Two-column stat split:** Two equal-width columns separated by a subtle `1px` vertical `Border / Separator` divider—no prose sentences:
     * **Left column:** `+{volume} kg` (`h1`, `28px` ExtraBold, `Primary Ink`, `tabular-nums`, no space after `+`) above `Volume today` (`body-sm`, `Secondary Ink`).
     * **Right column:** `{total} kg` (`h1`, `28px` ExtraBold, `Primary Ink`, `tabular-nums`) above `Lifetime · {count} session(s)` (`body-sm`, `Secondary Ink`, singular/pluralized).
   * **Strict Additive Rule:** Never render streaks, overdue days, missed workouts, or calendar grids.
-  * **Embedded Affirmation Strip:** Compact footer strip tucked inside the bottom of the same card using `Selected Tint` fill (`8px` radius, `8px–10px` padding, no heavy border) showing one short rotating quote in `body-sm`.
+  * **Embedded Affirmation Strip (No Separate Missed-Rep Card):** Compact footer strip tucked inside the bottom of the same card using `Selected Tint` fill (`8px` radius, `8px–10px` padding, no heavy border) in `body-sm`. Never stack a standalone missed-rep banner box outside this card:
+    * **Default (all work sets hit 5, or warm-up-only session):** Single rotating affirmation quote.
+    * **Missed *work* set in session:** Replace the quote inside this strip with calm end-of-session copy omitting `"Rest up"` (e.g., `Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover.`).
   * **Subtle Payoff Motion:** Gentle card settle/slide-in (`~320ms`, `easeOutExpo`) echoing a deposit slotting into place; no confetti or particle bursts.
 * **Forward Momentum Bridge (Compact):** Single quiet neutral card (`1px` `Border / Separator` outline, small monochrome bookmark icon—no nested sub-cards or carried-forward effort boxes):
-  * Line 1 (`body-md` semibold, `Primary Ink`): `Next up: Bench press — Empty bar (20 kg × 5)`
+  * Line 1 (`body-md` semibold, `Primary Ink`): `Next up: Bench press — Empty bar (5 reps × 20 kg)`
   * Line 2 (`body-sm`, `Secondary Ink`): `Your spot is saved.`
 * **Optional 2-Tap Logging:**
   * Label (`body-md` semibold, `Primary Ink`, sentence case): `How did it feel today?` *(no "Last time" or prior-session effort reference on this screen)*.
@@ -200,7 +214,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### 5.10. "The Governor" Safe Bonus Card
 * **Visual Styling:** Soft boundary container with delicate padlock/shield icon.
-* **Elements:** `1 Safe Bonus Exercise (3 min max)`, toggle button `[ Add 1 set of curls / hang ]`.
+* **Elements:** `1 safe bonus exercise (3 min max)`, toggle button `[ Add 1 set of curls / hang ]`.
 * **Messaging:** *"You killed it today. Saving that extra 10% of energy is how you protect next session."*
 
 ### 5.11. Shame-Free Re-entry Card (>14 Days)
@@ -210,7 +224,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### 5.12. Android Home Screen Widget (Object Permanence)
 * **Visual Styling:** Compact 2x2 or 4x1 card matching system design.
-* **Content:** App brand `TINY LIFTS`, immediate next physical action: `Next: Squat — Empty Bar (5 reps × 20 kg)`, and a single large action button: `Start`.
+* **Content:** App brand `TINY LIFTS`, immediate next physical action: `Next: Squat — Empty bar (5 reps x 20 kg)`, and a single large action button: `Start`.
 
 ---
 
@@ -224,6 +238,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **00:30 (Single-Cue Prompt):**
   * Haptic: Double-vibration pulse (`70ms` on, `50ms` off, `70ms` on).
   * Audio: Subtle dual-tone chime (`440Hz -> 554Hz`, `150ms`).
+  *(Cancellation on Skip rest and re-arm rules after +30s are governed by tiny_lifts_app_plan.md.)*
 * **00:00 (Silent Rule):**
   * **Strictly silent.** Zero haptic, zero sound. Screen transitions seamlessly to the Active Set view.
 

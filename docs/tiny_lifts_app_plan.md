@@ -46,7 +46,7 @@
 * **Compact Detail Copy:** Keep the active detail strip copy compact and single-line for all three states so switching energy levels never wraps or shifts the launch layout.
 
 ### C. The Empty Bar Contract
-* **Rule:** The default first move of every session is **Squat — Empty Bar (5 reps × 20 kg)**.
+* **Rule:** The default first move of every session is **Squat — Empty bar (5 reps × 20 kg)**.
 * **Psychological Permission:** Prominent, reassuring messaging: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
 
 ### D. Zero-Math Delta Loading (LIFO Stack)
@@ -63,7 +63,7 @@
 ### E. Pre-Work Set Breather
 * **Mechanism:** An optional 45 to 60-second mental transition pause before heavy working sets.
 * **Copy:** *"Weights are loaded. Catch your breath before Set 1."*
-* **Control:** Includes an immediate `Skip to Set` button if ready.
+* **Control:** Includes an immediate `Skip to set` button if ready.
 
 ### F. Multi-Sensory Rest Ramp-Up (The Single-Cue Rule)
 * **Purpose:** Defeat attention drift during rest without interrupting the lifter's physical setup, un-racking, or bracing, and completely remove countdown anticipation.
@@ -80,14 +80,18 @@
   - *"Mobility snack: 3 deep bodyweight hip hinges"*
   - *"Bar check: Are collars locked?"*
   - *"Focus: Where are your eyes looking on rep 1?"*
-* **Controls:** Explicit global toggle for sound and haptics.
+* **Controls:**
+  - Explicit global toggle for sound and haptics.
+  - **Rest adjustment (`+30s`):** Adds 30 seconds to the active rest countdown, up to a soft ceiling of `7:00` *(adjust to `5:00` if you prefer tighter sessions)*. At the ceiling, `+30s` disables quietly with no warning, toast, or guilt copy. Do **not** include a `−30s` decrement button.
+  - **Skip action (`Skip rest`):** Immediately ends the rest interval and transitions straight to Screen 2 (Active set).
+  - **Single-cue edge cases:** Tapping `Skip rest` before `0:30` cancels and suppresses any pending T-minus 30s audio or haptic cue so nothing triggers while un-racking. If `+30s` is tapped after the `0:30` cue has already fired, the cue does **not** repeat for small bumps; it only re-arms if remaining time is pushed strictly past `1:00`.
 
 ### G. Station Shift & Transition Scenarios
 * **Purpose:** Guide physical transition between exercises with zero guess-work or cognitive fatigue, specifically tailored to weight disparities and gym environments.
 * **Environmental Toggle (sticky user preference):**
-  - `[ Same Rack / Home Gym ]` vs `[ Separate Station / Gym Floor ]`
+  - `[ Same rack / Home gym ]` vs `[ Separate station / Gym floor ]`
 * **Scenario 1: Weight Drop / Strip Down (e.g., Squat → Bench or Overhead Press)**
-  - Context: Target exercise starts much lighter or as an Empty Bar.
+  - Context: Target exercise starts much lighter or as an Empty bar.
   - Directive: "Drop weight down: Strip bar to empty" (or "Remove heavy plates: Take off the 20 kg pairs").
   - Action steps:
     1. Unload plates: "Remove all plates. Return heavy plates to tree."
@@ -110,10 +114,13 @@
   - Directive: "Raise J-cups to collarbone height (#11). Empty bar setup."
 
 ### H. Shame-Free Failure Handling & RSD Reframing
-* **Rule:** Never use judgmental words like "FAILED", "MISSED", or "STALLED".
-* **Rep Input:** A clean, neutral grid: `[1] [2] [3] [4] [Done — 5 Reps]` + explicit `Hit fewer than 5 reps` option.
-* **Objective Language:** *"Gravity won that rep today — set logged. Rest up, we'll hit it again next time."*
-* **Automated 3-Stall 10% Deload:** If the same working weight is missed across 3 consecutive sessions, seamlessly reduce the target by 10%: *"Building speed: dropping weight 10% to move the bar fast today."*
+* **Rule:** Never use judgmental words like `FAILED`, `MISSED`, or `STALLED`.
+* **Work Sets Only:** Missed-rep input and stall/deload logic apply strictly to *work* sets. Warm-up sets omit `Hit fewer than 5 reps` and never write to stall or `"Same weight next time"` state (stopping early uses `Bank today & head home`; mis-set weights are handled via weight adjustment).
+* **Rep Input (Work Sets):** Primary `Done — 5 reps` + secondary `Hit fewer than 5 reps`, which reveals a neutral 4-button row `[ 1 ] [ 2 ] [ 3 ] [ 4 ]`.
+* **Objective Language (Scoped by Screen):**
+  - *Screen 3 (transient rest notice, more work sets remaining):* `"Gravity won that rep — set logged. Rest up for the next one."` / `"{logged} of 5 reps logged. Same weight next time."`
+  - *Screen 5 (end-of-session affirmation slot, no `"Rest up"`):* `"Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover."`
+* **Automated 3-Stall 10% Deload:** If the same working weight falls short across 3 consecutive sessions, seamlessly reduce the target by 10%: *"Building speed: dropping weight 10% to move the bar fast today."*
 
 ### I. "The Governor" (Hyperfocus Safeguard)
 * **Rule:** Block infinite extra exercises on high-energy days to prevent exhaustion crashes.
@@ -164,29 +171,47 @@
 
 ### Screen 2: Active Set (Work Set 1 Example)
 1. **Top Header:**
-   - `StrongLifts 5x5 • Workout A`
-   - `SQUAT` | `SET 1 OF 5 • WORK SET` (Active indicator)
+   - `StrongLifts 5×5 • Workout A`
+   - `Squat` | `Set 1 of 5 • Work set` (active indicator)
 2. **Primary Target:**
    - Giant display: `5 reps × 70 kg`
-   - Subtext: `Work Set • Target: 5 clean reps`
+   - Subtext: `Work set • Target: 5 clean reps`
 3. **Delta Loading Card:**
-   - Header: `BARBELL SLEEVE (PER SIDE): 25 kg`
+   - Header: `Barbell sleeve (per side): 25 kg`
    - Visual: Horizontal barbell sleeve with existing 20 kg plate, highlighted `+ 5 kg` plate sliding on, and collar lock.
-   - Explicit Instruction: `+ 5 kg per side (keep the 20 kg on the bar)`
+   - Explicit instruction: `+ 5 kg per side (keep the 20 kg on the bar)`
 4. **Equipment Safety Note:**
-   - `Rack Setup: J-Cups #12 · Safeties #7`
-5. **Actions:**
-   - Primary: `DONE — 5 REPS` (Primary action button, large tap target, pinned in a stable footer outside the scrollable set content so it never shifts between sets or exercises)
-   - Secondary: `Hit fewer than 5 reps` (Reveals neutral rep picker grid: `[1] [2] [3] [4] [Hit fewer than 5]`)
-   - Escape Hatch: `✓ Bank today & head home` (Direct exit permission)
-6. **No Check-Ins:** Do not display energy-level selectors, mood checks, or RPE prompts on this screen.
+   - `Rack setup: J-cups #12 · safeties #7`
+5. **Actions (Pinned Stable Footer):**
+   - *Warm-up sets (empty bar & ramp-up):*
+     - Primary: `Done`
+     - Escape hatch: `Bank today & head home`
+     - Omit `Hit fewer than 5 reps`. Warm-up sets never write to missed-rep, stall, or `"Same weight next time"` state.
+   - *Work sets (including Low Battery's `Work set 1 of 1`):*
+     - Primary: `Done — 5 reps` (one tap advances the set; fixed footer so it never shifts between sets or exercises)
+     - Secondary: `Hit fewer than 5 reps` (reveals neutral rep picker grid: `[ 1 ] [ 2 ] [ 3 ] [ 4 ]`)
+     - Escape hatch: `Bank today & head home` (direct exit permission)
+     - If `< 5` reps is logged on the **final** work set of the session (no more work sets remain), advance cleanly to Screen 5 rather than remaining on Screen 2 with `"Rest up"` copy and active logging buttons.
+   - Visual styling and 3-tier hierarchy are governed by the style guide.
+6. **Incoming-Set Clean Slate & No Check-Ins:**
+   - Never display a missed-rep banner on Screen 2; leaving rest (timer completion or `Skip rest`) clears any transient banner state.
+   - Do not display energy-level selectors, mood checks, or RPE prompts on this screen.
+7. **Rest Controls:**
+   - `+30s` (adds 30 seconds up to the `7:00` soft ceiling; disables quietly at max; no `−30s` button).
+   - `Skip rest` (cancels any pending T-minus 30s cue and returns immediately to Screen 2).
+   - Layout and visual treatment are governed by the style guide.
+8. **Missed-Rep Feedback (Transient):**
+   - Display **only** during rest immediately following a missed *work* set when at least one more work set remains.
+   - Copy: `Gravity won that rep — set logged. Rest up for the next one.` / `{logged} of 5 reps logged. Same weight next time.` (do not repeat `"next time"` on both lines).
+   - **Lifecycle:** Clear this banner state when rest completes or `Skip rest` is tapped so it never leaks onto Screen 2 or into Screen 5.
+   - Visual treatment is governed by the style guide.
 
 ### Screen 3: Multi-Sensory Rest Timer & Delta Preview
 1. **Context:** Mid-set rest interval.
 2. **Visual Timer:** Countdown timer ticking down (e.g., `03:00`).
 3. **Delta Preview:**
    - `Keep current weight on bar for Set 2` or `Next change: + 2.5 kg per side`
-4. **Active Rest Snacks (Active from 03:00 to 00:30):**
+4. **Active Rest Snacks (Active before T-minus 30s):**
    - Small, rotating prompts:
      - *"Active rest: 3 deep hip hinges"*
      - *"Bar check: Are collars tight?"*
@@ -200,21 +225,25 @@
    - The app quietly displays Screen 2 (Active Set), resting waiting for the lifter to finish their set and return to tap completion.
 
 ### Screen 4: Station Shift & Transition
-1. **Context:** Moving between exercises (e.g., Squat → Bench Press).
-2. **Header:** `Station Shift: Moving from Squat to Bench Press`
-3. **Environment Segment Selector:** `[ Same Rack ]` | `[ Separate Station ]`
-4. **Contextual Action Plan (Based on scenario):**
-   - *If Drop-Down (e.g., Squat 70 kg → Bench Press Empty Bar 20 kg):*
-     - Clear Unload: `"Strip Squat bar to Empty Bar"`
-     - Plate guidance: `"Remove heavy plates (slide off 20 kg and 5 kg pairs) · return to tree."`
+1. **Context:** Moving between exercises (e.g., Squat → Bench press).
+2. **Header:**
+   - Context pill: `Station shift • Squat → Bench press`
+   - Title: `Moving from Squat to Bench press`
+3. **Environment Segment Selector:** `[ Same rack ]` | `[ Separate station ]`
+4. **Contextual Action Plan (Following §2.G exercise-specific rules):**
+   - *If drop-down (e.g., Squat 70 kg → Bench press Empty bar 20 kg):*
+     - Unload directive: `"Strip Squat bar to empty bar"`
+     - Plate guidance (LIFO outer-to-inner order): `"Remove heavy plates (slide off the 5 kg and 20 kg pairs) · return to tree."`
      - Physical adjustments:
-       - `"Lower J-cups to #9 · Safeties to #5"`
-       - `"Roll flat bench into rack"` *(if Same Rack)* or `"Move to Flat Bench station"` *(if Separate Station)*
-   - *If Floor Transition (e.g., Bench/Squat → Deadlift/Row):*
-     - Clear Unload: `"Unload rack bar completely · leave station tidy"`
+       - `"Lower J-cups to #9 · safeties to #5"`
+       - `"Roll flat bench into rack"` *(if Same rack)* or `"Move to flat bench station"` *(if Separate station)* — never mention a flat bench on transitions that do not involve Bench press.
+     - Omit any redundant `Load` step when the bar stays empty; let the `Next:` summary card own that confirmation.
+   - *If floor transition (e.g., Bench/Squat → Deadlift/Row):*
+     - Clear unload: `"Unload rack bar completely · leave station tidy"`
      - Platform guidance: `"Move to deadlift platform on floor"`
-     - Weight prep: `"Next target: Deadlift Empty Bar / 60 kg (20 kg big plates on ground bar)"`
-5. **Primary Action:** `CONTINUE TO BENCH`
+     - Weight prep: `"Next target: Deadlift empty bar / 60 kg (20 kg big plates on ground bar)"`
+5. **Next-Lift Summary Card:** e.g., `Next: Bench press — Empty bar (5 reps × 20 kg)` (plain gym-floor copy, no internal state jargon).
+6. **Primary Action:** `Continue to Bench press`
 
 ### Screen 5: Session Complete & "Banked" Payoff
 1. **Header:**
@@ -226,13 +255,18 @@
    - Audio: Warm, subtle mechanical thud/chime (respecting mute toggle; must not interrupt background audio).
    - Visual confirmation of the session being locked/deposited (animation style and card structure governed by the style guide; no confetti).
 3. **Unified Session Summary & Additive Cumulative Ledger:**
-   - Confirmation label (`Vault locked`) paired with the completed lift/session summary (e.g., `Squat • 1 × 5 @ 20 kg` for single-lift sessions, or concise sets/lifts summary for Half/Full Battery sessions).
-   - Two-stat volume summary: session volume added (e.g., `+100 kg` / `Volume today`) and lifetime cumulative volume with session count (e.g., `200 kg` / `Lifetime · 2 sessions`, handling `1 session` vs. `2 sessions`).
+   - Confirmation label (`Vault locked`) paired with the completed lift/session summary:
+     - Uniform rep count across logged sets: `{sets} × {reps} @ {weight} kg` (e.g., `Squat • 1 × 5 @ 20 kg`).
+     - Uneven rep counts across logged sets: `{sets} sets · {total_reps} reps @ {weight} kg` (e.g., `Squat • 2 sets · 3 reps @ 20 kg`). Never join per-set rep counts with `/` after `×` (e.g., avoid `2 × 1/2`).
+     - Adapt concisely for Half/Full Battery multi-lift sessions.
+   - Two-stat volume summary: session volume added (e.g., `+100 kg` / `Volume today`) and lifetime cumulative volume with session count (e.g., `200 kg` / `Lifetime · 2 sessions`, handling singular/plural `1 session` vs. `2 sessions`).
    - **Strict Additive Rule:** Never display streaks, overdue days, missed workouts, or calendar grids.
-4. **Randomized "Dopamine Snack" Affirmation (Rotating Pool):**
-   - Display one short rotating affirmation per session (e.g., *"Inertia: defeated. You got under the bar today. Future you says thanks."* or *"Even the smallest deposit earns interest. Banked. Go rest."*).
+4. **Randomized "Dopamine Snack" Affirmation / Missed-Work-Set Note:**
+   - Display **one** message inside the unified summary card—never stack a separate missed-rep banner alongside the affirmation.
+   - **Default (all work sets hit 5 reps, or warm-up-only session):** Display one short rotating affirmation per session (e.g., *"Inertia: defeated. You got under the bar today. Future you says thanks."* or *"Even the smallest deposit earns interest. Banked. Go rest."*).
+   - **Missed work set:** Derive from the session's recorded *work-set* outcomes (never warm-ups, and never leftover banner state from Screen 3). Replace the rotating affirmation with end-of-session copy omitting `"Rest up"` (e.g., `Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover.`, using the most recent missed work set if more than one fell short).
 5. **The Forward Momentum Bridge:**
-   - Bookmark the actual next scheduled lift/session so it does not repeat the lift just completed unless it is genuinely next in the queue (e.g., `Next up: Bench press — Empty bar (20 kg × 5)` with subtext `Your spot is saved.`).
+   - Bookmark the actual next scheduled lift/session so it does not repeat the lift just completed unless it is genuinely next in the queue (e.g., `Next up: Bench press — Empty bar (5 reps × 20 kg)` with subtext `Your spot is saved.`).
 6. **Optional 2-Tap Logging:**
    - Effort question: `How did it feel today?` with three options: `Easy` | `Solid` | `Grind`.
    - **No Prior-Session Echo:** Do not display previous/carried-forward effort ratings anywhere on Screen 5 (including inside the Forward Momentum Bridge or beside the effort prompt).
@@ -263,8 +297,9 @@
 ## 5. Behavioral Edge Cases & System Rules
 
 ### A. Missed Reps & Deloading
-* Missing target reps does not trigger failure banners.
-* If a target weight is missed for 3 consecutive sessions, trigger deload: reduce working weight by 10% for the next session.
+* Missing target *work-set* reps never triggers punitive failure banners or Screen 2 banners. Transient feedback appears only on Screen 3 when another work set remains, and end-of-session messaging replaces the Screen 5 affirmation slot (per §2.H and Screens 3 & 5).
+* Warm-up sets never trigger missed-rep feedback and never count toward the 3-session deload rule.
+* If the same working weight falls short for 3 consecutive sessions, trigger deload: reduce working weight by 10% for the next session.
 * Prompt: *"Building speed: dropping weight 10% to move the bar fast today."*
 
 ### B. Long Absences
