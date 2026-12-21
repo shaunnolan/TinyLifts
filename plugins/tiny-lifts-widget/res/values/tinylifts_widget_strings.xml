@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tinylifts_widget_label">Tiny Lifts</string>
+    <string name="tinylifts_widget_description">Shows your next tiny action and a Start button.</string>
+    <string name="tinylifts_widget_brand">TINY LIFTS</string>
+    <string name="tinylifts_widget_default_next">Next: Squat — Empty Bar (5 reps × 20 kg)</string>
+    <string name="tinylifts_widget_start">Start</string>
+</resources>

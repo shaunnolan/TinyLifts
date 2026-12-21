@@ -5,6 +5,7 @@ import { BatterySelector } from '../src/components/BatterySelector';
 import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
+import { NotificationPreferencesCard } from '../src/components/NotificationPreferencesCard';
 import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
 import { SessionCompleteScreen } from '../src/components/SessionCompleteScreen';
@@ -16,6 +17,8 @@ import {
   StatusPill,
   SurfaceCard,
 } from '../src/components/ui';
+import { useNotificationLifecycle } from '../src/hooks/useNotificationLifecycle';
+import { useWidgetIntegration } from '../src/hooks/useWidgetIntegration';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { radii } from '../src/theme/tokens';
 import { formatCarryoverSummary } from '../src/ledger/ledgerMath';
@@ -209,6 +212,8 @@ function BankedScreen() {
 }
 
 export default function EmptyBarSmokeScreen() {
+  useNotificationLifecycle();
+  useWidgetIntegration();
   const {
     phase,
     programId,
@@ -294,6 +299,8 @@ export default function EmptyBarSmokeScreen() {
           onPress={startEmptyBar}
         />
       </View>
+
+      <NotificationPreferencesCard />
     </ScreenContainer>
   );
 }

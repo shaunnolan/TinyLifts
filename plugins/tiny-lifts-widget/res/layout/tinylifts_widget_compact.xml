@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tinylifts_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/tinylifts_widget_background"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="10dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tinylifts_widget_brand"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="@string/tinylifts_widget_brand"
+            android:textColor="@color/tinylifts_widget_ink_primary"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/tinylifts_widget_next"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:text="@string/tinylifts_widget_default_next"
+            android:textColor="@color/tinylifts_widget_ink_secondary"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tinylifts_widget_start"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/tinylifts_widget_button_background"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:minHeight="40dp"
+        android:minWidth="80dp"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp"
+        android:text="@string/tinylifts_widget_start"
+        android:textColor="@color/tinylifts_widget_on_accent"
+        android:textSize="14sp" />
+</LinearLayout>
