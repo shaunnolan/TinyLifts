@@ -261,23 +261,17 @@ describe('Station Shift flow', () => {
     expect(screen.getByTestId('active-barbell-sleeve')).toBeTruthy();
 
     // The active sleeve after a station shift reuses the right-facing base
-    // with the plate stack on the right and one outer-end collar lock.
+    // with the plate stack seated on the sleeve and no collar clamp.
     const shaft = screen.getByTestId('barbell-shaft');
     const flange = screen.getByTestId('barbell-flange');
     const sleeve = screen.getByTestId('barbell-sleeve');
     const plate = screen.getByTestId('plate-rect-keep-0');
-    const collar = screen.getByTestId('barbell-collar');
     expect(Number(shaft.props.x)).toBeLessThan(Number(flange.props.x));
     expect(Number(flange.props.x)).toBeLessThan(Number(sleeve.props.x));
-    expect(Number(plate.props.x)).toBeGreaterThan(Number(sleeve.props.x));
-    const collarX =
-      typeof collar.props.x === 'number'
-        ? collar.props.x
-        : (collar.props.x.__getValue() as number);
-    expect(collarX).toBeGreaterThan(
-      Number(plate.props.x) + Number(plate.props.width)
+    expect(Number(plate.props.x)).toBeGreaterThanOrEqual(
+      Number(sleeve.props.x)
     );
-    expect(screen.getAllByTestId('barbell-collar')).toHaveLength(1);
+    expect(screen.queryByTestId('barbell-collar')).toBeNull();
   });
 
   it('never mentions a bench for Squat to Overhead Press transitions', async () => {

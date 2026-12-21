@@ -16,24 +16,27 @@ export interface RightSleeveGeometry {
 
 /**
  * Screen 1: right half of an empty Olympic barbell anchored on the left, with
- * the shoulder flange stepping up to the open loadable sleeve on the right.
+ * a narrow machined shoulder flange stepping up to the open loadable sleeve.
+ * The sleeve is long enough for four full-size plates plus a bare open-ended
+ * stub, and the viewBox scales smoothly across 360-390px viewports.
  */
 export const EMPTY_BAR_SLEEVE_GEOMETRY: RightSleeveGeometry = {
   viewBoxWidth: 280,
-  viewBoxHeight: 44,
-  centerY: 22,
-  shaftX: 8,
-  shaftWidth: 190,
-  shaftHeight: 10,
-  flangeWidth: 14,
+  viewBoxHeight: 88,
+  centerY: 44,
+  shaftX: 0,
+  shaftWidth: 143,
+  shaftHeight: 11,
+  flangeWidth: 9,
   flangeHeight: 26,
-  sleeveWidth: 60,
-  sleeveHeight: 18,
+  sleeveWidth: 124,
+  sleeveHeight: 20,
 };
 
 /**
- * Screen 2 uses the exact same right-sleeve base as Screen 1; plates stack on
- * the right-hand loadable sleeve rather than changing the bar silhouette.
+ * Screen 2 uses the same right-sleeve hardware and proportions as Screen 1;
+ * plates stack on the right-hand loadable sleeve. Longer stacks widen only the
+ * sleeve/viewBox so the whole diagram scales proportionally without clipping.
  */
 export const PLATE_SLEEVE_GEOMETRY: RightSleeveGeometry =
   EMPTY_BAR_SLEEVE_GEOMETRY;
@@ -49,7 +52,6 @@ export const RIGHT_SLEEVE_COLORS: Record<'light' | 'dark', RightSleeveColors> =
   {
     light: {
       shaft: '#94A3B8',
-      // The shoulder flange is part of the bar steel, not a collar lock.
       flange: '#94A3B8',
       sleeve: '#CBD5E1',
       outline: '#12161A',
@@ -73,15 +75,14 @@ export interface RightSleeveBaseProps {
 }
 
 /**
- * Shared right-sleeve barbell silhouette: thinner inner shaft on the left,
- * shoulder flange in the middle, thicker open loadable sleeve on the right.
- * The flange shares the bar steel color so it does not read as a second collar;
- * Screen 2 layers plates and the single end collar lock inside as children.
+ * Shared right-sleeve barbell silhouette: flat-ended inner shaft on the left,
+ * crisp shoulder flange in the middle, and an open loadable sleeve on the
+ * right. No collar/clamp is drawn; plates layer cleanly above the sleeve.
  */
 export function RightSleeveBase({
   geometry,
   colors = RIGHT_SLEEVE_COLORS.light,
-  strokeWidth = 1.2,
+  strokeWidth = 1,
   width = '100%',
   height,
   accessibilityLabel,
@@ -103,7 +104,7 @@ export function RightSleeveBase({
         y={geometry.centerY - geometry.shaftHeight / 2}
         width={geometry.shaftWidth}
         height={geometry.shaftHeight}
-        rx={3}
+        rx={0}
         fill={colors.shaft}
         stroke={colors.outline}
         strokeWidth={strokeWidth}
@@ -114,7 +115,7 @@ export function RightSleeveBase({
         y={geometry.centerY - geometry.flangeHeight / 2}
         width={geometry.flangeWidth}
         height={geometry.flangeHeight}
-        rx={3}
+        rx={1.5}
         fill={colors.flange}
         stroke={colors.outline}
         strokeWidth={strokeWidth}
@@ -125,7 +126,7 @@ export function RightSleeveBase({
         y={geometry.centerY - geometry.sleeveHeight / 2}
         width={geometry.sleeveWidth}
         height={geometry.sleeveHeight}
-        rx={3}
+        rx={1}
         fill={colors.sleeve}
         stroke={colors.outline}
         strokeWidth={strokeWidth}

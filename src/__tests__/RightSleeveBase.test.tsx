@@ -3,16 +3,14 @@ import { Animated, processColor } from 'react-native';
 import { cleanup, render } from '@testing-library/react-native';
 import { BarbellSleeve } from '../components/BarbellSleeve';
 import { EmptyBarSleeve } from '../components/EmptyBarSleeve';
-import { RIGHT_SLEEVE_COLORS } from '../components/RightSleeveBase';
+import {
+  EMPTY_BAR_SLEEVE_GEOMETRY,
+  RIGHT_SLEEVE_COLORS,
+} from '../components/RightSleeveBase';
 import { solvePlateLoading } from '../solver/plateSolver';
 import { ThemeProvider } from '../theme/ThemeProvider';
 
 type TestIdGetter = (testID: string) => { props: Record<string, any> };
-
-const COLLAR_FILL: Record<'light' | 'dark', string> = {
-  light: '#64748B',
-  dark: '#94A3B8',
-};
 
 async function renderThemed(
   node: React.ReactElement,
@@ -30,39 +28,6 @@ function resolvedColor(value: unknown): unknown {
   return value;
 }
 
-interface JsonNode {
-  props?: Record<string, any>;
-  children?: unknown;
-}
-
-function collectNodesByFill(
-  tree: unknown,
-  expectedFill: ReturnType<typeof processColor>
-): JsonNode[] {
-  const matches: JsonNode[] = [];
-  const visit = (node: unknown) => {
-    if (Array.isArray(node)) {
-      node.forEach(visit);
-      return;
-    }
-    if (!node || typeof node !== 'object') {
-      return;
-    }
-    const element = node as JsonNode;
-    if (
-      element.props &&
-      resolvedColor(element.props.fill) === expectedFill
-    ) {
-      matches.push(element);
-    }
-    if (element.children !== undefined) {
-      visit(element.children);
-    }
-  };
-  visit(tree);
-  return matches;
-}
-
 function expectRightSleeveLayout(getByTestId: TestIdGetter) {
   const shaft = getByTestId('barbell-shaft');
   const flange = getByTestId('barbell-flange');
@@ -73,12 +38,25 @@ function expectRightSleeveLayout(getByTestId: TestIdGetter) {
   const sleeveX = Number(sleeve.props.x);
   const shaftHeight = Number(shaft.props.height);
   const sleeveHeight = Number(sleeve.props.height);
+  const flangeWidth = Number(flange.props.width);
+  const flangeHeight = Number(flange.props.height);
 
   // Inner shaft anchored on the left, flange in the middle, open sleeve right.
   expect(shaftX).toBeLessThan(flangeX);
   expect(flangeX).toBeLessThan(sleeveX);
   expect(shaftX + Number(shaft.props.width)).toBe(flangeX);
-  expect(flangeX + Number(flange.props.width)).toBe(sleeveX);
+  expect(flangeX + flangeWidth).toBe(sleeveX);
+
+  // Crisp machined hardware: flat shaft, narrow flange, crisp sleeve corners.
+  expect(Number(shaft.props.rx)).toBe(0);
+  expect(flangeWidth).toBeGreaterThanOrEqual(8);
+  expect(flangeWidth).toBeLessThanOrEqual(10);
+  expect(flangeHeight).toBeGreaterThan(sleeveHeight);
+  expect(flangeHeight).toBeGreaterThanOrEqual(24);
+  expect(flangeHeight).toBeLessThanOrEqual(28);
+  expect(Number(flange.props.rx)).toBeGreaterThanOrEqual(1);
+  expect(Number(flange.props.rx)).toBeLessThanOrEqual(2);
+  expect(Number(sleeve.props.rx)).toBeLessThanOrEqual(1);
 
   // Realistic Olympic silhouette: thick sleeve stepping down to a thinner shaft.
   expect(sleeveHeight).toBeGreaterThan(shaftHeight);
@@ -87,7 +65,13 @@ function expectRightSleeveLayout(getByTestId: TestIdGetter) {
 
 function animatedX(node: { props: Record<string, any> }): number {
   const x = node.props.x;
-  return typeof x === 'number' ? x : (x.__getValue() as number);
+  if (typeof x === 'number') {
+    return x;
+  }
+  if (x && typeof x.__getValue === 'function') {
+    return x.__getValue() as number;
+  }
+  return Number(x);
 }
 
 describe('Right-sleeve barbell base', () => {
@@ -97,25 +81,27 @@ describe('Right-sleeve barbell base', () => {
   });
 
   it('renders Screen 1 with the inner shaft left and the loadable sleeve right', async () => {
-    const { getByTestId, getByText } = await renderThemed(
+    const { getByTestId, getByText, queryByTestId } = await renderThemed(
       <EmptyBarSleeve weightKg={20} />
     );
 
     expectRightSleeveLayout(getByTestId);
+    expect(queryByTestId('barbell-collar')).toBeNull();
     expect(getByText('Empty bar (0 plates) • 20 kg')).toBeTruthy();
   });
 
-  it('uses the same right-sleeve orientation on Screen 2', async () => {
+  it('uses the same right-sleeve orientation and hardware on Screen 2', async () => {
     const plan = solvePlateLoading({
       targetWeightKg: 70,
       currentPlatesPerSideKg: [20],
     });
 
-    const { getAllByTestId, getByTestId } = await renderThemed(
+    const { getByTestId, queryByTestId } = await renderThemed(
       <BarbellSleeve plan={plan} reduceMotion />
     );
 
     expectRightSleeveLayout(getByTestId);
+    expect(queryByTestId('barbell-collar')).toBeNull();
 
     const flange = getByTestId('barbell-flange');
     const sleeve = getByTestId('barbell-sleeve');
@@ -123,23 +109,13 @@ describe('Right-sleeve barbell base', () => {
     const flangeRight = Number(flange.props.x) + Number(flange.props.width);
     const firstPlateX = animatedX(firstPlate);
 
-    // Plates load on the right-hand sleeve, after the shoulder flange.
-    expect(firstPlateX).toBeGreaterThan(flangeRight);
-    expect(firstPlateX).toBeGreaterThan(Number(sleeve.props.x));
-
-    // The collar lock is a single clamp at the outer (right) end of the stack.
-    const collar = getByTestId('barbell-collar');
-    const collarX = animatedX(collar);
-    const lastPlate = getByTestId('plate-rect-add-1');
-    const lastPlateEnd = animatedX(lastPlate) + Number(lastPlate.props.width);
-    expect(collarX).toBeGreaterThan(lastPlateEnd);
-    expect(collarX + Number(collar.props.width)).toBeLessThanOrEqual(
-      Number(sleeve.props.x) + Number(sleeve.props.width)
-    );
-    expect(getAllByTestId('barbell-collar')).toHaveLength(1);
+    // Plates seat flush on the sleeve immediately after the shoulder flange.
+    expect(firstPlateX).toBeGreaterThanOrEqual(flangeRight);
+    expect(firstPlateX - flangeRight).toBeLessThanOrEqual(1);
+    expect(firstPlateX).toBeGreaterThan(Number(sleeve.props.x) - 0.001);
   });
 
-  it('reuses the exact empty-bar base geometry for the loaded sleeve', async () => {
+  it('reuses the empty-bar hardware geometry and crisp corners for the loaded sleeve', async () => {
     const empty = await renderThemed(<EmptyBarSleeve weightKg={20} />);
     const baseIds = ['barbell-shaft', 'barbell-flange', 'barbell-sleeve'];
     const emptyBase = baseIds.map((id) => {
@@ -148,8 +124,8 @@ describe('Right-sleeve barbell base', () => {
         id,
         x: props.x,
         y: props.y,
-        width: props.width,
         height: props.height,
+        rx: props.rx,
       };
     });
     await cleanup();
@@ -167,8 +143,8 @@ describe('Right-sleeve barbell base', () => {
         id: expected.id,
         x: props.x,
         y: props.y,
-        width: props.width,
         height: props.height,
+        rx: props.rx,
       }).toEqual(expected);
     }
 
@@ -182,17 +158,21 @@ describe('Right-sleeve barbell base', () => {
     for (const id of plateIds) {
       const plate = loaded.getByTestId(id);
       const x = animatedX(plate);
-      expect(x).toBeGreaterThan(Number(sleeve.props.x));
+      expect(x).toBeGreaterThanOrEqual(Number(sleeve.props.x));
       expect(x + Number(plate.props.width)).toBeLessThanOrEqual(sleeveEnd);
     }
-    const collar = loaded.getByTestId('barbell-collar');
-    expect(animatedX(collar) + Number(collar.props.width)).toBeLessThanOrEqual(
-      sleeveEnd
-    );
+    // The open sleeve ends 12-18px beyond the outermost loaded plate.
+    const outermost = loaded.getByTestId('plate-rect-add-2');
+    const stub =
+      sleeveEnd -
+      (animatedX(outermost) + Number(outermost.props.width));
+    expect(stub).toBeGreaterThanOrEqual(12);
+    expect(stub).toBeLessThanOrEqual(18);
+    expect(loaded.queryByTestId('barbell-collar')).toBeNull();
   });
 
   it.each(['light', 'dark'] as const)(
-    'renders the shoulder flange in bar steel with one collar lock in %s theme',
+    'renders the shoulder flange in bar steel with no collar in %s theme',
     async (theme) => {
       const plan = solvePlateLoading({
         targetWeightKg: 75,
@@ -205,7 +185,6 @@ describe('Right-sleeve barbell base', () => {
 
       const shaft = screen.getByTestId('barbell-shaft');
       const flange = screen.getByTestId('barbell-flange');
-      const collar = screen.getByTestId('barbell-collar');
       const palette = RIGHT_SLEEVE_COLORS[theme];
 
       expect(resolvedColor(shaft.props.fill)).toBe(processColor(palette.shaft));
@@ -215,20 +194,7 @@ describe('Right-sleeve barbell base', () => {
       expect(resolvedColor(flange.props.fill)).toBe(
         resolvedColor(shaft.props.fill)
       );
-      expect(resolvedColor(collar.props.fill)).toBe(
-        processColor(COLLAR_FILL[theme])
-      );
-      expect(resolvedColor(flange.props.fill)).not.toBe(
-        resolvedColor(collar.props.fill)
-      );
-
-      // Only the end clamp uses collar styling; the flange is not a second collar.
-      const collarNodes = collectNodesByFill(
-        screen.toJSON(),
-        processColor(COLLAR_FILL[theme])
-      );
-      expect(collarNodes).toHaveLength(1);
-      expect(collarNodes[0].props?.testID).toBe('barbell-collar');
+      expect(screen.queryByTestId('barbell-collar')).toBeNull();
     }
   );
 
@@ -251,6 +217,7 @@ describe('Right-sleeve barbell base', () => {
         resolvedColor(screen.getByTestId('barbell-shaft').props.fill)
       );
       expect(screen.queryByTestId('barbell-collar')).toBeNull();
+      expect(EMPTY_BAR_SLEEVE_GEOMETRY.viewBoxWidth).toBe(280);
     }
   );
 
