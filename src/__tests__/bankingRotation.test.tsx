@@ -1,0 +1,242 @@
+import React from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import EmptyBarSmokeScreen from '../../app/index';
+import { DOPAMINE_SNACKS } from '../ledger/dopamineSnacks';
+import { DEFAULT_EFFORT_LEVEL } from '../ledger/ledgerMath';
+import { REST_DURATION_MS } from '../rest/restTimer';
+import {
+  clearLifetimeLedgerStorage,
+  flushLedgerPersistence,
+  loadLifetimeLedger,
+} from '../storage/ledgerStorage';
+import { clearProgressionStorage } from '../storage/progressionStorage';
+import {
+  hydrateLedgerFromStorage,
+  useSessionStore,
+} from '../store/sessionStore';
+import { ThemeProvider } from '../theme/ThemeProvider';
+
+const initialMetrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 44, left: 0, right: 0, bottom: 34 },
+};
+
+async function renderScreen() {
+  return render(
+    <SafeAreaProvider initialMetrics={initialMetrics}>
+      <ThemeProvider initialPreference="light">
+        <EmptyBarSmokeScreen />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function resetStore(overrides: Record<string, unknown> = {}) {
+  useSessionStore.setState({
+    phase: 'launch',
+    programId: 'stronglifts-5x5',
+    workoutId: 'A',
+    battery: 'full',
+    targetWeightKg: 20,
+    liftWeights: {},
+    sessionsBanked: 0,
+    lifetimeBankKg: 0,
+    completedSets: [],
+    lastSetFeedback: null,
+    pendingDeloads: [],
+    completedRunwaySteps: [],
+    runwayExpanded: false,
+    restEndsAt: null,
+    restDurationMs: REST_DURATION_MS,
+    restCuePlayed: false,
+    stationEnvironment: 'same-rack',
+    pendingStationShift: null,
+    loadedPlatesPerSideKg: [],
+    sessionEffort: DEFAULT_EFFORT_LEVEL,
+    sessionNote: '',
+    safeBonusEnabled: false,
+    feedbackMuted: false,
+    lastSession: null,
+    sessionHistory: [],
+    ...overrides,
+  });
+}
+
+async function finishRest() {
+  await act(async () => {
+    useSessionStore.getState().finishRest();
+  });
+}
+
+describe('Bank today routing and workout rotation', () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    await clearLifetimeLedgerStorage();
+    await clearProgressionStorage();
+    resetStore();
+    jest.clearAllMocks();
+  });
+
+  it('returns quietly to Launch when exiting with zero logged sets', async () => {
+    const screen = await renderScreen();
+
+    await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
+    expect(screen.getByTestId('active-set-screen')).toBeTruthy();
+    expect(screen.getByText('Squat • Warm-up • Set 1 of 1')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('bank-today-button'));
+
+    expect(screen.getByTestId('launch-screen')).toBeTruthy();
+    expect(screen.queryByTestId('banked-screen')).toBeNull();
+    const state = useSessionStore.getState();
+    expect(state.phase).toBe('launch');
+    expect(state.workoutId).toBe('A');
+    expect(state.sessionsBanked).toBe(0);
+    expect(state.completedSets).toEqual([]);
+    expect(state.lastSession).toBeNull();
+    expect(state.sessionHistory).toEqual([]);
+  });
+
+  it('banks a Low Battery warm-up-only session into Screen 5, advances Workout A to B once, and persists effort/note without duplicating', async () => {
+    resetStore({ battery: 'low' });
+    const screen = await renderScreen();
+
+    await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
+    await fireEvent.press(screen.getByTestId('done-reps-button'));
+    expect(screen.getByTestId('rest-timer-screen')).toBeTruthy();
+    await finishRest();
+    expect(screen.getByText('Squat • Work set 1 of 1')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('bank-today-button'));
+
+    expect(screen.getByTestId('banked-screen')).toBeTruthy();
+    expect(screen.getByText('Low Battery session • Workout A')).toBeTruthy();
+    expect(screen.getByTestId('next-up-label')).toHaveTextContent(
+      'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)'
+    );
+    expect(screen.getByTestId('forward-momentum-subtext')).toHaveTextContent(
+      'Your spot is saved.'
+    );
+    expect(
+      DOPAMINE_SNACKS.some((quote) => screen.queryByText(quote) !== null)
+    ).toBe(true);
+    expect(screen.queryByText(/Gravity won|Same weight next time/i)).toBeNull();
+    for (const effort of ['easy', 'solid', 'grind'] as const) {
+      expect(
+        screen.getByTestId(`effort-chip-${effort}`).props.accessibilityState
+      ).toMatchObject({ selected: false });
+    }
+
+    const banked = useSessionStore.getState();
+    expect(banked.phase).toBe('banked');
+    expect(banked.workoutId).toBe('B');
+    expect(banked.sessionsBanked).toBe(1);
+    expect(banked.lifetimeBankKg).toBe(100);
+    expect(banked.sessionHistory).toHaveLength(1);
+    expect(banked.liftWeights).toEqual({});
+    expect(banked.pendingDeloads).toEqual([]);
+    expect(banked.lastSetFeedback).toBeNull();
+    expect(banked.lastSession).toMatchObject({
+      workoutId: 'A',
+      nextUpWorkoutId: 'B',
+      nextUpLabel: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
+      completedSets: [
+        {
+          liftId: 'squat',
+          role: 'warmup',
+          ordinal: 1,
+          reps: 5,
+          targetReps: 5,
+        },
+      ],
+    });
+
+    await fireEvent.press(screen.getByTestId('effort-chip-grind'));
+    await fireEvent.changeText(
+      screen.getByTestId('session-note-input'),
+      'Warm-up only'
+    );
+    expect(useSessionStore.getState().lastSession).toMatchObject({
+      effort: 'grind',
+      note: 'Warm-up only',
+    });
+    expect(useSessionStore.getState().sessionHistory).toHaveLength(1);
+
+    await fireEvent.press(screen.getByTestId('return-home-button'));
+    expect(screen.getByTestId('launch-screen')).toBeTruthy();
+    expect(screen.getByText('StrongLifts 5x5 • Workout B')).toBeTruthy();
+    const afterClose = useSessionStore.getState();
+    expect(afterClose.phase).toBe('launch');
+    expect(afterClose.workoutId).toBe('B');
+    expect(afterClose.sessionsBanked).toBe(1);
+    expect(afterClose.sessionHistory).toHaveLength(1);
+    expect(afterClose.lastSession).toMatchObject({
+      effort: 'grind',
+      note: 'Warm-up only',
+    });
+
+    await flushLedgerPersistence();
+    const stored = await loadLifetimeLedger();
+    expect(stored?.sessionsBanked).toBe(1);
+    expect(stored?.sessionHistory).toHaveLength(1);
+    expect(stored?.lastSession).toMatchObject({
+      effort: 'grind',
+      note: 'Warm-up only',
+    });
+
+    resetStore();
+    await hydrateLedgerFromStorage();
+    const hydrated = useSessionStore.getState();
+    expect(hydrated.sessionsBanked).toBe(1);
+    expect(hydrated.sessionHistory).toHaveLength(1);
+    expect(hydrated.lastSession).toMatchObject({
+      effort: 'grind',
+      note: 'Warm-up only',
+    });
+  });
+
+  it('cycles workout rotation across warm-up-only sessions without touching weights or stall counts', () => {
+    resetStore({ battery: 'low' });
+
+    for (let session = 1; session <= 3; session += 1) {
+      useSessionStore.getState().startEmptyBar();
+      useSessionStore.getState().completeCurrentSet(); // warm-up only
+      expect(useSessionStore.getState().phase).toBe('rest');
+      useSessionStore.getState().finishRest();
+      useSessionStore.getState().bankSession();
+      const state = useSessionStore.getState();
+      expect(state.phase).toBe('banked');
+      expect(state.sessionHistory).toHaveLength(session);
+      expect(state.liftWeights).toEqual({});
+      expect(state.pendingDeloads).toEqual([]);
+      expect(state.workoutId).toBe(session % 2 === 1 ? 'B' : 'A');
+      useSessionStore.getState().resetToLaunch();
+      expect(useSessionStore.getState().workoutId).toBe(
+        session % 2 === 1 ? 'B' : 'A'
+      );
+    }
+  });
+
+  it('advances rotation once when the final scheduled set auto-banks', async () => {
+    resetStore({ battery: 'low' });
+    const screen = await renderScreen();
+
+    await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
+    await fireEvent.press(screen.getByTestId('done-reps-button'));
+    await finishRest();
+    await fireEvent.press(screen.getByTestId('done-reps-button'));
+
+    expect(screen.getByTestId('banked-screen')).toBeTruthy();
+    expect(useSessionStore.getState().workoutId).toBe('B');
+    expect(useSessionStore.getState().sessionsBanked).toBe(1);
+    expect(useSessionStore.getState().sessionHistory).toHaveLength(1);
+
+    await fireEvent.press(screen.getByTestId('return-home-button'));
+    expect(screen.getByTestId('launch-screen')).toBeTruthy();
+    expect(screen.getByText('StrongLifts 5x5 • Workout B')).toBeTruthy();
+    expect(useSessionStore.getState().workoutId).toBe('B');
+    expect(useSessionStore.getState().sessionsBanked).toBe(1);
+  });
+});

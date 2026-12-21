@@ -55,8 +55,8 @@ const sampleLedger: LifetimeBankLedger = {
     effort: 'grind',
     note: 'Heavy but done',
     safeBonus: false,
-    nextUpWorkoutId: 'A',
-    nextUpLabel: 'Next up: Bench press — Empty bar (20 kg × 5)',
+    nextUpWorkoutId: 'B',
+    nextUpLabel: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
     bankedAt: '2026-01-01T10:00:00.000Z',
   },
   sessionHistory: [],
@@ -151,8 +151,8 @@ describe('Session store ledger + session log persistence', () => {
       addedKg: 100,
       effort: 'grind',
       note: 'Last rep was a grind',
-      nextUpWorkoutId: 'A',
-      nextUpLabel: 'Next up: Squat — Empty bar (20 kg × 5)',
+      nextUpWorkoutId: 'B',
+      nextUpLabel: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
       completedSets: [
         { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
       ],
@@ -195,9 +195,9 @@ describe('Session store ledger + session log persistence', () => {
     expect(state.sessionsBanked).toBe(2);
     expect(state.sessionHistory).toHaveLength(2);
     expect(state.lastSession?.workoutId).toBe('B');
-    expect(state.lastSession?.nextUpWorkoutId).toBe('B');
+    expect(state.lastSession?.nextUpWorkoutId).toBe('A');
     expect(state.lastSession?.nextUpLabel).toBe(
-      'Next up: Squat — Empty bar (20 kg × 5)'
+      'Next up: Workout A • Squat — Empty bar (5 reps × 20 kg)'
     );
 
     resetStore();

@@ -12,11 +12,7 @@ import {
   formatVaultSessionLabel,
   totalCompletedReps,
 } from '../ledger/ledgerMath';
-import {
-  CompletedSetRecord,
-  expandPlanSets,
-  generateSessionPlan,
-} from '../program/programEngine';
+import { CompletedSetRecord } from '../program/programEngine';
 
 function set(
   role: CompletedSetRecord['role'],
@@ -125,50 +121,23 @@ describe('Lifetime ledger math', () => {
     expect(formatSessionCount(2)).toBe('2 sessions');
   });
 
-  it('derives the actual next queued lift from completed sets', () => {
-    const lowSquatComplete = [
-      { liftId: 'squat' as const, role: 'warmup' as const, ordinal: 1, reps: 5 },
-      { liftId: 'squat' as const, role: 'work' as const, ordinal: 1, reps: 5 },
-    ];
-    expect(
-      buildNextUp('stronglifts-5x5', 'A', lowSquatComplete, 'low')
-    ).toMatchObject({
-      workoutId: 'A',
-      liftName: 'Bench press',
-      weightKg: 20,
-      reps: 5,
-      label: 'Next up: Bench press — Empty bar (20 kg × 5)',
-    });
-
-    // Partial Squat (warm-up only) genuinely repeats Squat next.
-    expect(
-      buildNextUp('stronglifts-5x5', 'A', [lowSquatComplete[0]], 'full')
-    ).toMatchObject({
-      workoutId: 'A',
-      liftName: 'Squat',
-      label: 'Next up: Squat — Empty bar (20 kg × 5)',
-    });
-
-    // Finishing all lifts in Workout A advances to Workout B's first lift.
-    const fullA = expandPlanSets(
-      generateSessionPlan('stronglifts-5x5', 'A', 'full')
-    ).map(({ liftId, role, ordinal, reps }) => ({
-      liftId,
-      role,
-      ordinal,
-      reps,
-    }));
-    expect(buildNextUp('stronglifts-5x5', 'A', fullA, 'full')).toMatchObject({
+  it('derives the upcoming workout label and its first lift', () => {
+    expect(buildNextUp('stronglifts-5x5', 'A')).toMatchObject({
       workoutId: 'B',
       liftName: 'Squat',
-      label: 'Next up: Squat — Empty bar (20 kg × 5)',
+      weightKg: 20,
+      reps: 5,
+      label: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
     });
-
-    // Empty history falls back to the next workout's first lift.
     expect(buildNextUp('stronglifts-5x5', 'B')).toMatchObject({
       workoutId: 'A',
       liftName: 'Squat',
-      label: 'Next up: Squat — Empty bar (20 kg × 5)',
+      label: 'Next up: Workout A • Squat — Empty bar (5 reps × 20 kg)',
+    });
+    expect(buildNextUp('starting-strength', 'A')).toMatchObject({
+      workoutId: 'B',
+      liftName: 'Squat',
+      label: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
     });
   });
 

@@ -41,7 +41,7 @@ function log(
     note: '',
     safeBonus: false,
     nextUpWorkoutId: 'B',
-    nextUpLabel: 'Next up: Squat — Empty bar (20 kg × 5)',
+    nextUpLabel: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
     bankedAt: '2026-01-01T10:00:00.000Z',
   };
 }

@@ -177,7 +177,7 @@ describe('Session Complete & Banked payoff', () => {
     expect(flattenedStyle(bridge).borderColor).toBe(lightPalette.border);
     expect(screen.getByTestId('bookmark-icon')).toBeTruthy();
     expect(screen.getByTestId('next-up-label')).toHaveTextContent(
-      'Next up: Squat — Empty bar (20 kg × 5)'
+      'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)'
     );
     expect(screen.getByTestId('forward-momentum-subtext')).toHaveTextContent(
       'Your spot is saved.'
@@ -226,8 +226,8 @@ describe('Session Complete & Banked payoff', () => {
       effort: null,
       note: '',
       safeBonus: false,
-      nextUpWorkoutId: 'A',
-      nextUpLabel: 'Next up: Squat — Empty bar (20 kg × 5)',
+      nextUpWorkoutId: 'B',
+      nextUpLabel: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
       completedSets: [
         { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
       ],
@@ -323,7 +323,7 @@ describe('Session Complete & Banked payoff', () => {
     );
     expect(screen.getByText('Lifetime · 3 sessions')).toBeTruthy();
     expect(screen.getByTestId('next-up-label')).toHaveTextContent(
-      'Next up: Bench press — Empty bar (20 kg × 5)'
+      'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)'
     );
     expect(screen.getByTestId('forward-momentum-subtext')).toHaveTextContent(
       'Your spot is saved.'
@@ -541,7 +541,7 @@ describe('Session Complete & Banked payoff', () => {
     );
     expect(screen.getByText('Lifetime · 1 session')).toBeTruthy();
     expect(screen.getByTestId('next-up-label')).toHaveTextContent(
-      'Next up: Bench press — Empty bar (20 kg × 5)'
+      'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)'
     );
 
     const state = useSessionStore.getState();
@@ -549,9 +549,9 @@ describe('Session Complete & Banked payoff', () => {
     expect(state.sessionsBanked).toBe(1);
     expect(state.lifetimeBankKg).toBe(200);
     expect(state.lastSession?.completedSets).toHaveLength(2);
-    expect(state.lastSession?.nextUpWorkoutId).toBe('A');
+    expect(state.lastSession?.nextUpWorkoutId).toBe('B');
     expect(state.lastSession?.nextUpLabel).toBe(
-      'Next up: Bench press — Empty bar (20 kg × 5)'
+      'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)'
     );
   });
 
