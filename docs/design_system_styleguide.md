@@ -73,7 +73,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### Semantic Color & Contrast Rules
 * **Emerald (`#10B981`):** Reserved for forward actions, additions, and confirmations (primary CTAs, selected states, "+ Add" indicators).
-* **Red/Amber (`#EF4444` / `#F59E0B`):** Reserved for physical removals and caution in active barbell diagrams (subtracting, unloading)—never associated with punitive or shaming vocabulary. Sequential checklist badges and step numbers (e.g., Station shift in §5.8) stay visually neutral with monochrome labels/symbols instead of splitting across amber and emerald.adjustments)—never associated with punitive or shaming vocabulary.
+* **Red/Amber (`#EF4444` / `#F59E0B`):** Reserved for physical removals and caution in active barbell diagrams (subtracting, unloading)—never associated with punitive or shaming vocabulary. Sequential checklist badges and step numbers (e.g., Station shift in §5.8) stay visually neutral with monochrome labels/symbols instead of splitting across amber and emerald.adjustments)—never associated with punitive or shaming vocabulary. On barbell sleeve diagrams (§5.4), plate fill colors encode weight identity; #10B981 and #EF4444/#F59E0B are applied strictly to delta outlines, arrows, and badges rather than replacing plate fills.
 * **Physical Object Outlines:** When rendering light or dark plates/barbells against matching card backgrounds, always apply a visible contrasting stroke (`1–1.5px`) and subtle bevel/shadow so physical shapes remain unmistakably legible in both light and dark themes.
 * **Redundant Indicators:** Never rely on color alone to communicate state. Always pair color shifts with explicit `+`/`-` badges, border icons, or visual symbols.
 
@@ -121,18 +121,40 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### 5.3. The Empty Bar Contract Card
 * **Layout:** Centered or prominent card in the primary viewport on launch.
-* **Graphic:** Proportional vector illustration of the right half of an empty Olympic barbell—inner shaft anchored on the left, shoulder flange stepping up to the open loadable sleeve on the right (keeping the sleeve just under twice the shaft thickness for an authentic silhouette)—labeled `Empty bar (0 plates) • 20 kg`.
+* **Graphic:** Proportional vector illustration of the right half of an empty Olympic barbell—inner shaft anchored on the left, shoulder flange stepping up to the open loadable sleeve on the right (keeping the sleeve just under twice the shaft thickness for an authentic silhouette)—labeled `Empty bar (0 plates) • 20 kg`. Use flat left/right bar ends (rx="0"–1px), crisp 1px–2px corners on the shoulder flange, and no collar block so empty and loaded diagrams match seamlessly.
 * **Reassurance Box:** Styled inside a warm container with soft border, using `body-md` italic/regular: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
 * **Metadata Badge:** Small pinned icon line: `📍 Rack: J-Cups #12 · Safeties #7 | Home Rack`.
 
-### 5.4. Zero-Math Delta Loading & Barbell Sleeve Diagram
-* **Proportional Plate Sizing:** Heavier plates are visually wider/thicker than lighter plates.
-* **LIFO Sleeve Component:**
-  * Fixed barbell base on the inner side (left), extending horizontally to the sleeve collar (right).
-  * Existing plates in muted slate/blue with contrasting `1px` borders and internal weight labels (`20`, `15`, `10`, `5`, `2.5`, `1.25`).
-  * **Addition State (+):** Bright Emerald highlighted plate sliding inward, accompanied by an explicit `+ 5 kg per side` badge and directional arrow sliding inward from the right (<-).
-  * **Removal State (-):** Amber/Red highlighted plate with a directional arrow sliding outward to the right (->): `- 10 kg per side (take off outer 10 kg)`.
-  * **Collar Lock:** Distinct end-clamp visual marking the end of the stack.
+### 5.4. Zero-math delta loading & barbell sleeve diagram
+* **Geometry & Hardware (No Collar):**
+  * **Left shaft:** Inner shaft anchored on the left with a flat left end (`rx="0"`), optionally fading gently into `Card Background` to signal the bar continues off-screen. Do not render capsule-rounded ends.
+  * **Shoulder flange (fixed inner stop):** Narrow machined-steel step (`8px–10px` wide, `~24px–28px` tall—taller than the sleeve, shorter than change plates) with crisp `1px–2px` corner radius and a `1px` contrasting stroke.
+  * **Open loadable sleeve (right):** Extends horizontally to the right with crisp `1px` corners and a flat right end. Leave `12px–18px` of bare sleeve protruding past the outermost plate so the loading direction reads unambiguously as open-ended.
+  * **Collar removed:** Do **not** render a collar/clamp block on the sleeve (collars are unnecessary visual symmetry here; safety checks live in rest-snack copy).
+  * **Flush seating & z-order:** Plates sit tight against the flange and each other (`0px–1px` seam max), rendered cleanly above/flush with the sleeve so no gap or colored background sliver peeks behind the inner plate.
+  * **Responsive scaling:** Wrap the SVG in a proportional `viewBox` that scales smoothly on `360px–390px` viewports so 4+ loaded plates never clip the protruding right sleeve stub.
+
+* **2-Tier Plate Sizing (Crisp `2px–3px` Corner Radius):**
+  * **Full-height bumper tier (`25`, `20`, `15`, `10 kg`):** Shared tall silhouette (`58px` height, `26px–28px` width) centered vertically on the sleeve, reflecting uniform Olympic bumper diameter.
+  * **Compact change-plate tier (`5`, `2.5`, `1.25 kg`):** Shared shorter silhouette (`36px–38px` height) centered vertically on the sleeve; widen slightly or use `10px` `tabular-nums` font where needed so `2.5` and `1.25` stay crisp without clipping or wrapping.
+
+* **Standard Plate Identity Colors (Fill Fixed Across Light & Dark Themes):**
+  | Plate | Color | Fill | Label Ink | Stroke (Light / Dark) |
+  | :--- | :--- | :--- | :--- | :--- |
+  | `25 kg` | Red | `#C53B3B` | `#FFFFFF` | `1px #7F1D1D` / `1.5px #E06C6C` |
+  | `20 kg` | Blue | `#2563EB` | `#FFFFFF` | `1px #1E40AF` / `1.5px #93C5FD` |
+  | `15 kg` | Yellow | `#EAB308` | `#12161A` | `1px #A16207` / `1px #FDE047` |
+  | `10 kg` | Green | `#2E7D5A` | `#FFFFFF` | `1px #1B5139` / `1.5px #52A681` |
+  | `5 kg` | White | `#F4F6F8` | `#12161A` | `1.5px #64748B` / `1px #CBD5E1` |
+  | `2.5 kg` | Charcoal | `#334155` | `#F8FAFC` | `1px #1E293B` / `1.5px #94A3B8` |
+  | `1.25 kg` | Silver | `#CBD5E1` | `#12161A` | `1px #64748B` / `1px #94A3B8` |
+
+  * Plate fills always encode **weight identity**—never overwrite a plate's fill color for add/remove state. Use `caption` (`10px–11px`), bold, `font-variant-numeric: tabular-nums` for plate numbers. (Reuses `#2563EB` for `20 kg` and a deeper `#2E7D5A` green for `10 kg` so it does not compete with the `#10B981` primary CTA.)
+
+* **Delta Action States (Decoupled from Plate Fill Color):**
+  * **Keep / unchanged:** Plate fill at 100% opacity, seated flush on the sleeve.
+  * **Addition (`+`):** Plate keeps its weight color, offset slightly right (`6px–10px`), wrapped in a `2px #10B981` outer halo/outline, paired with an inward `←` arrow and explicit `+ {weight} kg per side` label/badge.
+  * **Removal (`−`):** Plate keeps its weight color at reduced opacity (`~55%`), shifted right (`8px–12px`), wrapped in a `1.5px` dashed `#EF4444` (or `#F59E0B`) outline, paired with an outward `→` arrow and explicit `− {weight} kg per side` label/badge.
 
 ### 5.5. Pre-Work Set Breather
 * **Visual Styling:** Soft amber/gold micro-card with subtle pulse animation.
@@ -245,7 +267,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 ### Plate Delta Slide Physics
 * Duration: `320ms`.
 * Easing: `cubic-bezier(0.16, 1, 0.3, 1)` (`easeOutExpo`).
-* Interaction: Plate slides onto bar, followed by a slight `80ms` spring-settle as the collar snaps into place.
+* Interaction: Plate slides onto the sleeve and performs a slight 80ms spring-settle against the flange or adjacent plate.
 
 ---
 

@@ -54,7 +54,7 @@
 * **Delta Display:** Shows exact, differential physical actions:
   - `+ 5 kg per side (keep the 20 kg on the bar)`
   - `- 10 kg per side`
-* **Barbell Sleeve Diagram:** Inner-to-outer plate graphic with distinct outlines, directional indicators, and physical labels.
+* **Barbell Sleeve Diagram:** Inner-to-outer open-ended plate graphic with distinct weight-color identity, clear outlines, directional add/remove indicators, and physical labels (no collar rendered; visual tokens governed by the style guide).
 * **Hybrid Solver Rules:**
   - *Warm-up Sets:* Prioritize add-only progression so the user rarely strips plates during warm-ups. Rounds automatically to available inventory.
   - *Work Sets:* Anchored clean loading (heaviest plates inside, orderly progression).
@@ -178,7 +178,7 @@
    - Subtext: `Work set • Target: 5 clean reps`
 3. **Delta Loading Card:**
    - Header: `Barbell sleeve (per side): 25 kg`
-   - Visual: Horizontal barbell sleeve with existing 20 kg plate, highlighted `+ 5 kg` plate sliding on, and collar lock.
+   - Visual: Horizontal open-ended barbell sleeve with existing 20 kg plate and highlighted `+ 5 kg` plate sliding on (no collar).
    - Explicit instruction: `+ 5 kg per side (keep the 20 kg on the bar)`
 4. **Equipment Safety Note:**
    - `Rack setup: J-cups #12 · safeties #7`
