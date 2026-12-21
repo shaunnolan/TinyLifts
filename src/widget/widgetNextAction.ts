@@ -117,12 +117,14 @@ export function buildWidgetSnapshot(
       nextLabel = buildDefaultNextLabel(nextPlan);
     }
   } else {
-    const workoutId =
-      source.phase === 'banked'
-        ? nextWorkoutId(source.workoutId)
-        : source.workoutId;
+    // Banking advances the stored workoutId once, so a banked session is
+    // already pointing at the next scheduled workout.
     const battery = source.phase === 'banked' ? 'full' : source.battery;
-    const plan = generateSessionPlan(source.programId, workoutId, battery);
+    const plan = generateSessionPlan(
+      source.programId,
+      source.workoutId,
+      battery
+    );
     nextLabel = buildDefaultNextLabel(plan);
   }
 
