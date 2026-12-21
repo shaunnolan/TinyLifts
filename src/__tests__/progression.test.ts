@@ -4,8 +4,12 @@ import {
   calculateDeloadWeight,
   DELOAD_MESSAGE,
   evaluateDeloads,
+  formatRestMissedRepDetail,
+  formatVaultMissedRepAffirmation,
   getConsecutiveUnderTargetCount,
+  getLastMissedWorkSet,
   normalizeProgressionState,
+  REST_MISSED_REP_HEADLINE,
   SHORT_SET_MESSAGE,
   STALL_THRESHOLD,
 } from '../program/progression';
@@ -56,6 +60,44 @@ describe('Shame-free missed-rep progression', () => {
     expect(calculateDeloadWeight(70)).toBe(62.5);
     expect(calculateDeloadWeight(60)).toBe(55);
     expect(calculateDeloadWeight(20)).toBe(20);
+  });
+
+  it('formats calm rest notices and vault affirmations without repeating "next time"', () => {
+    expect(REST_MISSED_REP_HEADLINE).toBe(
+      'Gravity won that rep — set logged. Rest up for the next one.'
+    );
+    expect(REST_MISSED_REP_HEADLINE).not.toMatch(/next time/i);
+    expect(formatRestMissedRepDetail({ reps: 3, targetReps: 5 })).toBe(
+      '3 of 5 reps logged. Same weight next time.'
+    );
+    const vaultCopy = formatVaultMissedRepAffirmation({
+      reps: 3,
+      targetReps: 5,
+    });
+    expect(vaultCopy).toBe(
+      'Gravity won a rep today — 3 of 5 logged. Same weight next time; bank it and recover.'
+    );
+    expect(vaultCopy).not.toMatch(/rest up/i);
+  });
+
+  it('selects only missed WORK sets for missed-rep messaging', () => {
+    const warmupOnly = [set(2, 5, 20, 1, 'warmup')];
+    expect(getLastMissedWorkSet(warmupOnly)).toBeNull();
+    expect(formatVaultMissedRepAffirmation(set(2, 5, 20, 1, 'warmup'))).toContain(
+      '2 of 5'
+    );
+
+    const mixed = [
+      set(3, 5, 70, 1, 'work', 'squat'),
+      set(4, 5, 70, 2, 'work', 'squat'),
+      set(2, 5, 20, 1, 'warmup', 'squat'),
+    ];
+    expect(getLastMissedWorkSet(mixed)).toMatchObject({
+      role: 'work',
+      ordinal: 2,
+      reps: 4,
+      targetReps: 5,
+    });
   });
 
   it('counts consecutive under-target sessions at the same weight and resets on met/different weight', () => {

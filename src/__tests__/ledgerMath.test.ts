@@ -95,6 +95,30 @@ describe('Lifetime ledger math', () => {
     ).toBe('Squat 1 × 5 @ 20 kg • Bench press 1 × 5 @ 20 kg');
   });
 
+  it('formats uneven rep counts without slash fractions', () => {
+    expect(
+      formatHeroSessionSummary(
+        [
+          {
+            liftId: 'squat',
+            role: 'work',
+            ordinal: 1,
+            reps: 1,
+            targetReps: 5,
+          },
+          {
+            liftId: 'squat',
+            role: 'work',
+            ordinal: 2,
+            reps: 2,
+            targetReps: 5,
+          },
+        ],
+        20
+      )
+    ).toBe('Squat • 2 sets · 3 reps @ 20 kg');
+  });
+
   it('formats session counts with singular/plural grammar', () => {
     expect(formatSessionCount(0)).toBe('0 sessions');
     expect(formatSessionCount(1)).toBe('1 session');
