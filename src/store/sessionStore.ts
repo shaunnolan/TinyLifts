@@ -149,7 +149,7 @@ export function selectSessionPlan(
 
 export function selectSetWeightKg(
   state: Pick<SessionStoreState, 'liftWeights'>,
-  set: Pick<PlannedSet, 'liftId' | 'role'>
+  set: Pick<PlannedSet, 'liftId' | 'role' | 'ordinal'>
 ): number {
   return getSetTargetWeightKg(set, state.liftWeights);
 }
@@ -177,12 +177,13 @@ export function selectSessionStateForWidget(
 
 function platesForWeight(
   weightKg: number,
-  currentPlatesPerSideKg: readonly number[] = []
+  currentPlatesPerSideKg: readonly number[] = [],
+  role?: 'warmup' | 'work'
 ): number[] {
   return solvePlateLoading({
     targetWeightKg: weightKg,
     currentPlatesPerSideKg,
-    mode: weightKg <= 20 ? 'warmup' : 'workset',
+    mode: role === 'warmup' ? 'warmup' : 'workset',
   }).targetPlatesPerSideKg;
 }
 
@@ -338,7 +339,11 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       }
 
       const plan = selectSessionPlan(state);
-      const currentSet = getCurrentPlannedSet(plan, state.completedSets);
+      const currentSet = getCurrentPlannedSet(
+        plan,
+        state.completedSets,
+        state.liftWeights
+      );
       if (!currentSet) {
         return state;
       }
@@ -373,7 +378,11 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
             }
           : null;
 
-      const nextSet = getCurrentPlannedSet(plan, completedSets);
+      const nextSet = getCurrentPlannedSet(
+        plan,
+        completedSets,
+        state.liftWeights
+      );
       if (!nextSet) {
         banked = true;
         return {
@@ -399,7 +408,8 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           restCuePlayed: false,
           loadedPlatesPerSideKg: platesForWeight(
             currentWeightKg,
-            state.loadedPlatesPerSideKg
+            state.loadedPlatesPerSideKg,
+            currentSet.role
           ),
           pendingStationShift: {
             fromLiftId: currentSet.liftId,
@@ -419,9 +429,13 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         restDurationMs: REST_DURATION_MS,
         restCuePlayed: false,
         pendingStationShift: null,
+        // The completed set's plates remain on the bar; the next active screen
+        // compares the upcoming target against this stack so delta guidance
+        // stays visible (including each warm-up ramp step).
         loadedPlatesPerSideKg: platesForWeight(
-          nextWeightKg,
-          state.loadedPlatesPerSideKg
+          currentWeightKg,
+          state.loadedPlatesPerSideKg,
+          currentSet.role
         ),
       };
     });

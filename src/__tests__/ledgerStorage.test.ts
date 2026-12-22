@@ -208,12 +208,14 @@ describe('Session store ledger + session log persistence', () => {
   });
 
   it('persists when all scheduled lifts are finished without an early bank tap', async () => {
-    // Low Battery has a warm-up and one work set, so two taps finish it.
+    // Low Battery uses the full warm-up ramp plus one top work set.
     useSessionStore.setState({ battery: 'low' });
     useSessionStore.getState().startEmptyBar();
-    useSessionStore.getState().completeCurrentSet();
-    expect(useSessionStore.getState().phase).toBe('rest');
-    useSessionStore.getState().finishRest();
+    for (let ordinal = 0; ordinal < 4; ordinal += 1) {
+      useSessionStore.getState().completeCurrentSet();
+      expect(useSessionStore.getState().phase).toBe('rest');
+      useSessionStore.getState().finishRest();
+    }
     expect(useSessionStore.getState().phase).toBe('active');
     useSessionStore.getState().completeCurrentSet();
     await flushLedgerPersistence();
@@ -221,11 +223,11 @@ describe('Session store ledger + session log persistence', () => {
     const state = useSessionStore.getState();
     expect(state.phase).toBe('banked');
     expect(state.sessionsBanked).toBe(1);
-    expect(state.lifetimeBankKg).toBe(200);
-    expect(state.lastSession?.completedSets).toHaveLength(2);
-    expect(state.lastSession?.addedKg).toBe(200);
+    expect(state.lifetimeBankKg).toBe(400);
+    expect(state.lastSession?.completedSets).toHaveLength(5);
+    expect(state.lastSession?.addedKg).toBe(400);
     expect(await loadLifetimeLedger()).toMatchObject({
-      lifetimeBankKg: 200,
+      lifetimeBankKg: 400,
       sessionsBanked: 1,
     });
   });

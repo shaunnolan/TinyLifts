@@ -42,12 +42,12 @@ describe('Widget sync bridge', () => {
     useSessionStore.getState().startEmptyBar();
     expect(mockedSync).toHaveBeenCalledTimes(1);
 
-    // Completing the warm-up advances to the loaded work set.
+    // Completing the empty-bar set advances to the next ramp-up set.
     useSessionStore.getState().completeCurrentSet();
     expect(mockedSync).toHaveBeenCalledTimes(2);
     expect(mockedSync).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        nextLabel: 'Next: Squat — 70 kg (5 reps)',
+        nextLabel: 'Next: Squat — 35 kg (5 reps)',
       })
     );
 

@@ -6,6 +6,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import { DEFAULT_EFFORT_LEVEL } from '../ledger/ledgerMath';
 import {
+  expandPlanSets,
+  generateSessionPlan,
+  generateWarmupRamp,
+} from '../program/programEngine';
+import {
   DELOAD_MESSAGE,
   formatVaultMissedRepAffirmation,
   REST_MISSED_REP_HEADLINE,
@@ -95,6 +100,33 @@ async function finishRest() {
   });
 }
 
+async function finishRemainingWarmups(
+  screen: Awaited<ReturnType<typeof renderScreen>>
+) {
+  const state = useSessionStore.getState();
+  const plan = generateSessionPlan(
+    state.programId,
+    state.workoutId,
+    state.battery
+  );
+  const warmupTotal = expandPlanSets(plan, state.liftWeights).filter(
+    (set) => set.role === 'warmup'
+  ).length;
+  const warmupDone = state.completedSets.filter(
+    (set) => set.role === 'warmup'
+  ).length;
+  const remaining = Math.max(0, warmupTotal - warmupDone);
+  for (let index = 0; index < remaining; index += 1) {
+    await fireEvent.press(screen.getByTestId('done-reps-button'));
+    if (index < remaining - 1) {
+      await finishRest();
+    }
+  }
+  if (remaining > 0) {
+    await finishRest();
+  }
+}
+
 describe('Neutral missed-rep logging flow', () => {
   beforeEach(async () => {
     await AsyncStorage.clear();
@@ -108,7 +140,7 @@ describe('Neutral missed-rep logging flow', () => {
     const { getByTestId, getByText, queryByTestId } = await renderScreen();
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
-    expect(getByText('Squat • Warm-up • Set 1 of 1')).toBeTruthy();
+    expect(getByText('Squat • Warm-up • Set 1 of 4')).toBeTruthy();
 
     expect(getByTestId('done-reps-button')).toHaveTextContent('Done');
     expect(queryByTestId('hit-fewer-reps-button')).toBeNull();
@@ -139,20 +171,22 @@ describe('Neutral missed-rep logging flow', () => {
     expect(queryByTestId('rest-missed-rep-notice')).toBeNull();
 
     await finishRest();
-    expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
+    expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
     expect(queryByTestId('short-set-outcome')).toBeNull();
     expect(queryByTestId('rest-missed-rep-notice')).toBeNull();
   });
 
   it('uses a 3-tier work-set footer, shows the calm notice only during rest, and clears it on finish or skip', async () => {
-    const { getByTestId, getByText, queryByTestId, queryByText } =
-      await renderScreen();
+    const screen = await renderScreen();
+    const { getByTestId, getByText, queryByTestId, queryByText } = screen;
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
     await fireEvent.press(getByTestId('done-reps-button'));
     expect(getByTestId('rest-timer-screen')).toBeTruthy();
     expect(queryByTestId('rest-missed-rep-notice')).toBeNull();
     await finishRest();
+    expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
+    await finishRemainingWarmups(screen);
 
     expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
     expect(queryByText(/failed|missed|stalled/i)).toBeNull();
@@ -229,11 +263,11 @@ describe('Neutral missed-rep logging flow', () => {
   });
 
   it('repeats the same working weight next session and uses end-of-session copy in the vault affirmation', async () => {
-    const { getByTestId, getByText, queryByTestId } = await renderScreen();
+    const screen = await renderScreen();
+    const { getByTestId, getByText, queryByTestId } = screen;
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
-    await fireEvent.press(getByTestId('done-reps-button'));
-    await finishRest();
+    await finishRemainingWarmups(screen);
 
     expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
     expect(getByText('5 reps × 70 kg')).toBeTruthy();
@@ -252,21 +286,23 @@ describe('Neutral missed-rep logging flow', () => {
     expect(queryByTestId('short-set-outcome')).toBeNull();
     expect(queryByTestId('rest-missed-rep-notice')).toBeNull();
     expect(getByTestId('hero-session-summary')).toHaveTextContent(
-      'Squat • 2 sets · 9 reps @ 20 kg'
+      'Squat • 5 sets · 19 reps @ 20 kg'
     );
     expect(getByTestId('affirmation-text')).toHaveTextContent(
       formatVaultMissedRepAffirmation({ reps: 4, targetReps: 5 })
     );
     expect(useSessionStore.getState().liftWeights.squat).toBeUndefined();
     expect(useSessionStore.getState().lastSession?.completedSets).toMatchObject([
-      { reps: 5, targetReps: 5, targetWeightKg: 20 },
-      { reps: 4, targetReps: 5, targetWeightKg: 70 },
+      { role: 'warmup', ordinal: 1, reps: 5, targetReps: 5, targetWeightKg: 20 },
+      { role: 'warmup', ordinal: 2, reps: 5, targetReps: 5, targetWeightKg: 35 },
+      { role: 'warmup', ordinal: 3, reps: 3, targetReps: 3, targetWeightKg: 50 },
+      { role: 'warmup', ordinal: 4, reps: 2, targetReps: 2, targetWeightKg: 60 },
+      { role: 'work', ordinal: 1, reps: 4, targetReps: 5, targetWeightKg: 70 },
     ]);
 
     await fireEvent.press(getByTestId('return-home-button'));
     await fireEvent.press(getByTestId('start-empty-bar-button'));
-    await fireEvent.press(getByTestId('done-reps-button'));
-    await finishRest();
+    await finishRemainingWarmups(screen);
 
     // Next session still uses the same 70 kg working weight.
     expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
@@ -320,8 +356,12 @@ describe('Neutral missed-rep logging flow', () => {
     // Complete three Low Battery sessions, each with a short top work set (3/5).
     for (let session = 1; session <= 3; session += 1) {
       useSessionStore.getState().startEmptyBar();
-      useSessionStore.getState().completeCurrentSet(); // warm-up 5 reps
-      useSessionStore.getState().finishRest();
+      const warmupCount = generateWarmupRamp(70).length;
+      for (let ordinal = 0; ordinal < warmupCount; ordinal += 1) {
+        useSessionStore.getState().completeCurrentSet();
+        useSessionStore.getState().finishRest();
+      }
+      expect(useSessionStore.getState().phase).toBe('active');
       useSessionStore.getState().completeCurrentSet(3); // short work set
       expect(useSessionStore.getState().phase).toBe('banked');
       expect(useSessionStore.getState().sessionHistory).toHaveLength(session);
@@ -367,8 +407,7 @@ describe('Neutral missed-rep logging flow', () => {
     // The next session starts at the deloaded working weight.
     await fireEvent.press(screen.getByTestId('return-home-button'));
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
-    await fireEvent.press(screen.getByTestId('done-reps-button'));
-    await finishRest();
+    await finishRemainingWarmups(screen);
     expect(screen.getByText('Squat • Work set 1 of 1')).toBeTruthy();
     expect(screen.getByText('5 reps × 62.5 kg')).toBeTruthy();
 
@@ -382,7 +421,7 @@ describe('Neutral missed-rep logging flow', () => {
     });
     const hydrated = useSessionStore.getState();
     expect(hydrated.sessionHistory).toHaveLength(3);
-    expect(hydrated.sessionHistory[2].completedSets[1]).toMatchObject({
+    expect(hydrated.sessionHistory[2].completedSets[4]).toMatchObject({
       liftId: 'squat',
       role: 'work',
       reps: 3,

@@ -1,0 +1,129 @@
+import React from 'react';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import EmptyBarSmokeScreen from '../../app/index';
+import { useSessionStore } from '../store/sessionStore';
+import { ThemeProvider } from '../theme/ThemeProvider';
+
+const initialMetrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 44, left: 0, right: 0, bottom: 34 },
+};
+
+async function renderScreen() {
+  return render(
+    <SafeAreaProvider initialMetrics={initialMetrics}>
+      <ThemeProvider initialPreference="light">
+        <EmptyBarSmokeScreen />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function resetStore(overrides: Record<string, unknown> = {}) {
+  useSessionStore.setState({
+    phase: 'launch',
+    programId: 'stronglifts-5x5',
+    workoutId: 'A',
+    battery: 'low',
+    targetWeightKg: 20,
+    liftWeights: {},
+    sessionsBanked: 0,
+    completedSets: [],
+    restEndsAt: null,
+    restDurationMs: 0,
+    restCuePlayed: false,
+    pendingStationShift: null,
+    loadedPlatesPerSideKg: [],
+    ...overrides,
+  });
+}
+
+async function finishRest() {
+  await act(async () => {
+    useSessionStore.getState().finishRest();
+  });
+}
+
+describe('Low Battery warm-up flow', () => {
+  beforeEach(() => {
+    resetStore();
+    jest.clearAllMocks();
+  });
+
+  it('steps through the full warm-up ramp with accurate counters, reps, and add-only plate deltas', async () => {
+    const screen = await renderScreen();
+    const { getByTestId, getByText, queryByTestId, queryByText } = screen;
+
+    await fireEvent.press(getByTestId('start-empty-bar-button'));
+
+    // Set 1: empty bar contract, no loaded-bar instruction subline.
+    expect(getByText('Squat • Warm-up • Set 1 of 4')).toBeTruthy();
+    expect(getByText('5 reps × 20 kg')).toBeTruthy();
+    expect(getByText('Empty bar • Target: 5 clean reps')).toBeTruthy();
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
+    expect(queryByTestId('hit-fewer-reps-button')).toBeNull();
+    expect(getByTestId('bank-today-button')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('done-reps-button'));
+    expect(getByTestId('rest-timer-screen')).toBeTruthy();
+    await finishRest();
+
+    // Set 2: first loaded ramp step.
+    expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
+    expect(getByText('5 reps × 35 kg')).toBeTruthy();
+    expect(getByText('Warm-up • Target: 5 clean reps')).toBeTruthy();
+    expect(getByTestId('sleeve-instruction').props.children).toMatch(/^\+ /);
+    expect(queryByTestId('hit-fewer-reps-button')).toBeNull();
+    expect(getByTestId('bank-today-button')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('done-reps-button'));
+    await finishRest();
+
+    // Set 3: heavier ramp step with fewer programmed reps.
+    expect(getByText('Squat • Warm-up • Set 3 of 4')).toBeTruthy();
+    expect(getByText('3 reps × 50 kg')).toBeTruthy();
+    expect(getByText('Warm-up • Target: 3 clean reps')).toBeTruthy();
+    expect(getByTestId('sleeve-instruction').props.children).toMatch(/^\+ /);
+    expect(getByTestId('bank-today-button')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('done-reps-button'));
+    await finishRest();
+
+    // Set 4: final ramp step, still add-only on the warm-up ramp.
+    expect(getByText('Squat • Warm-up • Set 4 of 4')).toBeTruthy();
+    expect(getByText('2 reps × 60 kg')).toBeTruthy();
+    expect(getByText('Warm-up • Target: 2 clean reps')).toBeTruthy();
+    expect(getByTestId('sleeve-instruction').props.children).toMatch(/^\+ /);
+    expect(getByTestId('bank-today-button')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('done-reps-button'));
+    await finishRest();
+
+    // Then the single Low Battery top work set.
+    expect(getByText('Squat • Work set 1 of 1')).toBeTruthy();
+    expect(getByText('5 reps × 70 kg')).toBeTruthy();
+    expect(queryByText(/Empty bar • Target/)).toBeNull();
+  });
+
+  it('keeps Bank today available after every warm-up set', async () => {
+    const screen = await renderScreen();
+    const { getByTestId, getByText } = screen;
+
+    await fireEvent.press(getByTestId('start-empty-bar-button'));
+    await fireEvent.press(getByTestId('done-reps-button'));
+    await finishRest();
+    expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('done-reps-button'));
+    await finishRest();
+    expect(getByText('Squat • Warm-up • Set 3 of 4')).toBeTruthy();
+
+    expect(getByTestId('bank-today-button')).toBeTruthy();
+    await fireEvent.press(getByTestId('bank-today-button'));
+
+    expect(getByTestId('banked-screen')).toBeTruthy();
+    expect(useSessionStore.getState().completedSets).toHaveLength(2);
+    expect(useSessionStore.getState().sessionsBanked).toBe(1);
+  });
+});

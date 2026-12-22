@@ -1,3 +1,21 @@
+import {
+  getWorkingWeightKg,
+  WorkingWeightsKg,
+} from './liftWeights';
+import {
+  generateWarmupRamp,
+  WARMUP_EMPTY_BAR_REPS,
+} from './warmup';
+
+export {
+  buildWarmupRamp,
+  generateWarmupRamp,
+  generateWarmupSets,
+  WARMUP_EMPTY_BAR_REPS,
+  WARMUP_RAMP_PERCENTAGES,
+} from './warmup';
+export type { WarmupRampSet } from './warmup';
+
 export type ProgramId = 'stronglifts-5x5' | 'starting-strength';
 export type WorkoutId = 'A' | 'B';
 export type BatteryLevel = 'low' | 'half' | 'full';
@@ -105,8 +123,6 @@ export const BATTERY_META: Record<BatteryLevel, BatteryMeta> = {
 };
 
 const HALF_VOLUME_FACTOR = 0.6;
-const WARMUP_REPS = 5;
-const WARMUP_SETS = 1;
 
 export interface ExercisePlan {
   liftId: LiftId;
@@ -130,6 +146,27 @@ function reduceSetsForHalf(baseSets: number): number {
   return Math.max(1, Math.round(baseSets * HALF_VOLUME_FACTOR));
 }
 
+function buildExercisePlan(
+  exercise: ProgramExercise,
+  index: number,
+  workSets: number
+): ExercisePlan {
+  // Warm-up volume is identical across Low/Half/Full Battery. Battery only
+  // changes work-set volume and whether secondary lifts are included.
+  const warmUpSets =
+    index === 0
+      ? generateWarmupRamp(getWorkingWeightKg(exercise.liftId)).length
+      : 0;
+  return {
+    liftId: exercise.liftId,
+    name: LIFT_NAMES[exercise.liftId],
+    warmUpSets,
+    warmUpReps: WARMUP_EMPTY_BAR_REPS,
+    workSets,
+    reps: exercise.reps,
+  };
+}
+
 export function generateSessionPlan(
   programId: ProgramId,
   workoutId: WorkoutId,
@@ -140,7 +177,8 @@ export function generateSessionPlan(
   const workout = program.workouts[workoutId];
 
   if (battery === 'low') {
-    // Low Battery is a single-lift maintenance session: warm-up plus one top work set.
+    // Low Battery is a single-lift maintenance session: the same full warm-up
+    // ramp as Half/Full Battery, followed by one top work set.
     const primary = workout[0];
     return {
       programId,
@@ -148,16 +186,7 @@ export function generateSessionPlan(
       workoutId,
       battery,
       estimatedMinutes: meta.estimatedMinutes,
-      exercises: [
-        {
-          liftId: primary.liftId,
-          name: LIFT_NAMES[primary.liftId],
-          warmUpSets: WARMUP_SETS,
-          warmUpReps: WARMUP_REPS,
-          workSets: 1,
-          reps: primary.reps,
-        },
-      ],
+      exercises: [buildExercisePlan(primary, 0, 1)],
     };
   }
 
@@ -167,17 +196,15 @@ export function generateSessionPlan(
     workoutId,
     battery,
     estimatedMinutes: meta.estimatedMinutes,
-    exercises: workout.map((exercise, index) => ({
-      liftId: exercise.liftId,
-      name: LIFT_NAMES[exercise.liftId],
-      warmUpSets: index === 0 ? WARMUP_SETS : 0,
-      warmUpReps: WARMUP_REPS,
-      workSets:
+    exercises: workout.map((exercise, index) =>
+      buildExercisePlan(
+        exercise,
+        index,
         battery === 'half'
           ? reduceSetsForHalf(exercise.baseSets)
-          : exercise.baseSets,
-      reps: exercise.reps,
-    })),
+          : exercise.baseSets
+      )
+    ),
   };
 }
 
@@ -193,6 +220,7 @@ export interface PlannedSet {
   ordinal: number;
   totalInRole: number;
   reps: number;
+  weightKg: number;
 }
 
 export interface CompletedSetRecord {
@@ -215,31 +243,44 @@ export function setKey(
   return `${liftId}:${role}:${ordinal}`;
 }
 
-export function expandPlanSets(plan: SessionPlan): PlannedSet[] {
+export function expandPlanSets(
+  plan: SessionPlan,
+  workingWeights?: WorkingWeightsKg
+): PlannedSet[] {
   const sets: PlannedSet[] = [];
 
   for (const exercise of plan.exercises) {
-    const grouped: Array<{
-      role: SetRole;
-      count: number;
-      reps: number;
-    }> = [
-      { role: 'warmup', count: exercise.warmUpSets, reps: exercise.warmUpReps },
-      { role: 'work', count: exercise.workSets, reps: exercise.reps },
-    ];
+    const workWeightKg = getWorkingWeightKg(exercise.liftId, workingWeights);
+    const warmupRamp =
+      exercise.warmUpSets > 0
+        ? generateWarmupRamp(workWeightKg)
+        : [];
 
-    for (const group of grouped) {
-      for (let ordinal = 1; ordinal <= group.count; ordinal += 1) {
-        sets.push({
-          key: setKey(exercise.liftId, group.role, ordinal),
-          liftId: exercise.liftId,
-          liftName: exercise.name,
-          role: group.role,
-          ordinal,
-          totalInRole: group.count,
-          reps: group.reps,
-        });
-      }
+    for (const [index, step] of warmupRamp.entries()) {
+      const ordinal = index + 1;
+      sets.push({
+        key: setKey(exercise.liftId, 'warmup', ordinal),
+        liftId: exercise.liftId,
+        liftName: exercise.name,
+        role: 'warmup',
+        ordinal,
+        totalInRole: warmupRamp.length,
+        reps: step.reps,
+        weightKg: step.weightKg,
+      });
+    }
+
+    for (let ordinal = 1; ordinal <= exercise.workSets; ordinal += 1) {
+      sets.push({
+        key: setKey(exercise.liftId, 'work', ordinal),
+        liftId: exercise.liftId,
+        liftName: exercise.name,
+        role: 'work',
+        ordinal,
+        totalInRole: exercise.workSets,
+        reps: exercise.reps,
+        weightKg: workWeightKg,
+      });
     }
   }
 
@@ -248,12 +289,16 @@ export function expandPlanSets(plan: SessionPlan): PlannedSet[] {
 
 export function getCurrentPlannedSet(
   plan: SessionPlan,
-  completedSets: CompletedSetRecord[]
+  completedSets: CompletedSetRecord[],
+  workingWeights?: WorkingWeightsKg
 ): PlannedSet | null {
   const done = new Set(
     completedSets.map((set) => setKey(set.liftId, set.role, set.ordinal))
   );
-  return expandPlanSets(plan).find((set) => !done.has(set.key)) ?? null;
+  return (
+    expandPlanSets(plan, workingWeights).find((set) => !done.has(set.key)) ??
+    null
+  );
 }
 
 export function summarizePlan(plan: SessionPlan): string {

@@ -99,7 +99,11 @@ export function buildWidgetSnapshot(
       source.workoutId,
       source.battery
     );
-    const currentSet = getCurrentPlannedSet(plan, [...source.completedSets]);
+    const currentSet = getCurrentPlannedSet(
+      plan,
+      [...source.completedSets],
+      source.liftWeights
+    );
     if (currentSet) {
       const weightKg = getSetTargetWeightKg(currentSet, source.liftWeights);
       nextLabel = formatWidgetNextAction(

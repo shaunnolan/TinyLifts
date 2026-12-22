@@ -84,7 +84,7 @@ describe('Bank today routing and workout rotation', () => {
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
-    expect(screen.getByText('Squat • Warm-up • Set 1 of 1')).toBeTruthy();
+    expect(screen.getByText('Squat • Warm-up • Set 1 of 4')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('bank-today-button'));
 
@@ -107,7 +107,7 @@ describe('Bank today routing and workout rotation', () => {
     await fireEvent.press(screen.getByTestId('done-reps-button'));
     expect(screen.getByTestId('rest-timer-screen')).toBeTruthy();
     await finishRest();
-    expect(screen.getByText('Squat • Work set 1 of 1')).toBeTruthy();
+    expect(screen.getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('bank-today-button'));
 
@@ -224,8 +224,11 @@ describe('Bank today routing and workout rotation', () => {
     const screen = await renderScreen();
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
-    await fireEvent.press(screen.getByTestId('done-reps-button'));
-    await finishRest();
+    for (let ordinal = 1; ordinal <= 4; ordinal += 1) {
+      await fireEvent.press(screen.getByTestId('done-reps-button'));
+      await finishRest();
+    }
+    expect(screen.getByText(/Work set 1 of 1/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('done-reps-button'));
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();

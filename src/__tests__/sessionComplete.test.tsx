@@ -15,6 +15,7 @@ import EmptyBarSmokeScreen from '../../app/index';
 import { resetVaultLockFeedbackForTests } from '../feedback/vaultLockFeedback';
 import { DOPAMINE_SNACKS } from '../ledger/dopamineSnacks';
 import { DEFAULT_EFFORT_LEVEL } from '../ledger/ledgerMath';
+import { expandPlanSets, generateSessionPlan } from '../program/programEngine';
 import {
   clearLifetimeLedgerStorage,
   flushLedgerPersistence,
@@ -89,6 +90,37 @@ async function bankAfterWarmup(screen: Awaited<ReturnType<typeof renderScreen>>)
     useSessionStore.getState().finishRest();
   });
   await fireEvent.press(screen.getByTestId('bank-today-button'));
+}
+
+async function completeRemainingWarmups(
+  screen: Awaited<ReturnType<typeof renderScreen>>
+) {
+  const state = useSessionStore.getState();
+  const plan = generateSessionPlan(
+    state.programId,
+    state.workoutId,
+    state.battery
+  );
+  const warmupTotal = expandPlanSets(plan, state.liftWeights).filter(
+    (set) => set.role === 'warmup'
+  ).length;
+  const warmupDone = state.completedSets.filter(
+    (set) => set.role === 'warmup'
+  ).length;
+  const remaining = Math.max(0, warmupTotal - warmupDone);
+  for (let index = 0; index < remaining; index += 1) {
+    await fireEvent.press(screen.getByTestId('done-reps-button'));
+    if (index < remaining - 1) {
+      await act(async () => {
+        useSessionStore.getState().finishRest();
+      });
+    }
+  }
+  if (remaining > 0) {
+    await act(async () => {
+      useSessionStore.getState().finishRest();
+    });
+  }
 }
 
 describe('Session Complete & Banked payoff', () => {
@@ -519,25 +551,22 @@ describe('Session Complete & Banked payoff', () => {
     const screen = await renderScreen('light');
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
-    await fireEvent.press(screen.getByTestId('done-reps-button'));
-    expect(screen.getByTestId('rest-timer-screen')).toBeTruthy();
-    await act(async () => {
-      useSessionStore.getState().finishRest();
-    });
+    await completeRemainingWarmups(screen);
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
+    expect(screen.getByText('Squat • Work set 1 of 1')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('done-reps-button'));
     await flushLedgerPersistence();
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
     expect(screen.getByTestId('hero-session-summary')).toHaveTextContent(
-      'Squat • 2 × 5 @ 20 kg'
+      'Squat • 5 sets · 20 reps @ 20 kg'
     );
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
-      '+200 kg'
+      '+400 kg'
     );
     expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
-      '200 kg'
+      '400 kg'
     );
     expect(screen.getByText('Lifetime · 1 session')).toBeTruthy();
     expect(screen.getByTestId('next-up-label')).toHaveTextContent(
@@ -547,8 +576,8 @@ describe('Session Complete & Banked payoff', () => {
     const state = useSessionStore.getState();
     expect(state.phase).toBe('banked');
     expect(state.sessionsBanked).toBe(1);
-    expect(state.lifetimeBankKg).toBe(200);
-    expect(state.lastSession?.completedSets).toHaveLength(2);
+    expect(state.lifetimeBankKg).toBe(400);
+    expect(state.lastSession?.completedSets).toHaveLength(5);
     expect(state.lastSession?.nextUpWorkoutId).toBe('B');
     expect(state.lastSession?.nextUpLabel).toBe(
       'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)'

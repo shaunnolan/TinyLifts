@@ -51,7 +51,7 @@ describe('Empty Bar smoke path', () => {
     expect(getByText('Empty bar • Target: 5 clean reps')).toBeTruthy();
     expect(queryByText(/Empty bar \(0 plates\)/)).toBeNull();
     expect(queryByText('Empty bar warm-up • Target: 5 clean reps')).toBeNull();
-    expect(getByText('Squat • Warm-up • Set 1 of 1')).toBeTruthy();
+    expect(getByText('Squat • Warm-up • Set 1 of 4')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
 
@@ -62,7 +62,7 @@ describe('Empty Bar smoke path', () => {
     });
 
     // The Empty Bar contract allows banking immediately after the first set.
-    expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
+    expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
     await fireEvent.press(getByTestId('bank-today-button'));
 
     expect(getByTestId('banked-screen')).toBeTruthy();

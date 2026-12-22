@@ -24,6 +24,7 @@ import {
 } from '../program/progression';
 import {
   selectSessionPlan,
+  selectSetWeightKg,
   useSessionStore,
 } from '../store/sessionStore';
 import { usePreferencesStore } from '../store/preferencesStore';
@@ -43,7 +44,9 @@ export function RestTimerScreen() {
     workoutId,
     battery,
     targetWeightKg,
+    liftWeights,
     completedSets,
+    loadedPlatesPerSideKg,
     restEndsAt,
     restDurationMs,
     restCuePlayed,
@@ -61,8 +64,8 @@ export function RestTimerScreen() {
     [programId, workoutId, battery]
   );
   const upcomingSet = useMemo(
-    () => getCurrentPlannedSet(plan, completedSets),
-    [plan, completedSets]
+    () => getCurrentPlannedSet(plan, completedSets, liftWeights),
+    [plan, completedSets, liftWeights]
   );
 
   useEffect(() => {
@@ -99,13 +102,24 @@ export function RestTimerScreen() {
     if (!upcomingSet) {
       return null;
     }
+    const lastCompleted = completedSets[completedSets.length - 1];
+    const currentWeightKg =
+      lastCompleted?.targetWeightKg ?? targetWeightKg;
+    const nextWeightKg = selectSetWeightKg({ liftWeights }, upcomingSet);
     return buildDeltaPreview({
       upcomingSet,
       setNumber: completedSets.length + 1,
-      currentWeightKg: targetWeightKg,
-      nextWeightKg: targetWeightKg,
+      currentWeightKg,
+      nextWeightKg,
+      currentPlatesPerSideKg: loadedPlatesPerSideKg,
     });
-  }, [upcomingSet, completedSets.length, targetWeightKg]);
+  }, [
+    upcomingSet,
+    completedSets,
+    targetWeightKg,
+    liftWeights,
+    loadedPlatesPerSideKg,
+  ]);
 
   useEffect(() => {
     if (phase !== 'rest' || !restEndsAt) {

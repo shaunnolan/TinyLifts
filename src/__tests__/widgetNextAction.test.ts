@@ -48,11 +48,26 @@ describe('Android widget next-action model', () => {
     );
   });
 
-  it('shows the next loaded work set with its target weight and reps', () => {
+  it('shows the next ramp-up set with its target weight and reps', () => {
     const snapshot = buildWidgetSnapshot(
       source({
         phase: 'rest',
         completedSets: [{ liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 }],
+      })
+    );
+    expect(snapshot.nextLabel).toBe('Next: Squat — 35 kg (5 reps)');
+  });
+
+  it('shows the loaded work set once the full warm-up ramp is complete', () => {
+    const snapshot = buildWidgetSnapshot(
+      source({
+        phase: 'rest',
+        completedSets: [
+          { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
+          { liftId: 'squat', role: 'warmup', ordinal: 2, reps: 5 },
+          { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 3 },
+          { liftId: 'squat', role: 'warmup', ordinal: 4, reps: 2 },
+        ],
       })
     );
     expect(snapshot.nextLabel).toBe('Next: Squat — 70 kg (5 reps)');
@@ -66,6 +81,9 @@ describe('Android widget next-action model', () => {
         liftWeights: { 'overhead-press': 42.5 },
         completedSets: [
           { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
+          { liftId: 'squat', role: 'warmup', ordinal: 2, reps: 5 },
+          { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 3 },
+          { liftId: 'squat', role: 'warmup', ordinal: 4, reps: 2 },
           { liftId: 'squat', role: 'work', ordinal: 1, reps: 5 },
           { liftId: 'squat', role: 'work', ordinal: 2, reps: 5 },
           { liftId: 'squat', role: 'work', ordinal: 3, reps: 5 },

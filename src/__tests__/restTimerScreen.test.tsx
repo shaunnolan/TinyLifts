@@ -116,7 +116,7 @@ describe('Rest Timer screen', () => {
     expect(screen.getByTestId('delta-preview')).toBeTruthy();
     expect(screen.getByText(/Up next: Squat/)).toBeTruthy();
     expect(
-      screen.getByText('Keep current weight on bar for Set 2')
+      screen.getByText('Next change: + 7.5 kg per side')
     ).toBeTruthy();
     expect(
       screen.getByText(/💡 Mobility snack: 3 deep bodyweight hip hinges/)
@@ -230,7 +230,7 @@ describe('Rest Timer screen', () => {
     expect(useSessionStore.getState().restEndsAt).toBeNull();
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
     expect(screen.queryByTestId('single-cue-alert')).toBeNull();
-    expect(screen.getByText('Squat • Work set 1 of 5')).toBeTruthy();
+    expect(screen.getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
     expect(vibrateSpy.mock.calls.length).toBe(vibrationCountAtCue);
     expect(player.play.mock.calls.length).toBe(audioPlayCountAtCue);
 
@@ -535,7 +535,7 @@ describe('Rest Timer screen', () => {
     expect(useSessionStore.getState().restCuePlayed).toBe(false);
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
     expect(screen.queryByTestId('rest-timer-screen')).toBeNull();
-    expect(screen.getByText('Squat • Work set 1 of 5')).toBeTruthy();
+    expect(screen.getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
 
     await act(async () => {
       jest.advanceTimersByTime(300_000);

@@ -116,7 +116,7 @@ describe('Widget deep links', () => {
     await waitFor(() => {
       expect(getByTestId('active-set-screen')).toBeTruthy();
     });
-    expect(getByText('Squat • Warm-up • Set 1 of 1')).toBeTruthy();
+    expect(getByText('Squat • Warm-up • Set 1 of 4')).toBeTruthy();
   });
 
   it('routes a warm widget URL event into Set 1', async () => {

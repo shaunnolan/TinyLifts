@@ -155,7 +155,7 @@ describe('Battery Level triage', () => {
     await act(async () => {
       useSessionStore.getState().finishRest();
     });
-    expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
+    expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
 
     // Even a programmatic battery change mid-session is ignored.
     act(() => {
@@ -163,7 +163,7 @@ describe('Battery Level triage', () => {
     });
     expect(useSessionStore.getState().battery).toBe('full');
     expect(useSessionStore.getState().completedSets).toHaveLength(1);
-    expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
+    expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
 
     // Stopping early uses the Screen 2 escape hatch and preserves progress.
     await fireEvent.press(getByTestId('bank-today-button'));
