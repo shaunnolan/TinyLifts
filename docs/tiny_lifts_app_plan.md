@@ -179,18 +179,19 @@
    - `Squat` | `Set 1 of 5 • Work set` (active indicator)
 2. **Primary Target:**
    - Giant display: `5 reps × 70 kg`
-   - Subtext: `Work set • Target: 5 clean reps`
+   - Subtext: `Target: 5 clean reps` (omit `Warm-up •` / `Work set •` since the top context pill already identifies the set type; use `{reps}` dynamically on warm-up sets with fewer than 5 reps)
 3. **Delta Loading Card:**
    - Header: `Barbell sleeve (per side): 25 kg`
    - Visual: Horizontal open-ended barbell sleeve with existing 20 kg plate and `+ 5 kg` plate sliding on from the right to seat flush, paired with a single prominent inward `←` arrow above the bare sleeve stub (no per-plate green outline, no bottom underline, no collar; exact dimensions in the style guide).
-   - Explicit instruction: Show **one** compact `+ X kg per side` or `− X kg per side` pill beneath the barbell SVG. Add a quiet plain-text line beneath the pill **only** when it adds new information (e.g., `Keep the 20 kg on the bar` on partial adds, or LIFO unload order on strips/swaps)—never repeat the pill string verbatim. Hide both the pill and subline entirely on empty unchanged bars (`0 → 0`).4. **Equipment Safety Note:**
+   - Explicit instruction: Show **one** compact `+ X kg per side` or `− X kg per side` pill beneath the barbell SVG. Add a quiet plain-text line beneath the pill **only** when it adds new information (e.g., `Keep the 20 kg on the bar` on partial adds, or LIFO unload order on strips/swaps)—never repeat the pill string verbatim. Hide both the pill and subline entirely on empty unchanged bars (`0 → 0`).
+4. **Equipment Safety Note:**
    - `Rack setup: J-cups #12 · safeties #7`
 5. **Actions (Pinned Stable Footer):**
    - *Warm-up sets (empty bar & ramp-up):*
      - Primary: `Done`
      - Escape hatch: `Bank today & head home` (direct exit permission; routes to Screen 5 if ≥ 1 set is logged, or quietly back to Screen 1 if 0 sets are logged—never leaves Screen 2 hanging on a missed-rep banner)
      - Omit `Hit fewer than 5 reps`. Warm-up sets never write to missed-rep, stall, or `"Same weight next time"` state.
-     - *Empty-bar warm-up subtext:* `Empty bar • Target: 5 clean reps` (omit `warm-up` when already shown in the pill, and omit any `(0 plates)` / bar-weight caption beneath the empty barbell SVG).
+     - *Warm-up subtext:* Use `Empty bar • Target: 5 clean reps` on empty-bar warm-ups (omitting any `(0 plates)` / bar-weight caption beneath the empty barbell SVG), and `Target: {reps} clean reps` on loaded warm-up sets (omit `Warm-up •` when already shown in the pill).
      - *Warm-up progression rule:* Tapping `Done` on warm-up sets `1` through `N − 1` advances directly to the next warm-up set on Screen 2 (no rest screen). Tapping `Done` on the **final** warm-up set (`N`) transitions to the Pre-work set breather (§2.E) before `Work set 1`.
    - *Work sets (including Low Battery's `Work set 1 of 1`):*
      - Primary: `Done — 5 reps` (one tap advances the set; fixed footer so it never shifts between sets or exercises)

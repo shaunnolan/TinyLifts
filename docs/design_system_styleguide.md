@@ -138,7 +138,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Elements:** Countdown timer `01:00` (45–60s range) in tabular numbers, supportive text: *"Catch your breath and load up for Work set 1."*, compact plate delta preview underneath, and a secondary button: `Skip to set`.
 
 ### 5.6. Active set view & neutral rep grid
-* **Focal Number:** `display-1` (`5 reps × 70 kg`), sitting directly above `Work set • Target: 5 clean reps`.
+* **Focal Number:** `display-1` (`5 reps × 70 kg`), sitting directly above `Target: 5 clean reps` (omit redundant `Warm-up •` / `Work set •` prefixes when already shown in the top context pill).
 * **Stable Action Footer:** Keep the action stack in a fixed footer outside the scrollable set content so it never moves between sets or exercises. One deliberate tap must always advance the set; the button must not require a second tap.
 * **Warm-Up Sets (2-Action Stack):** Show only the primary CTA and quiet exit link—do **not** render `Hit fewer than 5 reps` or any missed-rep banner:
   * **Primary CTA:** Full-width `#10B981` emerald button (`52px` height, `8px` radius, `body-lg` semibold, sentence case): `Done`.
