@@ -287,6 +287,7 @@
 
 ### Inventory Boundaries
 * The user registers available inventory: bar weight (default 20 kg) and plate pairs (e.g., [20, 15, 10, 5, 2.5, 1.25]).
+* **Interim default cap (until GymProfile inventory editing is wired up):** one pair each of `15`, `10`, `5`, `2.5`, and `1.25 kg`, with multiple `20 kg` pairs as needed.
 * Solver calculates weights per single side: `(Target Weight - Bar Weight) / 2`.
 
 ### Loading Order (LIFO)
@@ -295,7 +296,7 @@
 * Shared prefix remains untouched: outer plates only slide off (`toRemove`) and new outer plates slide on (`toAdd`).
 
 ### Hybrid Rules
-* **Warm-up Progression:** Prioritize additive, low-friction steps so users avoid stripping plates during warm-up sets. Generate the warm-up ramp solely from bar weight, target working weight, and available inventory—never filter or truncate it based on battery level.
+* **Warm-up Progression:** Prioritize additive, low-friction steps so users avoid stripping plates during warm-up sets. If an add-only step would exceed the available pairs (e.g., needing a second 5 kg or 2.5 kg pair), fall back to a clean descending load for that set and show the real LIFO removal/swap delta. Generate the warm-up ramp solely from bar weight, target working weight, and available inventory—never filter or truncate it based on battery level.
 * **Work Set Progression:** Anchor to standard, clean plate setups.
 * **Rounding Fallback:** If exact target cannot be met by available inventory, round to the closest achievable increment and notify: *"Loading 72.5 kg instead of 73 kg (nearest available)"*.
 

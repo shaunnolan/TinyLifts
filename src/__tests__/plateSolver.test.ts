@@ -15,6 +15,7 @@ import {
   formatWeightList,
 } from '../copy/format';
 import {
+  DEFAULT_PLATE_PAIR_LIMITS,
   diffPlateStacks,
   formatWeightKg,
   solvePlateLoading,
@@ -33,11 +34,12 @@ describe('LIFO plate solver', () => {
     expect(plan.instruction).toBe(NO_CHANGES_INSTRUCTION);
   });
 
-  it('prefers additive-only warm-up progression over a clean reload', () => {
+  it('keeps add-only warm-up progression when custom inventory supports repeated pairs', () => {
     const plan = solvePlateLoading({
       targetWeightKg: 60,
       currentPlatesPerSideKg: [10],
       mode: 'warmup',
+      availablePlatesKg: [20, 15, 10, 5, 2.5, 1.25],
     });
 
     expect(plan.targetPlatesPerSideKg).toEqual([10, 10]);
@@ -53,6 +55,65 @@ describe('LIFO plate solver', () => {
         0
       )
     );
+  });
+
+  it('caps default warm-up plate pairs and falls back to a clean descending load', () => {
+    expect(DEFAULT_PLATE_PAIR_LIMITS[15]).toBe(1);
+    expect(DEFAULT_PLATE_PAIR_LIMITS[10]).toBe(1);
+    expect(DEFAULT_PLATE_PAIR_LIMITS[5]).toBe(1);
+    expect(DEFAULT_PLATE_PAIR_LIMITS[2.5]).toBe(1);
+    expect(DEFAULT_PLATE_PAIR_LIMITS[1.25]).toBe(1);
+    expect(Number.isFinite(DEFAULT_PLATE_PAIR_LIMITS[20])).toBe(false);
+
+    const set3 = solvePlateLoading({
+      targetWeightKg: 50,
+      currentPlatesPerSideKg: [5, 2.5],
+      mode: 'warmup',
+    });
+    expect(set3.targetPlatesPerSideKg).toEqual([15]);
+    expect(set3.sharedPrefix).toEqual([]);
+    expect(set3.toRemove).toEqual([2.5, 5]);
+    expect(set3.toAdd).toEqual([15]);
+    expect(set3.addPerSideKg).toBe(15);
+    expect(set3.removePerSideKg).toBe(7.5);
+    expect(set3.instruction).toBe(
+      formatSolverInstruction(
+        { sharedPrefix: [], toAdd: [15], toRemove: [2.5, 5] },
+        15,
+        7.5
+      )
+    );
+
+    const set4 = solvePlateLoading({
+      targetWeightKg: 60,
+      currentPlatesPerSideKg: [15],
+      mode: 'warmup',
+    });
+    expect(set4.targetPlatesPerSideKg).toEqual([20]);
+    expect(set4.sharedPrefix).toEqual([]);
+    expect(set4.toRemove).toEqual([15]);
+    expect(set4.toAdd).toEqual([20]);
+    expect(set4.instruction).toBe(
+      formatSolverInstruction(
+        { sharedPrefix: [], toAdd: [20], toRemove: [15] },
+        20,
+        15
+      )
+    );
+  });
+
+  it('allows multiple default 20 kg pairs while capping smaller pairs', () => {
+    const plan = solvePlateLoading({
+      targetWeightKg: 140,
+      mode: 'warmup',
+    });
+    expect(plan.targetPlatesPerSideKg).toEqual([20, 20, 20]);
+
+    const capped = solvePlateLoading({
+      targetWeightKg: 110,
+      mode: 'warmup',
+    });
+    expect(capped.targetPlatesPerSideKg).toEqual([20, 20, 5]);
   });
 
   it('falls back to a clean strip when warm-up target is below current load', () => {
@@ -129,6 +190,7 @@ describe('LIFO plate solver', () => {
       targetWeightKg: 50,
       currentPlatesPerSideKg: [5, 2.5],
       mode: 'warmup',
+      availablePlatesKg: [20, 15, 10, 5, 2.5, 1.25],
     });
     expect(set3.currentPlatesPerSideKg).toEqual([5, 2.5]);
     expect(set3.targetPlatesPerSideKg).toEqual([5, 2.5, 5, 2.5]);
@@ -140,6 +202,7 @@ describe('LIFO plate solver', () => {
       targetWeightKg: 60,
       currentPlatesPerSideKg: [5, 2.5, 5, 2.5],
       mode: 'warmup',
+      availablePlatesKg: [20, 15, 10, 5, 2.5, 1.25],
     });
     expect(set4.currentPlatesPerSideKg).toEqual([5, 2.5, 5, 2.5]);
     expect(set4.targetPlatesPerSideKg).toEqual([5, 2.5, 5, 2.5, 5]);
@@ -168,6 +231,25 @@ describe('LIFO plate solver', () => {
     expect(rebuild.sharedPrefix).toEqual([]);
     expect(rebuild.toRemove).toEqual([5, 2.5]);
     expect(rebuild.toAdd).toEqual([5, 2.5]);
+  });
+
+  it('turns the default capped warm-up ramp into a simple + 5 kg work-set add', () => {
+    const workSet1 = solvePlateLoading({
+      targetWeightKg: 70,
+      currentPlatesPerSideKg: [20],
+      mode: 'workset',
+    });
+    expect(workSet1.targetPlatesPerSideKg).toEqual([20, 5]);
+    expect(workSet1.sharedPrefix).toEqual([20]);
+    expect(workSet1.toRemove).toEqual([]);
+    expect(workSet1.toAdd).toEqual([5]);
+    expect(workSet1.instruction).toBe(
+      formatSolverInstruction(
+        { sharedPrefix: [20], toAdd: [5], toRemove: [] },
+        5,
+        0
+      )
+    );
   });
 
   it('removes only outer plates when the shared prefix is sufficient', () => {
