@@ -189,11 +189,9 @@ function ActiveSetScreen() {
             {`${currentSet.reps} reps × ${currentWeightKg} kg`}
           </AppText>
           <AppText variant="body-md" color="secondary">
-            {currentSet.role === 'warmup'
-              ? currentWeightKg <= 20
-                ? `Empty bar • Target: ${currentSet.reps} clean reps`
-                : `Warm-up • Target: ${currentSet.reps} clean reps`
-              : `Work set • Target: ${currentSet.reps} clean reps`}
+            {currentSet.role === 'warmup' && currentWeightKg <= 20
+              ? `Empty bar • Target: ${currentSet.reps} clean reps`
+              : `Target: ${currentSet.reps} clean reps`}
           </AppText>
           {loadedPlatesPerSideKg.length > 0 || currentWeightKg > 20 ? (
             <BarbellSleeve

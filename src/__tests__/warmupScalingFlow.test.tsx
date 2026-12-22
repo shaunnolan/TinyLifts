@@ -85,7 +85,8 @@ describe('Low Battery warm-up flow', () => {
     // Set 2: intermediate warm-ups advance straight to the next warm-up.
     expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
     expect(getByText('5 reps × 35 kg')).toBeTruthy();
-    expect(getByText('Warm-up • Target: 5 clean reps')).toBeTruthy();
+    expect(getByText('Target: 5 clean reps')).toBeTruthy();
+    expect(queryByText(/^Warm-up • Target:/)).toBeNull();
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
       '+ 7.5 kg per side'
     );
@@ -106,7 +107,7 @@ describe('Low Battery warm-up flow', () => {
     // Set 3: heavier ramp step with fewer programmed reps.
     expect(getByText('Squat • Warm-up • Set 3 of 4')).toBeTruthy();
     expect(getByText('3 reps × 50 kg')).toBeTruthy();
-    expect(getByText('Warm-up • Target: 3 clean reps')).toBeTruthy();
+    expect(getByText('Target: 3 clean reps')).toBeTruthy();
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
       '+ 7.5 kg per side'
     );
@@ -118,7 +119,7 @@ describe('Low Battery warm-up flow', () => {
     // Set 4: final ramp step, still add-only on the warm-up ramp.
     expect(getByText('Squat • Warm-up • Set 4 of 4')).toBeTruthy();
     expect(getByText('2 reps × 60 kg')).toBeTruthy();
-    expect(getByText('Warm-up • Target: 2 clean reps')).toBeTruthy();
+    expect(getByText('Target: 2 clean reps')).toBeTruthy();
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
       '+ 5 kg per side'
     );
@@ -143,6 +144,8 @@ describe('Low Battery warm-up flow', () => {
     // Then the single Low Battery top work set.
     expect(getByText('Squat • Work set 1 of 1')).toBeTruthy();
     expect(getByText('5 reps × 70 kg')).toBeTruthy();
+    expect(getByText('Target: 5 clean reps')).toBeTruthy();
+    expect(queryByText(/^Work set • Target:/)).toBeNull();
     expect(queryByText(/Empty bar • Target/)).toBeNull();
   });
 
