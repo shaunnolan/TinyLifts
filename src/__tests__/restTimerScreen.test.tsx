@@ -89,7 +89,7 @@ const afterWarmup = [
 const nextSetAfterWarmup = {
   role: 'warmup' as const,
   ordinal: 2,
-  totalInRole: 4,
+  totalInRole: 3,
 };
 
 function latestPlayer() {
@@ -141,7 +141,7 @@ describe('Rest Timer screen', () => {
     ).toBeTruthy();
     expect(
       screen.getByTestId('delta-preview-instruction').props.children
-    ).toBe(formatDeltaInstruction({ change: 'increase', addPerSideKg: 7.5 }));
+    ).toBe(formatDeltaInstruction({ change: 'increase', addPerSideKg: 10 }));
     expect(screen.getByTestId('rest-snack').props.children).toBe(
       formatRestSnackLine(REST_SNACKS[0])
     );

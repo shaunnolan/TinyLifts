@@ -26,16 +26,13 @@ export function formatAddPerSide(weightKg: number): string {
 }
 
 export function formatRemovePerSide(weightKg: number): string {
-  return `- ${formatWeightKg(weightKg)} kg per side`;
-}
-
-/** Summary pill copy uses a true minus sign (U+2212). */
-export function formatRemovePill(weightKg: number): string {
   return `− ${formatWeightKg(weightKg)} kg per side`;
 }
 
+export const formatRemovePill = formatRemovePerSide;
+
 export function formatSwapPerSide(removeKg: number, addKg: number): string {
-  return `- ${formatWeightKg(removeKg)} kg, + ${formatWeightKg(addKg)} kg per side`;
+  return `− ${formatWeightKg(removeKg)} kg, + ${formatWeightKg(addKg)} kg per side`;
 }
 
 export function formatSolverInstruction(
@@ -78,6 +75,9 @@ export function formatKeepOnBar(weights: readonly number[]): string {
 }
 
 export function formatSlideOff(weights: readonly number[]): string {
+  if (weights.length === 1) {
+    return `Slide off ${formatWeightKg(weights[0])} kg`;
+  }
   const unloadOrder = weights
     .map((weightKg) => `${formatWeightKg(weightKg)} kg`)
     .join(', then ');

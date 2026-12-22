@@ -52,7 +52,7 @@ describe('Widget sync bridge', () => {
     expect(mockedSync).toHaveBeenCalledTimes(2);
     expect(mockedSync).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        nextLabel: formatWidgetNextAction('Squat', 5, 35, false),
+        nextLabel: formatWidgetNextAction('Squat', 5, 40, false),
       })
     );
 

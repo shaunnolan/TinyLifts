@@ -5,22 +5,43 @@ import {
   getCurrentPlannedSet,
 } from '../program/programEngine';
 import { getSetTargetWeightKg } from '../program/liftWeights';
+import { solvePlateLoading } from '../solver/plateSolver';
 
 describe('Warm-up ramp scaling', () => {
   it('builds a deterministic full ramp from the empty bar to the working weight', () => {
     expect(generateWarmupRamp(70)).toEqual([
       { weightKg: 20, reps: 5 },
-      { weightKg: 35, reps: 5 },
-      { weightKg: 50, reps: 3 },
+      { weightKg: 40, reps: 5 },
       { weightKg: 60, reps: 2 },
     ]);
     expect(generateWarmupRamp(60)).toEqual([
       { weightKg: 20, reps: 5 },
-      { weightKg: 30, reps: 5 },
-      { weightKg: 42.5, reps: 3 },
-      { weightKg: 50, reps: 2 },
+      { weightKg: 40, reps: 3 },
+    ]);
+    expect(generateWarmupRamp(80)).toEqual([
+      { weightKg: 20, reps: 5 },
+      { weightKg: 40, reps: 5 },
+      { weightKg: 60, reps: 2 },
+    ]);
+    expect(generateWarmupRamp(100)).toEqual([
+      { weightKg: 20, reps: 5 },
+      { weightKg: 40, reps: 5 },
+      { weightKg: 60, reps: 3 },
+      { weightKg: 80, reps: 2 },
     ]);
     expect(generateWarmupRamp(20)).toEqual([]);
+  });
+
+  it('scales warm-up count by delta and skips warm-ups already at the working weight', () => {
+    expect(generateWarmupRamp(20)).toEqual([]);
+    expect(generateWarmupRamp(21)).toEqual([{ weightKg: 20, reps: 5 }]);
+    expect(generateWarmupRamp(40)).toEqual([
+      { weightKg: 20, reps: 5 },
+    ]);
+    expect(generateWarmupRamp(45)).toEqual([
+      { weightKg: 20, reps: 5 },
+      { weightKg: 30, reps: 3 },
+    ]);
   });
 
   it('keeps the exact same primary-lift warm-up ramp across Low, Half, and Full Battery', () => {
@@ -62,9 +83,7 @@ describe('Warm-up ramp scaling', () => {
     expect(lowWarmups.map((set) => [set.weightKg, set.reps])).toEqual(
       fullWarmups.map((set) => [set.weightKg, set.reps])
     );
-    expect(lowWarmups.map((set) => set.weightKg)).toEqual([
-      20, 50, 70, 85,
-    ]);
+    expect(lowWarmups.map((set) => set.weightKg)).toEqual([20, 40, 60, 80]);
   });
 
   it('resolves each warm-up set target weight from its ordinal without battery input', () => {
@@ -79,14 +98,51 @@ describe('Warm-up ramp scaling', () => {
     ).toBe(70);
   });
 
+  it('snaps warm-up targets to clean finite-inventory plate stacks', () => {
+    const sequence = (workingWeightKg: number) => {
+      let prevStack: number[] = [];
+      const warmupStacks = generateWarmupRamp(workingWeightKg).map((step) => {
+        const plan = solvePlateLoading({
+          targetWeightKg: step.weightKg,
+          currentPlatesPerSideKg: prevStack,
+          mode: 'warmup',
+        });
+        prevStack = plan.targetPlatesPerSideKg;
+        return prevStack;
+      });
+      const workPlan = solvePlateLoading({
+        targetWeightKg: workingWeightKg,
+        currentPlatesPerSideKg: prevStack,
+        mode: 'workset',
+      });
+      return { warmupStacks, workStack: workPlan.targetPlatesPerSideKg };
+    };
+
+    expect(sequence(60)).toEqual({
+      warmupStacks: [[], [10]],
+      workStack: [20],
+    });
+    expect(sequence(70)).toEqual({
+      warmupStacks: [[], [10], [20]],
+      workStack: [20, 5],
+    });
+    expect(sequence(80)).toEqual({
+      warmupStacks: [[], [10], [20]],
+      workStack: [20, 10],
+    });
+    expect(sequence(100)).toEqual({
+      warmupStacks: [[], [10], [20], [20, 10]],
+      workStack: [20, 20],
+    });
+  });
+
   it('progresses through every warm-up set before work sets', () => {
     const plan = generateSessionPlan('stronglifts-5x5', 'A', 'low');
     const sets = expandPlanSets(plan);
     expect(sets.map((set) => [set.role, set.ordinal, set.reps, set.weightKg])).toEqual([
       ['warmup', 1, 5, 20],
-      ['warmup', 2, 5, 35],
-      ['warmup', 3, 3, 50],
-      ['warmup', 4, 2, 60],
+      ['warmup', 2, 5, 40],
+      ['warmup', 3, 2, 60],
       ['work', 1, 5, 70],
     ]);
 

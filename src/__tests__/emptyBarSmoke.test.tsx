@@ -64,7 +64,7 @@ describe('Empty Bar smoke path', () => {
         formatActiveSetPill(LIFT_NAMES.squat, {
           role: 'warmup',
           ordinal: 1,
-          totalInRole: 4,
+          totalInRole: 3,
         })
       )
     ).toBeTruthy();
@@ -78,7 +78,7 @@ describe('Empty Bar smoke path', () => {
         formatActiveSetPill(LIFT_NAMES.squat, {
           role: 'warmup',
           ordinal: 2,
-          totalInRole: 4,
+          totalInRole: 3,
         })
       )
     ).toBeTruthy();

@@ -171,7 +171,7 @@ describe('Neutral missed-rep logging flow', () => {
         formatActiveSetPill('Squat', {
           role: 'warmup',
           ordinal: 1,
-          totalInRole: 4,
+          totalInRole: 3,
         })
       )
     ).toBeTruthy();
@@ -211,7 +211,7 @@ describe('Neutral missed-rep logging flow', () => {
         formatActiveSetPill('Squat', {
           role: 'warmup',
           ordinal: 2,
-          totalInRole: 4,
+          totalInRole: 3,
         })
       )
     ).toBeTruthy();
@@ -229,7 +229,7 @@ describe('Neutral missed-rep logging flow', () => {
         formatActiveSetPill('Squat', {
           role: 'warmup',
           ordinal: 2,
-          totalInRole: 4,
+          totalInRole: 3,
         })
       )
     ).toBeTruthy();
@@ -378,9 +378,8 @@ describe('Neutral missed-rep logging flow', () => {
     expect(useSessionStore.getState().liftWeights.squat).toBeUndefined();
     expect(useSessionStore.getState().lastSession?.completedSets).toMatchObject([
       { role: 'warmup', ordinal: 1, reps: 5, targetReps: 5, targetWeightKg: 20 },
-      { role: 'warmup', ordinal: 2, reps: 5, targetReps: 5, targetWeightKg: 35 },
-      { role: 'warmup', ordinal: 3, reps: 3, targetReps: 3, targetWeightKg: 50 },
-      { role: 'warmup', ordinal: 4, reps: 2, targetReps: 2, targetWeightKg: 60 },
+      { role: 'warmup', ordinal: 2, reps: 5, targetReps: 5, targetWeightKg: 40 },
+      { role: 'warmup', ordinal: 3, reps: 2, targetReps: 2, targetWeightKg: 60 },
       { role: 'work', ordinal: 1, reps: 4, targetReps: 5, targetWeightKg: 70 },
     ]);
 
@@ -530,7 +529,7 @@ describe('Neutral missed-rep logging flow', () => {
     });
     const hydrated = useSessionStore.getState();
     expect(hydrated.sessionHistory).toHaveLength(3);
-    expect(hydrated.sessionHistory[2].completedSets[4]).toMatchObject({
+    expect(hydrated.sessionHistory[2].completedSets[3]).toMatchObject({
       liftId: 'squat',
       role: 'work',
       reps: 3,

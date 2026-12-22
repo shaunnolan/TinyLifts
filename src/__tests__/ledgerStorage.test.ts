@@ -214,7 +214,7 @@ describe('Session store ledger + session log persistence', () => {
     // Low Battery uses the full warm-up ramp plus one top work set.
     useSessionStore.setState({ battery: 'low' });
     useSessionStore.getState().startEmptyBar();
-    for (let ordinal = 0; ordinal < 4; ordinal += 1) {
+    for (let ordinal = 0; ordinal < 3; ordinal += 1) {
       useSessionStore.getState().completeCurrentSet();
       if (useSessionStore.getState().phase === 'breather') {
         useSessionStore.getState().skipBreather();
@@ -230,11 +230,11 @@ describe('Session store ledger + session log persistence', () => {
     const state = useSessionStore.getState();
     expect(state.phase).toBe('banked');
     expect(state.sessionsBanked).toBe(1);
-    expect(state.lifetimeBankKg).toBe(400);
-    expect(state.lastSession?.completedSets).toHaveLength(5);
-    expect(state.lastSession?.addedKg).toBe(400);
+    expect(state.lifetimeBankKg).toBe(340);
+    expect(state.lastSession?.completedSets).toHaveLength(4);
+    expect(state.lastSession?.addedKg).toBe(340);
     expect(await loadLifetimeLedger()).toMatchObject({
-      lifetimeBankKg: 400,
+      lifetimeBankKg: 340,
       sessionsBanked: 1,
     });
   });

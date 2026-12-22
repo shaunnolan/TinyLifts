@@ -74,8 +74,7 @@ const bannedShamePattern = new RegExp(
 const lowBatteryCompletedSets: CompletedSetRecord[] = [
   { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
   { liftId: 'squat', role: 'warmup', ordinal: 2, reps: 5 },
-  { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 3 },
-  { liftId: 'squat', role: 'warmup', ordinal: 4, reps: 2 },
+  { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 2 },
   { liftId: 'squat', role: 'work', ordinal: 1, reps: 5 },
 ];
 
@@ -676,10 +675,10 @@ describe('Session Complete & Banked payoff', () => {
       formatHeroSessionSummary(lowBatteryCompletedSets, 20)
     );
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
-      formatVolumeDeltaKg(400)
+      formatVolumeDeltaKg(340)
     );
     expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
-      formatWeightKgLabel(400)
+      formatWeightKgLabel(340)
     );
     expect(
       screen.getByText(formatLifetimeSessionsLabel(1))
@@ -691,8 +690,8 @@ describe('Session Complete & Banked payoff', () => {
     const state = useSessionStore.getState();
     expect(state.phase).toBe('banked');
     expect(state.sessionsBanked).toBe(1);
-    expect(state.lifetimeBankKg).toBe(400);
-    expect(state.lastSession?.completedSets).toHaveLength(5);
+    expect(state.lifetimeBankKg).toBe(340);
+    expect(state.lastSession?.completedSets).toHaveLength(4);
     expect(state.lastSession?.nextUpWorkoutId).toBe('B');
     expect(state.lastSession?.nextUpLabel).toBe(
       nextUpAfterWorkoutA

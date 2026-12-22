@@ -54,7 +54,7 @@
 * **Inventory Registration:** User inputs available plate pairs (e.g., 20, 15, 10, 5, 2.5, 1.25 kg) and bar weight.
 * **Delta Display:** Shows exact, differential physical actions:
   - `+ 5 kg per side (keep the 20 kg on the bar)`
-  - `- 10 kg per side`
+  - `− 10 kg per side`
 * **Barbell Sleeve Diagram:** Inner-to-outer open-ended plate graphic with distinct weight-color identity, clear outlines, prominent directional add/remove indicators, and physical labels (no collar rendered; visual tokens governed by the style guide).
 * **Hybrid Solver Rules:**
   - *Warm-up Sets:* Prioritize add-only progression so the user rarely strips plates during warm-ups. Rounds automatically to available inventory.
@@ -296,7 +296,7 @@
 * Shared prefix remains untouched: outer plates only slide off (`toRemove`) and new outer plates slide on (`toAdd`).
 
 ### Hybrid Rules
-* **Warm-up Progression:** Prioritize additive, low-friction steps so users avoid stripping plates during warm-up sets. If an add-only step would exceed the available pairs (e.g., needing a second 5 kg or 2.5 kg pair), fall back to a clean descending load for that set and show the real LIFO removal/swap delta. Generate the warm-up ramp solely from bar weight, target working weight, and available inventory—never filter or truncate it based on battery level.
+* **Warm-up Progression:** Scale warm-up count by `delta = workingWeight - barWeight` (0 for <= 0, 1 for <= 20, 2 for <= 40, 3 for <= 60, 4 for > 60 kg), always starting with the empty bar and skipping any step at/above the working weight. For each target percentage (~45–85%), snap to the nearest valid finite-inventory clean load strictly inside `(prevWeight, workingWeight)` within `± max(5, 0.10 × workingWeight)` kg, preferring lowest LIFO plate-change cost, then fewest plates, then closest weight, then lighter weight. Use realistic plate-friendly loads (e.g., 70 kg: `20 [] -> 40 [10] -> 60 [20] -> work 70 [20, 5]`). If an add-only step would exceed available pairs, fall back to a clean descending load with the real LIFO removal/swap delta. Never pass battery level into the warm-up generator and never filter/truncate warm-ups by battery.
 * **Work Set Progression:** Anchor to standard, clean plate setups.
 * **Rounding Fallback:** If exact target cannot be met by available inventory, round to the closest achievable increment and notify: *"Loading 72.5 kg instead of 73 kg (nearest available)"*.
 

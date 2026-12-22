@@ -409,7 +409,7 @@ describe('Plate copy formatting', () => {
 
     expect(formatRemovalBadgeLabel(10).startsWith('− ')).toBe(true);
     expect(formatRemovePill(10).startsWith('− ')).toBe(true);
-    expect(formatRemovePerSide(10).startsWith('- ')).toBe(true);
+    expect(formatRemovePerSide(10).startsWith('− ')).toBe(true);
     expect(
       formatBarbellSleeveAccessibilityLabel(formatAddPerSide(5), 70)
     ).toContain(formatWeightKg(70));

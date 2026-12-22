@@ -24,7 +24,7 @@ describe('Program engine', () => {
         [LIFT_NAMES['barbell-row'], 5, 5],
       ]);
       expect(plan.exercises[0]).toMatchObject({
-        warmUpSets: 4,
+        warmUpSets: 3,
         warmUpReps: 5,
       });
     });
@@ -74,7 +74,7 @@ describe('Program engine', () => {
         expect(plan.exercises).toHaveLength(1);
         expect(plan.exercises[0]).toMatchObject({
           name: LIFT_NAMES.squat,
-          warmUpSets: 4,
+          warmUpSets: 3,
           warmUpReps: 5,
           workSets: 1,
           reps: 5,
@@ -84,13 +84,12 @@ describe('Program engine', () => {
         expect(sets.map((s) => [s.liftName, s.role, s.ordinal, s.reps])).toEqual([
           [LIFT_NAMES.squat, 'warmup', 1, 5],
           [LIFT_NAMES.squat, 'warmup', 2, 5],
-          [LIFT_NAMES.squat, 'warmup', 3, 3],
-          [LIFT_NAMES.squat, 'warmup', 4, 2],
+          [LIFT_NAMES.squat, 'warmup', 3, 2],
           [LIFT_NAMES.squat, 'work', 1, 5],
         ]);
         expect(
           sets.filter((s) => s.role === 'warmup').map((s) => s.weightKg)
-        ).toEqual([20, 35, 50, 60]);
+        ).toEqual([20, 40, 60]);
       }
     });
   });
@@ -150,7 +149,7 @@ describe('Program engine', () => {
       expect(plan.exercises).toHaveLength(1);
       expect(plan.exercises[0]).toMatchObject({
         name: 'Squat',
-        warmUpSets: 4,
+        warmUpSets: 3,
         warmUpReps: 5,
         workSets: 1,
         reps: 5,
