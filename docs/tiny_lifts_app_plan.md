@@ -61,9 +61,12 @@
   - *Fallback:* If the exact target weight is mathematically impossible with inventory, recommend the nearest achievable barbell load (e.g., "Load 72.5 kg instead of 73 kg").
 
 ### E. Pre-Work Set Breather
-* **Mechanism:** An optional 45 to 60-second mental transition pause before heavy working sets.
-* **Copy:** *"Weights are loaded. Catch your breath before Set 1."*
-* **Control:** Includes an immediate `Skip to set` button if ready.
+* **Timing:** Runs once between the **final warm-up set** and **`Work set 1`** of each lift whenever the lift has at least 1 warm-up set (skip if working weight equals bar weight and no warm-up sets apply). Intermediate warm-up sets (`1` through `N − 1`) skip the rest screen entirely and advance straight to the next warm-up set on Screen 2.
+* **Mechanism:** A short 60-second mental transition pause (45–60s range) before the first working set.
+* **Copy:** *"Catch your breath and load up for Work set 1."* Display the upcoming plate delta underneath (e.g., `Next change: + 5 kg per side`, or the computed swap if plates need to trade out).
+* **Invariant:** Warm-up sets are always strictly lighter than working sets, so the transition from the final warm-up to `Work set 1` always involves a weight increase.
+* **Cue & Completion:** Suppress the T-minus 30s ramp-up cue on this short breather so it doesn't interrupt plate loading. At `0:00`, follow the silent rule—transition quietly to `Work set 1` on Screen 2.
+* **Control:** Includes an immediate `Skip to set` button if ready early.
 
 ### F. Multi-Sensory Rest Ramp-Up (The Single-Cue Rule)
 * **Purpose:** Defeat attention drift during rest without interrupting the lifter's physical setup, un-racking, or bracing, and completely remove countdown anticipation.
@@ -188,6 +191,7 @@
      - Escape hatch: `Bank today & head home` (direct exit permission; routes to Screen 5 if ≥ 1 set is logged, or quietly back to Screen 1 if 0 sets are logged—never leaves Screen 2 hanging on a missed-rep banner)
      - Omit `Hit fewer than 5 reps`. Warm-up sets never write to missed-rep, stall, or `"Same weight next time"` state.
      - *Empty-bar warm-up subtext:* `Empty bar • Target: 5 clean reps` (omit `warm-up` when already shown in the pill, and omit any `(0 plates)` / bar-weight caption beneath the empty barbell SVG).
+     - *Warm-up progression rule:* Tapping `Done` on warm-up sets `1` through `N − 1` advances directly to the next warm-up set on Screen 2 (no rest screen). Tapping `Done` on the **final** warm-up set (`N`) transitions to the Pre-work set breather (§2.E) before `Work set 1`.
    - *Work sets (including Low Battery's `Work set 1 of 1`):*
      - Primary: `Done — 5 reps` (one tap advances the set; fixed footer so it never shifts between sets or exercises)
      - Secondary: `Hit fewer than 5 reps` (reveals neutral rep picker grid: `[ 1 ] [ 2 ] [ 3 ] [ 4 ]`)
@@ -208,7 +212,7 @@
    - Visual treatment is governed by the style guide.
 
 ### Screen 3: Multi-Sensory Rest Timer & Delta Preview
-1. **Context:** Mid-set rest interval.
+1. **Context:** Full rest interval between **work sets** (`Work set 1` through `M − 1`, default `03:00`). Intermediate warm-up sets bypass this screen; the final warm-up uses the shorter Pre-work set breather (§2.E) before `Work set 1`.
 2. **Visual Timer:** Countdown timer ticking down (e.g., `03:00`).
 3. **Delta Preview:**
    - `Keep current weight on bar for Set 2` or `Next change: + 2.5 kg per side`
