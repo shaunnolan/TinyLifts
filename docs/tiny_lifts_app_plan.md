@@ -37,9 +37,10 @@
 * **Timing Rule (Start of Workout Only):** The energy check happens **once**, on the launch screen (Screen 1), before the first set begins.
 * **No Mid-Workout Prompts:** Once a session starts, **do not** prompt the user to re-check, confirm, or update their energy/battery level between sets (Screen 2), during rest intervals (Screen 3), or during station shifts (Screen 4). Active lifting stays single-action and low-input.
 * **Mechanism:** Before touching the barbell, the user selects their starting battery state:
-  - **Low Battery (1-Lift Maintenance • ~10 min):** Warm-up + 1 top work set of the primary scheduled lift (e.g., Squat). Done, banked, guilt-free.
-  - **Half Battery (3×5 Reduced Volume • ~25 min):** 3 working sets across planned lifts (drops from 5×5 to 3×5) to lock in consistency with half the fatigue.
-  - **Full Battery (Standard Volume • ~50 min):** The complete scheduled program (e.g., 5×5 across scheduled lifts).
+- **Low Battery (1-Lift Maintenance • ~10 min):** Full warm-up ramp + 1 top work set of the primary scheduled lift (e.g., Squat). Done, banked, guilt-free.
+  - **Half Battery (3×5 Reduced Volume • ~25 min):** Full warm-up ramp + 3 working sets across planned lifts (drops from 5×5 to 3×5) to lock in consistency with half the fatigue.
+  - **Full Battery (Standard Volume • ~50 min):** Full warm-up ramp + the complete scheduled program (e.g., 5×5 across scheduled lifts).
+* **Warm-Up Invariant (Constant Across Tiers):** Battery level scales **work-set volume** (and exercise count on Low Battery) only. It must **never** cut, truncate, or skip warm-up sets for any lift included in the session. Low, Half, and Full Battery all run the exact same warm-up ramp for a given lift and working weight.
 * **Stopping Early vs. Switching Modes:** Users who run low on energy mid-session do not need to change battery mode—they use the existing Screen 2 escape hatch (`Bank today & head home`). If at least 1 set has been logged (including warm-up-only), route directly to Screen 5 to bank the session and advance the workout rotation. If 0 sets have been logged, return quietly to Screen 1 without opening Screen 5 or advancing the schedule.
 * **Distinction from Effort Logging:** Subjective effort tagging (`Easy` | `Solid` | `Grind`) happens once at session completion (Screen 5), not per set.
 * **Text Framing:** States are strictly described as `Low Battery`, `Half Battery`, and `Full Battery`. Visual rendering of the battery state indicator is governed entirely by the style guide.
@@ -181,9 +182,8 @@
    - Subtext: `Work set • Target: 5 clean reps`
 3. **Delta Loading Card:**
    - Header: `Barbell sleeve (per side): 25 kg`
-   - Visual: Horizontal open-ended barbell sleeve with existing 20 kg plate and highlighted `+ 5 kg` plate sliding on (no collar).
-   - Explicit instruction: `+ 5 kg per side (keep the 20 kg on the bar)`
-4. **Equipment Safety Note:**
+   - Visual: Horizontal open-ended barbell sleeve with existing 20 kg plate and `+ 5 kg` plate sliding on from the right to seat flush with a single subtle inward `←` arrow (no per-plate green outline, no bottom underline, no collar).
+   - Explicit instruction: Show **one** compact `+ X kg per side` or `− X kg per side` pill beneath the barbell SVG. Add a quiet plain-text line beneath the pill **only** when it adds new information (e.g., `Keep the 20 kg on the bar` on partial adds, or LIFO unload order on strips/swaps)—never repeat the pill string verbatim. Hide both the pill and subline entirely on empty unchanged bars (`0 → 0`).4. **Equipment Safety Note:**
    - `Rack setup: J-cups #12 · safeties #7`
 5. **Actions (Pinned Stable Footer):**
    - *Warm-up sets (empty bar & ramp-up):*
@@ -201,15 +201,6 @@
 6. **Incoming-Set Clean Slate & No Check-Ins:**
    - Never display a missed-rep banner on Screen 2; leaving rest (timer completion or `Skip rest`) clears any transient banner state.
    - Do not display energy-level selectors, mood checks, or RPE prompts on this screen.
-7. **Rest Controls:**
-   - `+30s` (adds 30 seconds up to the `7:00` soft ceiling; disables quietly at max; no `−30s` button).
-   - `Skip rest` (cancels any pending T-minus 30s cue and returns immediately to Screen 2).
-   - Layout and visual treatment are governed by the style guide.
-8. **Missed-Rep Feedback (Transient):**
-   - Display **only** during rest immediately following a missed *work* set when at least one more work set remains.
-   - Copy: `Gravity won that rep — set logged. Rest up for the next one.` / `{logged} of 5 reps logged. Same weight next time.` (do not repeat `"next time"` on both lines).
-   - **Lifecycle:** Clear this banner state when rest completes or `Skip rest` is tapped so it never leaks onto Screen 2 or into Screen 5.
-   - Visual treatment is governed by the style guide.
 
 ### Screen 3: Multi-Sensory Rest Timer & Delta Preview
 1. **Context:** Full rest interval between **work sets** (`Work set 1` through `M − 1`, default `03:00`). Intermediate warm-up sets bypass this screen; the final warm-up uses the shorter Pre-work set breather (§2.E) before `Work set 1`.
@@ -228,6 +219,15 @@
 6. **Rest Complete (At 0:00):**
    - Silent transition. No haptics, no audio alerts.
    - The app quietly displays Screen 2 (Active Set), resting waiting for the lifter to finish their set and return to tap completion.
+7. **Rest Controls:**
+   - `+30s` (adds 30 seconds up to the `7:00` soft ceiling; disables quietly at max; no `−30s` button).
+   - `Skip rest` (cancels any pending T-minus 30s cue and returns immediately to Screen 2).
+   - Layout and visual treatment are governed by the style guide.
+8. **Missed-Rep Feedback (Transient):**
+   - Display **only** during rest immediately following a missed *work* set when at least one more work set remains.
+   - Copy: `Gravity won that rep — set logged. Rest up for the next one.` / `{logged} of 5 reps logged. Same weight next time.` (do not repeat `"next time"` on both lines).
+   - **Lifecycle:** Clear this banner state when rest completes or `Skip rest` is tapped so it never leaks onto Screen 2 or into Screen 5.
+   - Visual treatment is governed by the style guide.
 
 ### Screen 4: Station Shift & Transition
 1. **Context:** Moving between exercises (e.g., Squat → Bench press).
@@ -294,7 +294,7 @@
 * Shared prefix remains untouched: outer plates only slide off (`toRemove`) and new outer plates slide on (`toAdd`).
 
 ### Hybrid Rules
-* **Warm-up Progression:** Prioritize additive, low-friction steps so users avoid stripping plates during warm-up sets.
+* **Warm-up Progression:** Prioritize additive, low-friction steps so users avoid stripping plates during warm-up sets. Generate the warm-up ramp solely from bar weight, target working weight, and available inventory—never filter or truncate it based on battery level.
 * **Work Set Progression:** Anchor to standard, clean plate setups.
 * **Rounding Fallback:** If exact target cannot be met by available inventory, round to the closest achievable increment and notify: *"Loading 72.5 kg instead of 73 kg (nearest available)"*.
 

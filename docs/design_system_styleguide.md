@@ -133,31 +133,9 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
   * **Removal State (`−`):** Explicit `− {weight} kg per side` badge (e.g., `− 10 kg per side (take off outer 10 kg)`) and outward directional arrow (`→`).
 * **Visual Specification:** All coordinate scaling, hardware dimensions, 2-tier plate sizing, shading, identity fill colors, hue-matched strokes, typography, and delta state styling are governed strictly by **§8 (Barbell & weight-plate rendering spec)**.
 
-* **2-Tier Plate Sizing (Crisp `2px–3px` Corner Radius):**
-  * **Full-height bumper tier (`25`, `20`, `15`, `10 kg`):** Shared tall silhouette (`58px` height, `26px–28px` width) centered vertically on the sleeve, reflecting uniform Olympic bumper diameter.
-  * **Compact change-plate tier (`5`, `2.5`, `1.25 kg`):** Shared shorter silhouette (`36px–38px` height) centered vertically on the sleeve; widen slightly or use `10px` `tabular-nums` font where needed so `2.5` and `1.25` stay crisp without clipping or wrapping.
-
-* **Standard Plate Identity Colors (Fill Fixed Across Light & Dark Themes):**
-  | Plate | Color | Fill | Label Ink | Stroke (Light / Dark) |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `25 kg` | Red | `#C53B3B` | `#FFFFFF` | `1px #7F1D1D` / `1.5px #E06C6C` |
-  | `20 kg` | Blue | `#2563EB` | `#FFFFFF` | `1px #1E40AF` / `1.5px #93C5FD` |
-  | `15 kg` | Yellow | `#EAB308` | `#12161A` | `1px #A16207` / `1px #FDE047` |
-  | `10 kg` | Green | `#2E7D5A` | `#FFFFFF` | `1px #1B5139` / `1.5px #52A681` |
-  | `5 kg` | White | `#F4F6F8` | `#12161A` | `1.5px #64748B` / `1px #CBD5E1` |
-  | `2.5 kg` | Charcoal | `#334155` | `#F8FAFC` | `1px #1E293B` / `1.5px #94A3B8` |
-  | `1.25 kg` | Silver | `#CBD5E1` | `#12161A` | `1px #64748B` / `1px #94A3B8` |
-
-  * Plate fills always encode **weight identity**—never overwrite a plate's fill color for add/remove state. Use `caption` (`10px–11px`), bold, `font-variant-numeric: tabular-nums` for plate numbers. (Reuses `#2563EB` for `20 kg` and a deeper `#2E7D5A` green for `10 kg` so it does not compete with the `#10B981` primary CTA.)
-
-* **Delta Action States (Decoupled from Plate Fill Color):**
-  * **Keep / unchanged:** Plate fill at 100% opacity, seated flush on the sleeve.
-  * **Addition (`+`):** Plate keeps its weight color, offset slightly right (`6px–10px`), wrapped in a `2px #10B981` outer halo/outline, paired with an inward `←` arrow and explicit `+ {weight} kg per side` label/badge.
-  * **Removal (`−`):** Plate keeps its weight color at reduced opacity (`~55%`), shifted right (`8px–12px`), wrapped in a `1.5px` dashed `#EF4444` (or `#F59E0B`) outline, paired with an outward `→` arrow and explicit `− {weight} kg per side` label/badge.
-
 ### 5.5. Pre-Work Set Breather
-* **Visual Styling:** Soft amber/gold micro-card with subtle pulse animation.
-* **Elements:** Countdown timer `0:45` in tabular numbers, supportive text: *"Weights are loaded. Catch your breath before Set 1."*, and a secondary button: `Skip to set`.
+* **Visual Styling:** Soft amber/gold or calm neutral micro-card (distinct from the full `3:00` work-set rest screen; suppress T-minus 30s alert).
+* **Elements:** Countdown timer `01:00` (45–60s range) in tabular numbers, supportive text: *"Catch your breath and load up for Work set 1."*, compact plate delta preview underneath, and a secondary button: `Skip to set`.
 
 ### 5.6. Active set view & neutral rep grid
 * **Focal Number:** `display-1` (`5 reps × 70 kg`), sitting directly above `Work set • Target: 5 clean reps`.
@@ -206,14 +184,16 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### 5.9. Screen 5: Session complete & "Banked" payoff
 * **Layout & Scroll Safety:** Design so the header, unified payoff card, forward bridge, feedback chips, and primary CTA sit comfortably inside a standard `390×844px` viewport without crowding. Keep vertical scrolling enabled for smaller viewports or enlarged system fonts, and pin the primary CTA inside a safe-area bottom footer (`Canvas Background` surface with subtle top `Border / Separator`) so closing is always reachable.
-* **Visual Hierarchy:** Keep outer card borders neutral (`Border / Separator`: `#DDE3E8` / `#26303B`) to avoid competing green outlines. Reserve `#10B981` fill strictly for the primary bottom button, and limit `Selected Tint` (`#ECFDF5` / `#064E3B`) and `Selected Border` (`#059669` / `#34D399`) to the compact lock badge, embedded affirmation strip, and selected effort chip.* **Header (Compact):**
+* **Visual Hierarchy:** Keep outer card borders neutral (`Border / Separator`: `#DDE3E8` / `#26303B`) to avoid competing green outlines. Reserve `#10B981` fill strictly for the primary bottom button, and limit `Selected Tint` (`#ECFDF5` / `#064E3B`) and `Selected Border` (`#059669` / `#34D399`) to the compact lock badge, embedded affirmation strip, and selected effort chip.
+* **Header (Compact):**
   * Quiet neutral status pill (`Border / Separator` outline, `Secondary Ink` text): e.g., `Low Battery session • Workout A`
   * Title (`h1`, Figtree ExtraBold, sentence case, single line): `Workout banked.`
   * Subtitle (`body-sm`, `Secondary Ink`): `Every single rep counted today.`
 * **Unified "Banked" Hero Card:** Combines session summary, vault confirmation, cumulative bank update, and affirmation into a single `Card Background` container (`12px` radius, `1px` neutral border, `12px–14px` padding). No giant circular seal, no button-like `Deposited into...` pill, and no confetti animations.
 * **Top row (compact horizontal lock badge + summary):** Inline pill badge (`Selected Tint` fill, `Selected Border` stroke, `caption` semibold, sentence case) reading `✓ Vault locked`, beside the concise session summary (`body-md` semibold, `tabular-nums`):
     * **Uniform rep count across logged sets:** `{sets} × {reps} @ {weight} kg` (e.g., `Squat • 1 × 5 @ 20 kg`).
-    * **Uneven rep counts across logged sets:** `{sets} sets · {total_reps} reps @ {weight} kg` (e.g., `Squat • 2 sets · 3 reps @ 20 kg`). Never join per-set rep counts with `/` after `×`.  * **Two-column stat split:** Two equal-width columns separated by a subtle `1px` vertical `Border / Separator` divider—no prose sentences:
+    * **Uneven rep counts across logged sets:** `{sets} sets · {total_reps} reps @ {weight} kg` (e.g., `Squat • 2 sets · 3 reps @ 20 kg`). Never join per-set rep counts with `/` after `×`.  
+    * **Two-column stat split:** Two equal-width columns separated by a subtle `1px` vertical `Border / Separator` divider—no prose sentences:
     * **Left column:** `+{volume} kg` (`h1`, `28px` ExtraBold, `Primary Ink`, `tabular-nums`, no space after `+`) above `Volume today` (`body-sm`, `Secondary Ink`).
     * **Right column:** `{total} kg` (`h1`, `28px` ExtraBold, `Primary Ink`, `tabular-nums`) above `Lifetime · {count} session(s)` (`body-sm`, `Secondary Ink`, singular/pluralized).
   * **Strict Additive Rule:** Never render streaks, overdue days, missed workouts, or calendar grids.
@@ -324,7 +304,9 @@ Plate fill colors encode **weight identity** across both themes. Strokes are con
 * **Plate labels:** `Figtree`, Bold (`700`), `font-variant-numeric: tabular-nums`, centered horizontally per plate and vertically at `y = 60`. Smaller font sizes keep `2.5` and `1.25` comfortably padded inside the `24`-unit plate width.
 
 ### 8.6. Delta loading states (decoupled from plate fills)
-Never overwrite a plate's identity fill color to signal add/remove actions.
+Never overwrite a plate's identity fill color, wrap plates in thick overlapping green boxes, or draw thick underlines beneath plates. Keep every plate's `1px` hue-matched stroke from §8.5.
 * **Keep / unchanged:** `100%` opacity, seated flush on the sleeve.
-* **Addition (`+`):** Offset right `6–10` units, `2px` `#10B981` outer halo/outline, inward `←` arrow, and explicit `+ {weight} kg per side` badge.
-* **Removal (`−`):** Offset right `8–12` units, `~55%` opacity, `1.5px` dashed `#EF4444` (or `#F59E0B`) outline, outward `→` arrow, and explicit `− {weight} kg per side` badge.
+* **Addition (`+`):** Slide each added plate group (plate, sheen, border, and numeric label together) onto the sleeve from the right to seat flush against the flange or previous plate (§6 physics: `320ms` `easeOutExpo`, `80ms` spring settle). After settling, show **one** subtle inward emerald arrow (`←`) near the added group / open sleeve stub (or a subtle `1px` top-edge dot/indicator if needed—never overlapping `2px` per-plate boxes or bottom bars).
+* **Removal (`−`):** Keep the plate's identity fill at `~55%` opacity, shifted slightly right (`6–8` units) with a `1.5px` dashed `#EF4444` (or `#F59E0B`) outline and a single outward arrow (`→`).
+* **Delta label (no duplication):** Display **one** `+ {weight} kg per side` or `− {weight} kg per side` pill beneath the bar. Only show a separate quiet text line beneath the pill when it adds new information (e.g., `Keep the 20 kg on the bar` or LIFO unload order)—never repeat the pill string verbatim.
+* **Empty unchanged bar (`0 → 0` or launch):** Hide the pill and subline entirely (§5.3).
