@@ -3,6 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
+import {
+  formatRepsWeight,
+  formatStationStatusLine,
+  sentenceCaseLiftName,
+} from '../copy/format';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 
@@ -51,12 +56,12 @@ describe('Rep × weight ordering', () => {
   it('uses reps × weight on the launch card and active set display', async () => {
     const screen = await renderScreen();
 
-    expect(screen.getByText('5 reps × 20 kg')).toBeTruthy();
+    expect(screen.getByText(formatRepsWeight(5, 20))).toBeTruthy();
     expect(screen.queryByText(/20 kg × 5/)).toBeNull();
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
 
-    expect(screen.getByText('5 reps × 20 kg')).toBeTruthy();
+    expect(screen.getByText(formatRepsWeight(5, 20))).toBeTruthy();
     expect(screen.queryByText(/20 kg × 5/)).toBeNull();
   });
 
@@ -76,7 +81,14 @@ describe('Rep × weight ordering', () => {
     const screen = await renderScreen();
 
     expect(
-      screen.getByText('Next: Bench press — Empty bar (5 reps × 20 kg)')
+      screen.getByText(
+        formatStationStatusLine({
+          liftName: sentenceCaseLiftName('bench-press'),
+          reps: 5,
+          weightKg: 20,
+          isEmptyBar: true,
+        })
+      )
     ).toBeTruthy();
     expect(screen.queryByText(/20 kg × 5/)).toBeNull();
   });
@@ -96,7 +108,16 @@ describe('Rep × weight ordering', () => {
 
     const screen = await renderScreen();
 
-    expect(screen.getByText('Next: Deadlift — 5 reps × 60 kg')).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatStationStatusLine({
+          liftName: sentenceCaseLiftName('deadlift'),
+          reps: 5,
+          weightKg: 60,
+          isEmptyBar: false,
+        })
+      )
+    ).toBeTruthy();
     expect(screen.queryByText(/60 kg × 5/)).toBeNull();
   });
 });

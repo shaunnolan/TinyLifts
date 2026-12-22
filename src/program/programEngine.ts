@@ -6,6 +6,11 @@ import {
   generateWarmupRamp,
   WARMUP_EMPTY_BAR_REPS,
 } from './warmup';
+import {
+  BATTERY_COPY,
+  LIFT_NAMES_COPY,
+  PROGRAM_NAMES_COPY,
+} from '../copy/launchCopy';
 
 export {
   buildWarmupRamp,
@@ -28,14 +33,7 @@ export type LiftId =
   | 'power-clean';
 export type SetRole = 'warmup' | 'work';
 
-export const LIFT_NAMES: Record<LiftId, string> = {
-  squat: 'Squat',
-  'bench-press': 'Bench Press',
-  'barbell-row': 'Barbell Row',
-  'overhead-press': 'Overhead Press',
-  deadlift: 'Deadlift',
-  'power-clean': 'Power Clean',
-};
+export const LIFT_NAMES: Record<LiftId, string> = { ...LIFT_NAMES_COPY };
 
 interface ProgramExercise {
   liftId: LiftId;
@@ -52,7 +50,7 @@ interface ProgramDefinition {
 export const PROGRAMS: Record<ProgramId, ProgramDefinition> = {
   'stronglifts-5x5': {
     id: 'stronglifts-5x5',
-    name: 'StrongLifts 5x5',
+    name: PROGRAM_NAMES_COPY['stronglifts-5x5'],
     workouts: {
       A: [
         { liftId: 'squat', baseSets: 5, reps: 5 },
@@ -68,7 +66,7 @@ export const PROGRAMS: Record<ProgramId, ProgramDefinition> = {
   },
   'starting-strength': {
     id: 'starting-strength',
-    name: 'Starting Strength',
+    name: PROGRAM_NAMES_COPY['starting-strength'],
     workouts: {
       A: [
         { liftId: 'squat', baseSets: 3, reps: 5 },
@@ -98,27 +96,27 @@ export interface BatteryMeta {
 export const BATTERY_META: Record<BatteryLevel, BatteryMeta> = {
   low: {
     level: 'low',
-    label: 'Low Battery',
+    label: BATTERY_COPY.low.label,
     segments: 1,
-    caption: '1 lift • ~10m',
+    caption: BATTERY_COPY.low.caption,
     estimatedMinutes: 10,
-    detail: 'Low Battery: 1 top work set, guilt-free.',
+    detail: BATTERY_COPY.low.detail,
   },
   half: {
     level: 'half',
-    label: 'Half Battery',
+    label: BATTERY_COPY.half.label,
     segments: 2,
-    caption: '3×5 • ~25m',
+    caption: BATTERY_COPY.half.caption,
     estimatedMinutes: 25,
-    detail: 'Half Battery: Reduced volume, half the fatigue.',
+    detail: BATTERY_COPY.half.detail,
   },
   full: {
     level: 'full',
-    label: 'Full Battery',
+    label: BATTERY_COPY.full.label,
     segments: 4,
-    caption: '5×5 • ~50m',
+    caption: BATTERY_COPY.full.caption,
     estimatedMinutes: 50,
-    detail: 'Full Battery: Full program, standard volume.',
+    detail: BATTERY_COPY.full.detail,
   },
 };
 

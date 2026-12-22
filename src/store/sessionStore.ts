@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { BREATHER_DURATION_MS } from '../breather/breatherTimer';
+import { RUNWAY_STEPS } from '../copy/launchCopy';
 import {
   BankedSessionLog,
   buildNextUp,
@@ -66,12 +67,7 @@ export type SmokePhase =
   | 'stationShift'
   | 'banked';
 
-export const runwaySteps = [
-  { id: 'water', label: 'Water', accessibilityLabel: 'Water bottle filled' },
-  { id: 'shoes', label: 'Shoes', accessibilityLabel: 'Shoes on' },
-  { id: 'audio', label: 'Audio', accessibilityLabel: 'Audio connected' },
-  { id: 'rack', label: 'Rack', accessibilityLabel: 'Rack cleared' },
-] as const;
+export const runwaySteps = RUNWAY_STEPS;
 
 export type RunwayStepId = (typeof runwaySteps)[number]['id'];
 

@@ -3,20 +3,28 @@ import {
   CompletedSetRecord,
   generateSessionPlan,
   getCurrentPlannedSet,
-  LIFT_NAMES,
-  LiftId,
   nextWorkoutId,
   ProgramId,
   WorkoutId,
 } from '../program/programEngine';
 import { getSetTargetWeightKg, WorkingWeightsKg } from '../program/liftWeights';
-import { DEFAULT_BAR_WEIGHT_KG, formatWeightKg } from '../solver/plateSolver';
+import {
+  DEFAULT_WIDGET_NEXT_LABEL,
+  WIDGET_BRAND,
+  WIDGET_START_LABEL,
+  formatWidgetNextActionEmptyBar,
+  formatWidgetNextActionWeighted,
+} from '../copy/launchCopy';
+import { sentenceCaseLiftName } from '../copy/format';
+import { DEFAULT_BAR_WEIGHT_KG } from '../solver/plateSolver';
 import { WIDGET_START_URL } from './widgetDeepLink';
 
-export const WIDGET_BRAND = 'TINY LIFTS';
-export const WIDGET_START_LABEL = 'Start';
-export const DEFAULT_WIDGET_NEXT_LABEL =
-  'Next: Squat — Empty Bar (5 reps × 20 kg)';
+export {
+  DEFAULT_WIDGET_NEXT_LABEL,
+  WIDGET_BRAND,
+  WIDGET_START_LABEL,
+} from '../copy/launchCopy';
+export { sentenceCaseLiftName } from '../copy/format';
 
 export type WidgetPhase =
   | 'launch'
@@ -42,16 +50,6 @@ export interface WidgetSnapshot {
   deepLink: string;
 }
 
-/** e.g. "Bench Press" -> "Bench press", "Squat" -> "Squat". */
-export function sentenceCaseLiftName(liftId: LiftId): string {
-  return LIFT_NAMES[liftId]
-    .split(' ')
-    .map((word, index) =>
-      index === 0 ? word : word.charAt(0).toLowerCase() + word.slice(1)
-    )
-    .join(' ');
-}
-
 /**
  * Widget copy always names the immediate next physical action:
  * - Next: Squat — Empty Bar (5 reps × 20 kg)
@@ -63,11 +61,9 @@ export function formatWidgetNextAction(
   weightKg: number,
   isEmptyBar: boolean = weightKg <= DEFAULT_BAR_WEIGHT_KG
 ): string {
-  const formattedWeight = formatWeightKg(weightKg);
-  if (isEmptyBar) {
-    return `Next: ${liftName} — Empty Bar (${reps} reps × ${formattedWeight} kg)`;
-  }
-  return `Next: ${liftName} — ${formattedWeight} kg (${reps} reps)`;
+  return isEmptyBar
+    ? formatWidgetNextActionEmptyBar(liftName, reps, weightKg)
+    : formatWidgetNextActionWeighted(liftName, reps, weightKg);
 }
 
 function buildDefaultNextLabel(

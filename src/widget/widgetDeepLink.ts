@@ -1,7 +1,7 @@
 import { WorkoutId } from '../program/programEngine';
+export { WIDGET_START_URL } from '../copy/launchCopy';
 
 export const WIDGET_DEEP_LINK_SCHEME = 'tinylifts';
-export const WIDGET_START_URL = 'tinylifts://session/start?source=widget';
 
 export interface WidgetDeepLinkAction {
   type: 'start-session';

@@ -2,6 +2,10 @@ import React from 'react';
 import { Animated, processColor } from 'react-native';
 import { cleanup, render } from '@testing-library/react-native';
 import {
+  formatBarbellSleeveAccessibilityLabel,
+  formatEmptyBarSleeveAccessibilityLabel,
+} from '../copy/format';
+import {
   BarbellSleeve,
   PLATE_GAP,
   REMOVE_PLATE_OFFSET,
@@ -125,7 +129,10 @@ describe('Right-sleeve barbell base', () => {
       screen.getByTestId('barbell-svg')
     );
     expect(screen.queryByTestId('barbell-collar')).toBeNull();
-    expect(screen.queryByText(/Empty bar \(0 plates\)/)).toBeNull();
+    expect(screen.queryAllByText(/./)).toHaveLength(0);
+    expect(screen.getByTestId('barbell-svg').props.accessibilityLabel).toBe(
+      formatEmptyBarSleeveAccessibilityLabel(20)
+    );
     expect(EMPTY_BAR_SLEEVE_GEOMETRY.viewBoxWidth).toBe(320);
     expect(EMPTY_BAR_SLEEVE_GEOMETRY.viewBoxHeight).toBe(120);
   });
@@ -145,6 +152,12 @@ describe('Right-sleeve barbell base', () => {
       screen.getByTestId('barbell-svg')
     );
     expect(screen.queryByTestId('barbell-collar')).toBeNull();
+    expect(screen.getByTestId('barbell-svg').props.accessibilityLabel).toBe(
+      formatBarbellSleeveAccessibilityLabel(
+        plan.instruction,
+        plan.achievedWeightKg
+      )
+    );
 
     const flange = screen.getByTestId('barbell-flange');
     const flangeRight = Number(flange.props.x) + Number(flange.props.width);

@@ -1,8 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Easing, StyleSheet, View } from 'react-native';
 import {
+  formatBreatherStatusLabel,
+  formatBreatherTimerAccessibilityLabel,
+} from '../copy/format';
+import {
   BREATHER_COPY,
   BREATHER_SKIP_LABEL,
+  DELTA_PREVIEW_CAPTION,
+} from '../copy/restCopy';
+import {
   formatBreatherTime,
   getBreatherRemainingMs,
   isBreatherComplete,
@@ -166,7 +173,7 @@ export function PreworkBreatherScreen() {
       <View style={styles.topRow}>
         <StatusPill
           testID="breather-context-pill"
-          label={`Breather • Next: ${upcomingSet.liftName}`}
+          label={formatBreatherStatusLabel(upcomingSet.liftName)}
         />
         <CueModeToggle />
       </View>
@@ -187,7 +194,9 @@ export function PreworkBreatherScreen() {
             testID="breather-countdown"
             variant="display-timer"
             tabular
-            accessibilityLabel={`Breather timer, ${countdownLabel} remaining`}
+            accessibilityLabel={formatBreatherTimerAccessibilityLabel(
+              countdownLabel
+            )}
             style={[styles.countdown, { color: colors.warningInk }]}
           >
             {countdownLabel}
@@ -202,7 +211,7 @@ export function PreworkBreatherScreen() {
           </AppText>
           <View testID="breather-delta-preview" style={styles.deltaBlock}>
             <AppText variant="caption" color="secondary">
-              Delta preview
+              {DELTA_PREVIEW_CAPTION}
             </AppText>
             <AppText
               testID="breather-delta-instruction"

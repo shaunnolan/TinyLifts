@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
+import { formatRunwayPillLabel } from '../copy/format';
 import { runwaySteps, useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 
@@ -55,8 +56,12 @@ describe('2-Minute Runway prep pill', () => {
       await renderWithProviders('light');
 
     expect(getByTestId('runway-pill')).toBeTruthy();
-    expect(getByText('Quick prep (optional) · 0/4')).toBeTruthy();
-    expect(getByText('▾')).toBeTruthy();
+    expect(
+      getByText(formatRunwayPillLabel(0, runwaySteps.length))
+    ).toBeTruthy();
+    expect(getByTestId('runway-pill').props.accessibilityState).toMatchObject({
+      expanded: false,
+    });
     expect(queryByTestId('runway-grid')).toBeNull();
   });
 
@@ -66,7 +71,9 @@ describe('2-Minute Runway prep pill', () => {
     await fireEvent.press(getByTestId('runway-pill'));
 
     expect(getByTestId('runway-grid')).toBeTruthy();
-    expect(getByText('▴')).toBeTruthy();
+    expect(getByTestId('runway-pill').props.accessibilityState).toMatchObject({
+      expanded: true,
+    });
 
     for (const step of runwaySteps) {
       expect(getByText(step.label)).toBeTruthy();
@@ -87,12 +94,16 @@ describe('2-Minute Runway prep pill', () => {
     await fireEvent.press(getByTestId('runway-step-shoes'));
     await fireEvent.press(getByTestId('runway-step-audio'));
 
-    expect(getByText('Quick prep (optional) · 3/4')).toBeTruthy();
+    expect(
+      getByText(formatRunwayPillLabel(3, runwaySteps.length))
+    ).toBeTruthy();
     expect(queryByTestId('runway-grid')).toBeTruthy();
 
     await fireEvent.press(getByTestId('runway-step-rack'));
 
-    expect(getByText('✓ Prep complete · 4/4')).toBeTruthy();
+    expect(
+      getByText(formatRunwayPillLabel(runwaySteps.length, runwaySteps.length))
+    ).toBeTruthy();
     expect(queryByTestId('runway-grid')).toBeTruthy();
 
     await act(async () => {
@@ -101,7 +112,9 @@ describe('2-Minute Runway prep pill', () => {
 
     expect(queryByTestId('runway-grid')).toBeNull();
     expect(getByTestId('runway-pill')).toBeTruthy();
-    expect(getByText('✓ Prep complete · 4/4')).toBeTruthy();
+    expect(
+      getByText(formatRunwayPillLabel(runwaySteps.length, runwaySteps.length))
+    ).toBeTruthy();
   });
 
   it('can be re-expanded after completion without auto-collapsing again', async () => {
@@ -126,7 +139,9 @@ describe('2-Minute Runway prep pill', () => {
       jest.advanceTimersByTime(300);
     });
     expect(queryByTestId('runway-grid')).toBeTruthy();
-    expect(getByText('✓ Prep complete · 4/4')).toBeTruthy();
+    expect(
+      getByText(formatRunwayPillLabel(runwaySteps.length, runwaySteps.length))
+    ).toBeTruthy();
   });
 
   it('collapses when the pill is tapped again', async () => {
@@ -157,7 +172,9 @@ describe('2-Minute Runway prep pill', () => {
     await fireEvent.press(getByTestId('runway-step-shoes'));
     await fireEvent.press(getByTestId('runway-step-audio'));
     await fireEvent.press(getByTestId('runway-step-rack'));
-    expect(getByText('✓ Prep complete · 4/4')).toBeTruthy();
+    expect(
+      getByText(formatRunwayPillLabel(runwaySteps.length, runwaySteps.length))
+    ).toBeTruthy();
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
     await fireEvent.press(getByTestId('done-reps-button'));
@@ -169,7 +186,9 @@ describe('2-Minute Runway prep pill', () => {
 
     expect(getByTestId('launch-screen')).toBeTruthy();
     expect(getByTestId('runway-pill')).toBeTruthy();
-    expect(getByText('Quick prep (optional) · 0/4')).toBeTruthy();
+    expect(
+      getByText(formatRunwayPillLabel(0, runwaySteps.length))
+    ).toBeTruthy();
     expect(queryByTestId('runway-grid')).toBeNull();
     expect(useSessionStore.getState().completedRunwaySteps).toEqual([]);
     expect(useSessionStore.getState().runwayExpanded).toBe(false);

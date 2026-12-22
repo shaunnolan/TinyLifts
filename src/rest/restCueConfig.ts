@@ -1,4 +1,7 @@
-export type CueMode = 'sound-and-haptics' | 'haptics-only' | 'off';
+import type { CueMode } from '../copy/restCopy';
+
+export { CUE_MODE_META } from '../copy/restCopy';
+export type { CueMode, CueModeMeta } from '../copy/restCopy';
 
 export const CUE_MODE_ORDER: readonly CueMode[] = [
   'sound-and-haptics',
@@ -34,30 +37,3 @@ export function nextCueMode(mode: CueMode): CueMode {
   const index = CUE_MODE_ORDER.indexOf(mode);
   return CUE_MODE_ORDER[(index + 1) % CUE_MODE_ORDER.length];
 }
-
-export interface CueModeMeta {
-  icon: '🔈' | '🔇';
-  label: string;
-  accessibilityLabel: string;
-}
-
-export const CUE_MODE_META: Record<CueMode, CueModeMeta> = {
-  'sound-and-haptics': {
-    icon: '🔈',
-    label: 'Sound + haptics',
-    accessibilityLabel:
-      'Sound and haptics on. Tap to switch to haptics only.',
-  },
-  'haptics-only': {
-    icon: '🔇',
-    label: 'Haptics only',
-    accessibilityLabel:
-      'Haptics only, sound off. Tap to turn sound and haptics off.',
-  },
-  off: {
-    icon: '🔇',
-    label: 'Silent',
-    accessibilityLabel:
-      'Sound and haptics off. Tap to turn sound and haptics on.',
-  },
-};

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { formatEmptyBarSleeveAccessibilityLabel } from '../copy/format';
 import { useTheme } from '../theme/ThemeProvider';
 import {
   computeSleeveSvgHeight,
@@ -31,7 +32,7 @@ export function EmptyBarSleeve({ weightKg = 20 }: { weightKg?: number }) {
           colors={RIGHT_SLEEVE_COLORS[mode]}
           width="100%"
           height={svgHeight}
-          accessibilityLabel={`Empty Olympic barbell sleeve, ${weightKg} kg`}
+          accessibilityLabel={formatEmptyBarSleeveAccessibilityLabel(weightKg)}
         />
       </View>
     </View>

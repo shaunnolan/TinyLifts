@@ -6,6 +6,16 @@ import {
 } from 'react-native';
 import { cleanup, render, waitFor } from '@testing-library/react-native';
 import {
+  DELTA_SUBLINE_SEPARATOR,
+  formatAddPerSide,
+  formatBarbellSleeveAccessibilityLabel,
+  formatKeepOnBar,
+  formatRemovalBadgeLabel,
+  formatRemovePerSide,
+  formatRoundedWeightNote,
+  formatSlideOff,
+} from '../copy/format';
+import {
   ADD_PLATE_SLIDE_DISTANCE,
   BarbellSleeve,
   BUMPER_PLATE_HEIGHT,
@@ -198,18 +208,23 @@ describe('BarbellSleeve', () => {
       targetWeightKg: 70,
       currentPlatesPerSideKg: [20],
     });
-    const { getByTestId, getAllByText, getAllByTestId, queryByTestId } =
+    const { getByTestId, getAllByTestId, queryByTestId } =
       await renderSleeve(plan, 'light', {
         reduceMotion: true,
       });
 
     expect(getByTestId('sleeve-instruction')).toHaveTextContent(
-      'Keep the 20 kg on the bar'
+      formatKeepOnBar([20])
     );
-    expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      '+ 5 kg per side'
+    expect(getAllByTestId('sleeve-instruction')).toHaveLength(1);
+    expect(getByTestId('delta-badge-add')).toHaveTextContent(formatAddPerSide(5));
+    expect(getAllByTestId('delta-badge-add')).toHaveLength(1);
+    expect(getByTestId('barbell-svg').props.accessibilityLabel).toBe(
+      formatBarbellSleeveAccessibilityLabel(
+        plan.instruction,
+        plan.achievedWeightKg
+      )
     );
-    expect(getAllByText('+ 5 kg per side')).toHaveLength(1);
     expect(queryByTestId('plate-badge-add-1')).toBeNull();
     expect(queryByTestId('plate-arrow-add-1')).toBeNull();
     expect(queryByTestId('plate-halo-add-1')).toBeNull();
@@ -243,12 +258,14 @@ describe('BarbellSleeve', () => {
       });
 
     expect(getByTestId('sleeve-instruction')).toHaveTextContent(
-      'Keep the 20 kg on the bar · Slide off 10 kg (outermost first)'
+      `${formatKeepOnBar([20])}${DELTA_SUBLINE_SEPARATOR}${formatSlideOff([10])}`
     );
     expect(getByTestId('delta-badge-remove')).toHaveTextContent(
-      '- 10 kg per side'
+      formatRemovePerSide(10)
     );
-    expect(textContent(getByTestId('plate-badge-remove-1'))).toBe('− 10');
+    expect(textContent(getByTestId('plate-badge-remove-1'))).toBe(
+      formatRemovalBadgeLabel(10)
+    );
     expect(queryByTestId('plate-arrow-remove-1')).toBeNull();
     expect(queryAllByTestId(/^plate-arrow-remove-/)).toHaveLength(0);
     expect(queryByTestId('delta-add-arrow')).toBeNull();
@@ -453,7 +470,6 @@ describe('BarbellSleeve', () => {
     const {
       getByTestId,
       getAllByTestId,
-      getAllByText,
       queryByTestId,
       queryAllByTestId,
     } = await renderSleeve(plan, 'light', {
@@ -503,10 +519,13 @@ describe('BarbellSleeve', () => {
       );
     }
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      '+ 7.5 kg per side'
+      formatAddPerSide(7.5)
     );
-    expect(getAllByText('+ 7.5 kg per side')).toHaveLength(1);
-    expect(getAllByText('- 15 kg per side')).toHaveLength(1);
+    expect(getAllByTestId('delta-badge-add')).toHaveLength(1);
+    expect(getByTestId('delta-badge-remove')).toHaveTextContent(
+      formatRemovePerSide(15)
+    );
+    expect(getAllByTestId('delta-badge-remove')).toHaveLength(1);
 
     // The swap adds 5 + 2.5 kg but removes outward past them, so the single
     // directional arrow points outward from the shifted removed 5 kg plate.
@@ -693,7 +712,7 @@ describe('BarbellSleeve', () => {
     });
 
     expect(getByTestId('sleeve-note')).toHaveTextContent(
-      'Loading 72.5 kg instead of 73 kg (nearest available)'
+      formatRoundedWeightNote(72.5, 73)
     );
   });
 
@@ -703,13 +722,13 @@ describe('BarbellSleeve', () => {
       currentPlatesPerSideKg: [],
       mode: 'warmup',
     });
-    const { getByTestId, getAllByText, queryByTestId, queryAllByTestId } =
+    const { getByTestId, queryByTestId, queryAllByTestId } =
       await renderSleeve(plan, 'light', { reduceMotion: true });
 
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      '+ 7.5 kg per side'
+      formatAddPerSide(7.5)
     );
-    expect(getAllByText('+ 7.5 kg per side')).toHaveLength(1);
+    expect(queryAllByTestId('delta-badge-add')).toHaveLength(1);
     expect(queryByTestId('sleeve-instruction')).toBeNull();
     expect(queryAllByTestId(/^plate-badge-add-/)).toHaveLength(0);
     expect(queryAllByTestId(/^plate-halo-add-/)).toHaveLength(0);
@@ -853,7 +872,9 @@ describe('BarbellSleeve', () => {
     expect(resolvedColor(dashed.props.stroke)).toBe(processColor('#EF4444'));
     expect(Number(dashed.props.strokeWidth)).toBe(1.5);
     expect(dashed.props.strokeDasharray).toBeTruthy();
-    expect(textContent(getByTestId('plate-badge-remove-1'))).toBe('− 10');
+    expect(textContent(getByTestId('plate-badge-remove-1'))).toBe(
+      formatRemovalBadgeLabel(10)
+    );
   });
 
   it('omits both delta arrows for unchanged loaded and empty bars', async () => {
@@ -928,14 +949,16 @@ describe('BarbellSleeve', () => {
       targetWeightKg: 70,
       currentPlatesPerSideKg: [20],
     });
-    expect(buildDeltaSubline(partialAdd)).toBe('Keep the 20 kg on the bar');
+    expect(buildDeltaSubline(partialAdd)).toBe(formatKeepOnBar([20]));
 
     const swap = solvePlateLoading({
       targetWeightKg: 75,
       currentPlatesPerSideKg: [20, 10, 5],
     });
     expect(buildDeltaSubline(swap)).toBe(
-      'Keep the 20 kg on the bar · Slide off 5 kg, then 10 kg (outermost first)'
+      `${formatKeepOnBar([20])}${DELTA_SUBLINE_SEPARATOR}${formatSlideOff([
+        5, 10,
+      ])}`
     );
 
     const emptyUnchanged = solvePlateLoading({

@@ -94,10 +94,10 @@ class TinyLiftsWidgetProvider : AppWidgetProvider() {
     const val PREFS_NAME = "tinylifts_widget"
     const val KEY_NEXT_LABEL = "next_label"
     const val KEY_DEEP_LINK = "deep_link"
-    const val BRAND = "TINY LIFTS"
-    const val START_LABEL = "Start"
-    const val DEFAULT_NEXT_LABEL = "Next: Squat — Empty Bar (5 reps × 20 kg)"
-    const val DEFAULT_DEEP_LINK = "tinylifts://session/start?source=widget"
+    const val BRAND = "__WIDGET_BRAND__"
+    const val START_LABEL = "__WIDGET_START_LABEL__"
+    const val DEFAULT_NEXT_LABEL = "__WIDGET_DEFAULT_NEXT_LABEL__"
+    const val DEFAULT_DEEP_LINK = "__WIDGET_START_URL__"
     private const val COMPACT_MAX_HEIGHT_DP = 80
   }
 }

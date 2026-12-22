@@ -11,6 +11,16 @@ import {
   WorkoutId,
 } from '../program/programEngine';
 import {
+  CARRYOVER_COPY,
+  EFFORT_COPY,
+  HERO_SUMMARY_COPY,
+  VAULT_COPY,
+} from '../copy/ledgerCopy';
+import {
+  formatNextUpLabel,
+  sentenceCaseLiftName as sentenceCaseLiftNameFromCopy,
+} from '../copy/format';
+import {
   DEFAULT_BAR_WEIGHT_KG,
   formatWeightKg,
   roundPlateWeight,
@@ -22,9 +32,9 @@ export const EFFORT_OPTIONS: ReadonlyArray<{
   id: EffortLevel;
   label: string;
 }> = [
-  { id: 'easy', label: 'Easy' },
-  { id: 'solid', label: 'Solid' },
-  { id: 'grind', label: 'Grind' },
+  { id: 'easy', label: EFFORT_COPY.easy },
+  { id: 'solid', label: EFFORT_COPY.solid },
+  { id: 'grind', label: EFFORT_COPY.grind },
 ];
 
 /** No effort chip is pre-selected; effort is only stored when tapped. */
@@ -43,11 +53,11 @@ export function formatCarryoverSummary(
     return '';
   }
   if (!effort) {
-    return `Last time: "${trimmed}"`;
+    return `${CARRYOVER_COPY.prefix} ${CARRYOVER_COPY.quote}${trimmed}${CARRYOVER_COPY.quote}`;
   }
   return trimmed
-    ? `Last time: ${effortLabel(effort)} — "${trimmed}"`
-    : `Last time: ${effortLabel(effort)}`;
+    ? `${CARRYOVER_COPY.prefix} ${effortLabel(effort)}${CARRYOVER_COPY.effortSeparator}${CARRYOVER_COPY.quote}${trimmed}${CARRYOVER_COPY.quote}`
+    : `${CARRYOVER_COPY.prefix} ${effortLabel(effort)}`;
 }
 
 export interface BankedSessionLog {
@@ -125,12 +135,7 @@ export interface NextUpSummary {
 
 /** e.g. "Bench Press" -> "Bench press". */
 export function sentenceCaseLiftName(liftId: LiftId): string {
-  return LIFT_NAMES[liftId]
-    .split(' ')
-    .map((word, index) =>
-      index === 0 ? word : word.charAt(0).toLowerCase() + word.slice(1)
-    )
-    .join(' ');
+  return sentenceCaseLiftNameFromCopy(liftId);
 }
 
 /**
@@ -156,9 +161,12 @@ export function buildNextUp(
     liftName,
     weightKg,
     reps,
-    label: `Next up: Workout ${nextId} • ${liftName} — Empty bar (${reps} reps × ${formatWeightKg(
-      weightKg
-    )} kg)`,
+    label: formatNextUpLabel({
+      workoutId: nextId,
+      liftName,
+      reps,
+      weightKg,
+    }),
   };
 }
 
@@ -173,14 +181,16 @@ export function sessionPrimaryLiftName(
   if (firstCompleted) {
     return sentenceCaseLiftName(firstCompleted.liftId);
   }
-  return plan.exercises[0]?.name ?? 'Squat';
+  return plan.exercises[0]?.name ?? LIFT_NAMES.squat;
 }
 
 export function formatVaultSessionLabel(
   liftName: string,
   battery: BatteryLevel
 ): string {
-  return `${liftName} — ${BATTERY_META[battery].label} Session`;
+  return `${liftName}${VAULT_COPY.sessionSeparator}${
+    BATTERY_META[battery].label
+  } ${VAULT_COPY.sessionSuffix}`;
 }
 
 export function formatVaultDetails(
@@ -196,22 +206,30 @@ export function formatVaultDetails(
 
   if (workSets > 0) {
     parts.push(
-      `${workSets} ${workSets === 1 ? 'top set' : 'top sets'} of ${formatWeightKg(
+      `${workSets} ${
+        workSets === 1 ? VAULT_COPY.topSetSingular : VAULT_COPY.topSetPlural
+      } ${VAULT_COPY.topSetOf} ${formatWeightKg(
         targetWeightKg
-      )} kg`
+      )} ${VAULT_COPY.weightUnit}`
     );
   }
   if (warmupSets > 0) {
-    parts.push(`${formatWeightKg(barWeightKg)} kg warm-up`);
-  }
-  if (parts.length === 0) {
     parts.push(
-      `${completedSets.length} logged set${
-        completedSets.length === 1 ? '' : 's'
+      `${formatWeightKg(barWeightKg)} ${VAULT_COPY.weightUnit} ${
+        VAULT_COPY.warmupLabel
       }`
     );
   }
-  return parts.join(' • ');
+  if (parts.length === 0) {
+    parts.push(
+      `${completedSets.length} ${
+        completedSets.length === 1
+          ? VAULT_COPY.loggedSetSingular
+          : VAULT_COPY.loggedSetPlural
+      }`
+    );
+  }
+  return parts.join(VAULT_COPY.detailSeparator);
 }
 
 export function totalCompletedReps(
@@ -231,7 +249,7 @@ export function formatHeroSessionSummary(
   targetWeightKg: number = DEFAULT_BAR_WEIGHT_KG
 ): string {
   if (completedSets.length === 0) {
-    return 'Session';
+    return HERO_SUMMARY_COPY.empty;
   }
 
   const setsByLift = new Map<LiftId, CompletedSetRecord[]>();
@@ -255,26 +273,27 @@ export function formatHeroSessionSummary(
     }
     const weightLabel = `${weights
       .map((weight) => formatWeightKg(weight))
-      .join('/')} kg`;
+      .join(HERO_SUMMARY_COPY.weightJoin)} ${HERO_SUMMARY_COPY.weightUnit}`;
     const stats =
       repsValues.length === 1
-        ? `${sets.length} × ${repsValues[0]} @ ${weightLabel}`
+        ? `${sets.length}${HERO_SUMMARY_COPY.timesSeparator}${repsValues[0]}${HERO_SUMMARY_COPY.atSeparator}${weightLabel}`
         : (() => {
             const totalReps = sets.reduce((sum, set) => sum + set.reps, 0);
-            return `${sets.length} sets · ${totalReps} ${
-              totalReps === 1 ? 'rep' : 'reps'
-            } @ ${weightLabel}`;
+            return `${sets.length} ${HERO_SUMMARY_COPY.setsWord}${HERO_SUMMARY_COPY.setsSeparator}${totalReps} ${
+              totalReps === 1
+                ? HERO_SUMMARY_COPY.repSingular
+                : HERO_SUMMARY_COPY.repPlural
+            }${HERO_SUMMARY_COPY.atSeparator}${weightLabel}`;
           })();
     return { name: sentenceCaseLiftName(liftId), stats };
   });
 
   if (segments.length === 1) {
-    return `${segments[0].name} • ${segments[0].stats}`;
+    return `${segments[0].name}${HERO_SUMMARY_COPY.liftSeparator}${segments[0].stats}`;
   }
-  return segments.map((segment) => `${segment.name} ${segment.stats}`).join(' • ');
+  return segments
+    .map((segment) => `${segment.name} ${segment.stats}`)
+    .join(HERO_SUMMARY_COPY.multiLiftSeparator);
 }
 
-/** e.g. "1 session" / "2 sessions". */
-export function formatSessionCount(count: number): string {
-  return `${count} ${count === 1 ? 'session' : 'sessions'}`;
-}
+export { formatSessionCount } from '../copy/format';

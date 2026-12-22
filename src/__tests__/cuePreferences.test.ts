@@ -1,5 +1,4 @@
 import {
-  CUE_MODE_META,
   CUE_MODE_ORDER,
   isHapticsEnabled,
   isSoundEnabled,
@@ -13,6 +12,7 @@ import {
   SINGLE_CUE_HAPTIC_PATTERN_MS,
   SINGLE_CUE_HAPTIC_SECOND_PULSE_DELAY_MS,
 } from '../rest/restCueConfig';
+import { CUE_MODE_META } from '../copy/restCopy';
 import { usePreferencesStore } from '../store/preferencesStore';
 
 describe('Rest cue configuration', () => {
@@ -45,9 +45,22 @@ describe('Rest cue configuration', () => {
     expect(isHapticsEnabled('haptics-only')).toBe(true);
     expect(isSoundEnabled('off')).toBe(false);
     expect(isHapticsEnabled('off')).toBe(false);
-    expect(CUE_MODE_META['sound-and-haptics'].icon).toBe('🔈');
-    expect(CUE_MODE_META['haptics-only'].icon).toBe('🔇');
-    expect(CUE_MODE_META.off.icon).toBe('🔇');
+    for (const mode of CUE_MODE_ORDER) {
+      expect(CUE_MODE_META[mode].icon).toBeTruthy();
+      expect(CUE_MODE_META[mode].label).toBeTruthy();
+      expect(CUE_MODE_META[mode].accessibilityLabel).toBeTruthy();
+    }
+    expect(CUE_MODE_META['sound-and-haptics'].icon).not.toBe(
+      CUE_MODE_META.off.icon
+    );
+    expect(
+      new Set(CUE_MODE_ORDER.map((mode) => CUE_MODE_META[mode].label)).size
+    ).toBe(CUE_MODE_ORDER.length);
+    expect(
+      new Set(
+        CUE_MODE_ORDER.map((mode) => CUE_MODE_META[mode].accessibilityLabel)
+      ).size
+    ).toBe(CUE_MODE_ORDER.length);
   });
 
   it('cycles cue modes in order', () => {

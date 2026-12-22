@@ -1,10 +1,11 @@
+export {
+  BREATHER_COPY,
+  BREATHER_SKIP_LABEL,
+} from '../copy/restCopy';
+
 export const BREATHER_DURATION_MS = 60 * 1000;
 export const BREATHER_MIN_DURATION_MS = 45 * 1000;
 export const BREATHER_MAX_DURATION_MS = 60 * 1000;
-
-export const BREATHER_COPY =
-  'Catch your breath and load up for Work set 1.';
-export const BREATHER_SKIP_LABEL = 'Skip to set';
 
 /**
  * Remaining breather time derived from a saved wall-clock end timestamp so

@@ -1,5 +1,9 @@
-import { BankedSessionLog } from '../ledger/ledgerMath';
-import { CompletedSetRecord } from '../program/programEngine';
+import { BankedSessionLog, buildNextUp } from '../ledger/ledgerMath';
+import {
+  PROGRESSION_COPY,
+  PROGRESSION_POLICY,
+} from '../copy/progressionCopy';
+import { CompletedSetRecord, LIFT_NAMES } from '../program/programEngine';
 import {
   calculateDeloadWeight,
   DELOAD_MESSAGE,
@@ -41,7 +45,7 @@ function log(
     note: '',
     safeBonus: false,
     nextUpWorkoutId: 'B',
-    nextUpLabel: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
+    nextUpLabel: buildNextUp('stronglifts-5x5', 'A').label,
     bankedAt: '2026-01-01T10:00:00.000Z',
   };
 }
@@ -49,13 +53,11 @@ function log(
 describe('Shame-free missed-rep progression', () => {
   it('reduces working weight by 10% rounded to a loadable increment', () => {
     expect(STALL_THRESHOLD).toBe(3);
-    expect(SHORT_SET_MESSAGE).toBe(
-      "Gravity won that rep today — set logged. Rest up, we'll hit it again next time."
+    expect(SHORT_SET_MESSAGE).toBe(PROGRESSION_COPY.shortSetMessage);
+    expect(DELOAD_MESSAGE).toBe(PROGRESSION_COPY.deloadMessage);
+    expect(SHORT_SET_MESSAGE).not.toMatch(
+      new RegExp(PROGRESSION_POLICY.bannedShameTerms.join('|'), 'i')
     );
-    expect(DELOAD_MESSAGE).toBe(
-      'Building speed: dropping weight 10% to move the bar fast today.'
-    );
-    expect(SHORT_SET_MESSAGE).not.toMatch(/failed|missed|stalled/i);
     expect(calculateDeloadWeight(100)).toBe(90);
     expect(calculateDeloadWeight(70)).toBe(62.5);
     expect(calculateDeloadWeight(60)).toBe(55);
@@ -64,20 +66,30 @@ describe('Shame-free missed-rep progression', () => {
 
   it('formats calm rest notices and vault affirmations without repeating "next time"', () => {
     expect(REST_MISSED_REP_HEADLINE).toBe(
-      'Gravity won that rep — set logged. Rest up for the next one.'
+      PROGRESSION_COPY.restMissedRepHeadline
     );
-    expect(REST_MISSED_REP_HEADLINE).not.toMatch(/next time/i);
+    expect(REST_MISSED_REP_HEADLINE).not.toMatch(
+      new RegExp(
+        PROGRESSION_POLICY.restMissedRepHeadlineBannedPhrases.join('|'),
+        'i'
+      )
+    );
     expect(formatRestMissedRepDetail({ reps: 3, targetReps: 5 })).toBe(
-      '3 of 5 reps logged. Same weight next time.'
+      `3 of 5${PROGRESSION_COPY.restMissedRepDetailTail}`
     );
     const vaultCopy = formatVaultMissedRepAffirmation({
       reps: 3,
       targetReps: 5,
     });
     expect(vaultCopy).toBe(
-      'Gravity won a rep today — 3 of 5 logged. Same weight next time; bank it and recover.'
+      `${PROGRESSION_COPY.vaultMissedRepAffirmationPrefix}3 of 5${PROGRESSION_COPY.vaultMissedRepLoggedSuffix}${PROGRESSION_COPY.vaultMissedRepAffirmationRecovery}`
     );
-    expect(vaultCopy).not.toMatch(/rest up/i);
+    expect(vaultCopy).not.toMatch(
+      new RegExp(
+        PROGRESSION_POLICY.vaultAffirmationBannedPhrases.join('|'),
+        'i'
+      )
+    );
   });
 
   it('selects only missed WORK sets for missed-rep messaging', () => {
@@ -154,7 +166,7 @@ describe('Shame-free missed-rep progression', () => {
     expect(result.deloads).toEqual([
       {
         liftId: 'squat',
-        liftName: 'Squat',
+        liftName: LIFT_NAMES.squat,
         previousWeightKg: 100,
         newWeightKg: 90,
         message: DELOAD_MESSAGE,
@@ -223,7 +235,7 @@ describe('Shame-free missed-rep progression', () => {
       pendingDeloads: [
         {
           liftId: 'squat',
-          liftName: 'Squat',
+          liftName: LIFT_NAMES.squat,
           previousWeightKg: 70,
           newWeightKg: 62.5,
           message: DELOAD_MESSAGE,

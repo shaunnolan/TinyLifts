@@ -1,3 +1,14 @@
+import {
+  formatRoundedWeightNote,
+  formatSolverInstruction,
+} from '../copy/format';
+import {
+  roundPlateWeight,
+  WEIGHT_PRECISION,
+} from '../copy/weight';
+
+export { formatWeightKg, roundPlateWeight } from '../copy/weight';
+
 export const DEFAULT_BAR_WEIGHT_KG = 20;
 export const DEFAULT_AVAILABLE_PLATES_KG = [20, 15, 10, 5, 2.5, 1.25] as const;
 
@@ -51,19 +62,8 @@ export interface PlateLoadPlan extends PlateStackDelta {
   instruction: string;
 }
 
-const WEIGHT_PRECISION = 1000;
 const EPSILON = 1e-9;
 const INFINITE_COINS = 1_000_000_000;
-
-/** Round plate weights to avoid floating-point noise in arithmetic. */
-export function roundPlateWeight(value: number): number {
-  return Math.round(value * WEIGHT_PRECISION) / WEIGHT_PRECISION;
-}
-
-/** Format a weight compactly for labels and instructions (`20`, `72.5`, `1.25`). */
-export function formatWeightKg(value: number): string {
-  return String(roundPlateWeight(value));
-}
 
 function sanitizePlateList(plates: readonly number[] | undefined): number[] {
   if (!plates) {
@@ -225,36 +225,6 @@ export function diffPlateStacks(
   };
 }
 
-function describeSharedPlates(sharedPrefix: readonly number[]): string {
-  return sharedPrefix.map((plate) => formatWeightKg(plate)).join(' + ');
-}
-
-function buildInstruction(delta: PlateStackDelta, addKg: number, removeKg: number): string {
-  const keptPlates =
-    delta.sharedPrefix.length > 0
-      ? `(keep the ${describeSharedPlates(delta.sharedPrefix)} kg on the bar)`
-      : '';
-
-  if (delta.toAdd.length === 0 && delta.toRemove.length === 0) {
-    return delta.sharedPrefix.length > 0
-      ? `No changes per side ${keptPlates}`
-      : 'No changes per side';
-  }
-
-  if (delta.toAdd.length > 0 && delta.toRemove.length === 0) {
-    return keptPlates
-      ? `+ ${formatWeightKg(addKg)} kg per side ${keptPlates}`
-      : `+ ${formatWeightKg(addKg)} kg per side`;
-  }
-
-  if (delta.toRemove.length > 0 && delta.toAdd.length === 0) {
-    return `- ${formatWeightKg(removeKg)} kg per side`;
-  }
-
-  const base = `- ${formatWeightKg(removeKg)} kg, + ${formatWeightKg(addKg)} kg per side`;
-  return keptPlates ? `${base} ${keptPlates}` : base;
-}
-
 /**
  * Solve a zero-math LIFO plate-loading plan for one side of the barbell.
  * Warm-up plans try to keep the existing stack and only add plates; work-set
@@ -309,16 +279,18 @@ export function solvePlateLoading(request: PlateLoadRequest): PlateLoadPlan {
   const achievedWeightKg = roundPlateWeight(barWeightKg + targetSideWeight * 2);
   const rounded = Math.abs(achievedWeightKg - requestedWeightKg) > EPSILON;
   const note = rounded
-    ? `Loading ${formatWeightKg(achievedWeightKg)} kg instead of ${formatWeightKg(
-        requestedWeightKg
-      )} kg (nearest available)`
+    ? formatRoundedWeightNote(achievedWeightKg, requestedWeightKg)
     : null;
 
   const delta = diffPlateStacks(currentStack, targetStack);
   const addPerSideKg = sumPlates(delta.toAdd);
   const removePerSideKg = sumPlates(delta.toRemove);
   const netPerSideKg = roundPlateWeight(addPerSideKg - removePerSideKg);
-  const instruction = buildInstruction(delta, addPerSideKg, removePerSideKg);
+  const instruction = formatSolverInstruction(
+    delta,
+    addPerSideKg,
+    removePerSideKg
+  );
 
   return {
     requestedWeightKg,

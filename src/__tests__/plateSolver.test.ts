@@ -1,4 +1,20 @@
 import {
+  DELTA_SUBLINE_SEPARATOR,
+  NO_CHANGES_INSTRUCTION,
+  formatAddPerSide,
+  formatBarbellSleeveAccessibilityLabel,
+  formatEmptyBarSleeveAccessibilityLabel,
+  formatKeepOnBar,
+  formatKeptPlatesClause,
+  formatRemovalBadgeLabel,
+  formatRemovePerSide,
+  formatRoundedWeightNote,
+  formatSlideOff,
+  formatSolverInstruction,
+  formatSwapPerSide,
+  formatWeightList,
+} from '../copy/format';
+import {
   diffPlateStacks,
   formatWeightKg,
   solvePlateLoading,
@@ -14,7 +30,7 @@ describe('LIFO plate solver', () => {
     expect(plan.toAdd).toEqual([]);
     expect(plan.rounded).toBe(false);
     expect(plan.note).toBeNull();
-    expect(plan.instruction).toBe('No changes per side');
+    expect(plan.instruction).toBe(NO_CHANGES_INSTRUCTION);
   });
 
   it('prefers additive-only warm-up progression over a clean reload', () => {
@@ -31,7 +47,11 @@ describe('LIFO plate solver', () => {
     expect(plan.addPerSideKg).toBe(10);
     expect(plan.removePerSideKg).toBe(0);
     expect(plan.instruction).toBe(
-      '+ 10 kg per side (keep the 10 kg on the bar)'
+      formatSolverInstruction(
+        { sharedPrefix: [10], toAdd: [10], toRemove: [] },
+        10,
+        0
+      )
     );
   });
 
@@ -45,7 +65,7 @@ describe('LIFO plate solver', () => {
     expect(plan.targetPlatesPerSideKg).toEqual([5]);
     expect(plan.toRemove).toEqual([20]);
     expect(plan.toAdd).toEqual([5]);
-    expect(plan.instruction).toBe('- 20 kg, + 5 kg per side');
+    expect(plan.instruction).toBe(formatSwapPerSide(20, 5));
   });
 
   it('anchors work sets to a clean heaviest-inside stack', () => {
@@ -58,7 +78,7 @@ describe('LIFO plate solver', () => {
     expect(plan.targetPlatesPerSideKg).toEqual([20]);
     expect(plan.toRemove).toEqual([10]);
     expect(plan.toAdd).toEqual([20]);
-    expect(plan.instruction).toBe('- 10 kg, + 20 kg per side');
+    expect(plan.instruction).toBe(formatSwapPerSide(10, 20));
   });
 
   it('keeps the 20 kg base plate when adding 5 kg per side', () => {
@@ -72,7 +92,11 @@ describe('LIFO plate solver', () => {
     expect(plan.toRemove).toEqual([]);
     expect(plan.toAdd).toEqual([5]);
     expect(plan.instruction).toBe(
-      '+ 5 kg per side (keep the 20 kg on the bar)'
+      formatSolverInstruction(
+        { sharedPrefix: [20], toAdd: [5], toRemove: [] },
+        5,
+        0
+      )
     );
   });
 
@@ -92,7 +116,11 @@ describe('LIFO plate solver', () => {
     expect(plan.addPerSideKg).toBe(7.5);
     expect(plan.netPerSideKg).toBe(-7.5);
     expect(plan.instruction).toBe(
-      '- 15 kg, + 7.5 kg per side (keep the 20 kg on the bar)'
+      formatSolverInstruction(
+        { sharedPrefix: [20], toAdd: [5, 2.5], toRemove: [5, 10] },
+        7.5,
+        15
+      )
     );
   });
 
@@ -119,7 +147,11 @@ describe('LIFO plate solver', () => {
     expect(set4.toRemove).toEqual([]);
     expect(set4.toAdd).toEqual([5]);
     expect(set4.instruction).toBe(
-      '+ 5 kg per side (keep the 5 + 2.5 + 5 + 2.5 kg on the bar)'
+      formatSolverInstruction(
+        { sharedPrefix: [5, 2.5, 5, 2.5], toAdd: [5], toRemove: [] },
+        5,
+        0
+      )
     );
   });
 
@@ -147,7 +179,7 @@ describe('LIFO plate solver', () => {
     expect(plan.sharedPrefix).toEqual([20]);
     expect(plan.toRemove).toEqual([10]);
     expect(plan.toAdd).toEqual([]);
-    expect(plan.instruction).toBe('- 10 kg per side');
+    expect(plan.instruction).toBe(formatRemovePerSide(10));
   });
 
   it('rounds to the nearest achievable weight with an explanatory note', () => {
@@ -156,9 +188,7 @@ describe('LIFO plate solver', () => {
     expect(plan.achievedWeightKg).toBe(72.5);
     expect(plan.targetPlatesPerSideKg).toEqual([20, 5, 1.25]);
     expect(plan.rounded).toBe(true);
-    expect(plan.note).toBe(
-      'Loading 72.5 kg instead of 73 kg (nearest available)'
-    );
+    expect(plan.note).toBe(formatRoundedWeightNote(72.5, 73));
   });
 
   it('rounds up to the empty bar when the target is below bar weight', () => {
@@ -166,9 +196,7 @@ describe('LIFO plate solver', () => {
 
     expect(plan.achievedWeightKg).toBe(20);
     expect(plan.rounded).toBe(true);
-    expect(plan.note).toBe(
-      'Loading 20 kg instead of 15 kg (nearest available)'
-    );
+    expect(plan.note).toBe(formatRoundedWeightNote(20, 15));
   });
 
   it('finds exact non-greedy combinations using dynamic programming', () => {
@@ -204,7 +232,11 @@ describe('LIFO plate solver', () => {
     expect(plan.toRemove).toEqual([]);
     expect(plan.toAdd).toEqual([]);
     expect(plan.instruction).toBe(
-      'No changes per side (keep the 20 kg on the bar)'
+      formatSolverInstruction(
+        { sharedPrefix: [20], toAdd: [], toRemove: [] },
+        0,
+        0
+      )
     );
   });
 
@@ -230,5 +262,75 @@ describe('LIFO plate solver', () => {
     expect(formatWeightKg(0.1 + 0.2)).toBe('0.3');
     expect(formatWeightKg(72.5)).toBe('72.5');
     expect(formatWeightKg(20)).toBe('20');
+  });
+});
+
+describe('Plate copy formatting', () => {
+  it('composes solver instructions from shared branches and kept-plate clauses', () => {
+    expect(
+      formatSolverInstruction(
+        { sharedPrefix: [], toAdd: [], toRemove: [] },
+        0,
+        0
+      )
+    ).toBe(NO_CHANGES_INSTRUCTION);
+    expect(
+      formatSolverInstruction(
+        { sharedPrefix: [20], toAdd: [], toRemove: [] },
+        0,
+        0
+      )
+    ).toBe(`${NO_CHANGES_INSTRUCTION} ${formatKeptPlatesClause([20])}`);
+    expect(
+      formatSolverInstruction(
+        { sharedPrefix: [20], toAdd: [5], toRemove: [] },
+        5,
+        0
+      )
+    ).toBe(`${formatAddPerSide(5)} ${formatKeptPlatesClause([20])}`);
+    expect(
+      formatSolverInstruction(
+        { sharedPrefix: [20], toAdd: [], toRemove: [10] },
+        0,
+        10
+      )
+    ).toBe(formatRemovePerSide(10));
+    expect(
+      formatSolverInstruction(
+        { sharedPrefix: [20], toAdd: [5, 2.5], toRemove: [5, 10] },
+        7.5,
+        15
+      )
+    ).toBe(
+      `${formatSwapPerSide(15, 7.5)} ${formatKeptPlatesClause([20])}`
+    );
+    expect(formatKeptPlatesClause([5, 2.5, 5, 2.5])).toContain(
+      formatWeightList([5, 2.5, 5, 2.5])
+    );
+  });
+
+  it('composes sleeve copy with shared separators, order, glyphs, and labels', () => {
+    const note = formatRoundedWeightNote(72.5, 73);
+    expect(note).toContain(formatWeightKg(72.5));
+    expect(note).toContain(formatWeightKg(73));
+    expect(formatKeepOnBar([20])).toContain(formatWeightList([20]));
+
+    const slideOff = formatSlideOff([5, 10]);
+    expect(slideOff.indexOf(formatWeightKg(5))).toBeGreaterThan(-1);
+    expect(slideOff.indexOf(formatWeightKg(5))).toBeLessThan(
+      slideOff.indexOf(formatWeightKg(10))
+    );
+    expect(
+      `${formatKeepOnBar([20])}${DELTA_SUBLINE_SEPARATOR}${slideOff}`
+    ).toContain(DELTA_SUBLINE_SEPARATOR);
+
+    expect(formatRemovalBadgeLabel(10).startsWith('− ')).toBe(true);
+    expect(formatRemovePerSide(10).startsWith('- ')).toBe(true);
+    expect(
+      formatBarbellSleeveAccessibilityLabel(formatAddPerSide(5), 70)
+    ).toContain(formatWeightKg(70));
+    expect(formatEmptyBarSleeveAccessibilityLabel(20)).toContain(
+      formatWeightKg(20)
+    );
   });
 });

@@ -4,13 +4,19 @@ import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import {
-  BREATHER_COPY,
   BREATHER_DURATION_MS,
-  BREATHER_SKIP_LABEL,
   formatBreatherTime,
   getBreatherRemainingMs,
   isBreatherComplete,
 } from '../breather/breatherTimer';
+import {
+  formatActiveSetPill,
+  formatDeltaInstruction,
+  formatKeepCurrentWeightInstruction,
+  formatSetPrescription,
+  NEXT_CHANGE_PREFIX,
+} from '../copy/format';
+import { BREATHER_COPY, BREATHER_SKIP_LABEL } from '../copy/restCopy';
 import { expandPlanSets, generateSessionPlan } from '../program/programEngine';
 import { buildBreatherDeltaPreview } from '../rest/deltaPreview';
 import { usePreferencesStore } from '../store/preferencesStore';
@@ -53,6 +59,12 @@ function resetStore(overrides: Record<string, unknown> = {}) {
   });
 }
 
+const workSetOne = {
+  role: 'work' as const,
+  ordinal: 1,
+  totalInRole: 1,
+};
+
 describe('Pre-work set breather', () => {
   beforeEach(() => {
     resetStore();
@@ -60,16 +72,12 @@ describe('Pre-work set breather', () => {
     jest.clearAllMocks();
   });
 
-  it('uses a 60-second countdown and updated copy/skip helpers', () => {
+  it('uses a 60-second countdown and time helpers', () => {
     expect(BREATHER_DURATION_MS).toBe(60_000);
     expect(formatBreatherTime(60_000)).toBe('1:00');
     expect(formatBreatherTime(30_000)).toBe('0:30');
     expect(getBreatherRemainingMs(60_000, 15_000)).toBe(45_000);
     expect(isBreatherComplete(0)).toBe(true);
-    expect(BREATHER_COPY).toBe(
-      'Catch your breath and load up for Work set 1.'
-    );
-    expect(BREATHER_SKIP_LABEL).toBe('Skip to set');
   });
 
   it('appears after the final warm-up with 1:00 countdown and solver delta preview', async () => {
@@ -93,6 +101,7 @@ describe('Pre-work set breather', () => {
     expect(getByTestId('breather-screen')).toBeTruthy();
     expect(getByTestId('breather-countdown').props.children).toBe('1:00');
     expect(getByText(BREATHER_COPY)).toBeTruthy();
+    expect(getByText(BREATHER_SKIP_LABEL)).toBeTruthy();
     expect(getByTestId('breather-card')).toBeTruthy();
     expect(
       StyleSheet.flatten(getByTestId('breather-card').props.style)
@@ -100,15 +109,18 @@ describe('Pre-work set breather', () => {
     ).toBe(lightPalette.warningTint);
 
     const deltaInstruction = getByTestId('breather-delta-instruction');
-    expect(deltaInstruction.props.children).toMatch(/^Next change: /);
-    expect(deltaInstruction.props.children).not.toMatch(/Keep current weight/);
-    expect(queryByText(/Keep current weight/)).toBeNull();
+    const keepFallback = formatKeepCurrentWeightInstruction(warmupCount + 1);
+    expect(String(deltaInstruction.props.children)).toContain(
+      NEXT_CHANGE_PREFIX
+    );
+    expect(String(deltaInstruction.props.children)).not.toContain(keepFallback);
+    expect(queryByText(keepFallback)).toBeNull();
 
     await fireEvent.press(getByTestId('breather-skip-button'));
     expect(useSessionStore.getState().phase).toBe('active');
     expect(getByTestId('active-set-screen')).toBeTruthy();
-    expect(getByText('Squat • Work set 1 of 1')).toBeTruthy();
-    expect(getByText('5 reps × 70 kg')).toBeTruthy();
+    expect(getByText(formatActiveSetPill('Squat', workSetOne))).toBeTruthy();
+    expect(getByText(formatSetPrescription(5, 70))).toBeTruthy();
   });
 
   it('never falls back to Keep current weight in a breather delta preview', () => {
@@ -123,10 +135,13 @@ describe('Pre-work set breather', () => {
       setNumber: 5,
       currentWeightKg: 70,
       nextWeightKg: 70,
-      currentPlatesPerSideKg: [20, 15],
+      currentPlatesPerSideKg: [20, 5],
     });
-    expect(preview.instruction).not.toMatch(/Keep current weight/);
-    expect(preview.instruction).toMatch(/^Next change: /);
+    expect(preview.change).toBe('increase');
+    expect(preview.instruction).toBe(
+      formatDeltaInstruction({ change: 'increase', addPerSideKg: 0 })
+    );
+    expect(preview.instruction).not.toBe(formatKeepCurrentWeightInstruction(5));
   });
 
   it('goes straight to Work set 1 when working weight equals the bar weight', async () => {
@@ -134,8 +149,10 @@ describe('Pre-work set breather', () => {
     const screen = await renderScreen();
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
-    expect(screen.getByText('Squat • Work set 1 of 1')).toBeTruthy();
-    expect(screen.getByText('5 reps × 20 kg')).toBeTruthy();
+    expect(
+      screen.getByText(formatActiveSetPill('Squat', workSetOne))
+    ).toBeTruthy();
+    expect(screen.getByText(formatSetPrescription(5, 20))).toBeTruthy();
     expect(screen.queryByTestId('breather-screen')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('done-reps-button'));
@@ -161,6 +178,8 @@ describe('Pre-work set breather', () => {
     await act(async () => {
       useSessionStore.getState().finishRest();
     });
-    expect(screen.getByText('Squat • Work set 1 of 1')).toBeTruthy();
+    expect(
+      screen.getByText(formatActiveSetPill('Squat', workSetOne))
+    ).toBeTruthy();
   });
 });

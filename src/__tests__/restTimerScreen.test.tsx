@@ -9,6 +9,22 @@ import {
 } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
+import {
+  formatActiveSetPill,
+  formatCueDeliveryLine,
+  formatDeltaInstruction,
+  formatDeltaPreviewTitle,
+  formatRestSnackLine,
+} from '../copy/format';
+import {
+  CUE_MODE_META,
+  REST_EXTEND_LABEL,
+  REST_SKIP_LABEL,
+  REST_SNACKS,
+  SINGLE_CUE_BODY,
+  SINGLE_CUE_HEADLINE,
+  SINGLE_CUE_SUBTEXT,
+} from '../copy/restCopy';
 import { resetSingleCueFeedbackForTests } from '../rest/restCueFeedback';
 import {
   REST_DURATION_MS,
@@ -70,6 +86,12 @@ const afterWarmup = [
   { liftId: 'squat' as const, role: 'warmup' as const, ordinal: 1, reps: 5 },
 ];
 
+const nextSetAfterWarmup = {
+  role: 'warmup' as const,
+  ordinal: 2,
+  totalInRole: 4,
+};
+
 function latestPlayer() {
   const results = createAudioPlayerMock.mock.results;
   return results[results.length - 1]?.value as {
@@ -114,27 +136,29 @@ describe('Rest Timer screen', () => {
       '03:00'
     );
     expect(screen.getByTestId('delta-preview')).toBeTruthy();
-    expect(screen.getByText(/Up next: Squat/)).toBeTruthy();
     expect(
-      screen.getByText('Next change: + 7.5 kg per side')
+      screen.getByText(formatDeltaPreviewTitle('Squat', nextSetAfterWarmup))
     ).toBeTruthy();
     expect(
-      screen.getByText(/💡 Mobility snack: 3 deep bodyweight hip hinges/)
-    ).toBeTruthy();
+      screen.getByTestId('delta-preview-instruction').props.children
+    ).toBe(formatDeltaInstruction({ change: 'increase', addPerSideKg: 7.5 }));
+    expect(screen.getByTestId('rest-snack').props.children).toBe(
+      formatRestSnackLine(REST_SNACKS[0])
+    );
 
     await act(async () => {
       jest.advanceTimersByTime(20_000);
     });
-    expect(
-      screen.getByText(/💡 Bar check: Are collars locked\?/)
-    ).toBeTruthy();
+    expect(screen.getByTestId('rest-snack').props.children).toBe(
+      formatRestSnackLine(REST_SNACKS[1])
+    );
 
     await act(async () => {
       jest.advanceTimersByTime(20_000);
     });
-    expect(
-      screen.getByText(/💡 Focus: Where are your eyes looking on rep 1\?/)
-    ).toBeTruthy();
+    expect(screen.getByTestId('rest-snack').props.children).toBe(
+      formatRestSnackLine(REST_SNACKS[2])
+    );
 
     // Simulate returning from screen lock: wall clock jumped ahead.
     const nowSpy = jest
@@ -169,17 +193,9 @@ describe('Rest Timer screen', () => {
     });
 
     expect(screen.getByTestId('single-cue-alert')).toBeTruthy();
-    expect(screen.getByText('Time to step up')).toBeTruthy();
-    expect(
-      screen.getByText(
-        "Get positioned and lift whenever you're ready — don't wait on the timer."
-      )
-    ).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Put down phone, set grip, find footing, and lift when braced.'
-      )
-    ).toBeTruthy();
+    expect(screen.getByText(SINGLE_CUE_HEADLINE)).toBeTruthy();
+    expect(screen.getByText(SINGLE_CUE_BODY)).toBeTruthy();
+    expect(screen.getByText(SINGLE_CUE_SUBTEXT)).toBeTruthy();
     expect(screen.queryByTestId('rest-snack-card')).toBeNull();
     expect(vibrateSpy).toHaveBeenCalledTimes(1);
     expect(vibrateSpy).toHaveBeenCalledWith([0, 70, 50, 70]);
@@ -230,7 +246,9 @@ describe('Rest Timer screen', () => {
     expect(useSessionStore.getState().restEndsAt).toBeNull();
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
     expect(screen.queryByTestId('single-cue-alert')).toBeNull();
-    expect(screen.getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
+    expect(
+      screen.getByText(formatActiveSetPill('Squat', nextSetAfterWarmup))
+    ).toBeTruthy();
     expect(vibrateSpy.mock.calls.length).toBe(vibrationCountAtCue);
     expect(player.play.mock.calls.length).toBe(audioPlayCountAtCue);
 
@@ -254,7 +272,14 @@ describe('Rest Timer screen', () => {
     });
 
     expect(screen.getByTestId('single-cue-alert')).toBeTruthy();
-    expect(screen.getByText(/Haptics only/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatCueDeliveryLine(
+          CUE_MODE_META['haptics-only'].label,
+          'haptics-only'
+        )
+      )
+    ).toBeTruthy();
     expect(vibrateSpy).toHaveBeenCalledWith([0, 70, 50, 70]);
     expect(createAudioPlayerMock).not.toHaveBeenCalled();
 
@@ -270,7 +295,7 @@ describe('Rest Timer screen', () => {
     expect(usePreferencesStore.getState().cueMode).toBe('haptics-only');
     expect(
       launch.getByTestId('cue-mode-toggle').props.accessibilityLabel
-    ).toContain('Haptics only');
+    ).toBe(CUE_MODE_META['haptics-only'].accessibilityLabel);
 
     await fireEvent.press(launch.getByTestId('cue-mode-toggle'));
     expect(usePreferencesStore.getState().cueMode).toBe('off');
@@ -320,11 +345,10 @@ describe('Rest Timer screen', () => {
     expect(flattenedStyle(row).flexDirection).toBe('row');
     expect(childTestID(row.children, 0)).toBe('rest-extend-button');
     expect(childTestID(row.children, 1)).toBe('rest-skip-button');
-    expect(screen.getByText('+30s')).toBeTruthy();
-    expect(screen.getByText('Skip rest')).toBeTruthy();
-    expect(screen.queryByText('−30s')).toBeNull();
-    expect(screen.queryByText('-30s')).toBeNull();
-    expect(screen.queryByText(/minus 30/i)).toBeNull();
+    expect(screen.getByText(REST_EXTEND_LABEL)).toBeTruthy();
+    expect(screen.getByText(REST_SKIP_LABEL)).toBeTruthy();
+    expect(row.children).toHaveLength(2);
+    expect(within(row).getAllByRole('button')).toHaveLength(2);
 
     screen.unmount();
   });
@@ -405,7 +429,7 @@ describe('Rest Timer screen', () => {
     expect(extendStyle.borderColor).toBe(lightPalette.inkMuted);
     expect(extendStyle.opacity).toBeLessThan(1);
     expect(
-      flattenedStyle(screen.getByText('+30s')).color
+      flattenedStyle(screen.getByText(REST_EXTEND_LABEL)).color
     ).toBe(lightPalette.inkMuted);
 
     const endsAtAtCeiling = useSessionStore.getState().restEndsAt;
@@ -414,8 +438,7 @@ describe('Rest Timer screen', () => {
 
     const row = screen.getByTestId('rest-controls-row');
     expect(row.children).toHaveLength(2);
-    expect(within(row).queryByText(/🔒|warning|max/i)).toBeNull();
-    expect(within(row).queryByText(/−30s|-30s/)).toBeNull();
+    expect(within(row).getAllByRole('button')).toHaveLength(2);
 
     screen.unmount();
   });
@@ -450,12 +473,14 @@ describe('Rest Timer screen', () => {
         expect(style.borderColor).not.toBe(palette.selectedBorder);
       }
 
-      const extendTextStyle = flattenedStyle(screen.getByText('+30s'));
+      const extendTextStyle = flattenedStyle(
+        screen.getByText(REST_EXTEND_LABEL)
+      );
       expect(extendTextStyle.color).toBe(palette.inkSecondary);
       expect(extendTextStyle.fontSize).toBe(14);
       expect(extendTextStyle.fontVariant).toEqual(['tabular-nums']);
 
-      const skipTextStyle = flattenedStyle(screen.getByText('Skip rest'));
+      const skipTextStyle = flattenedStyle(screen.getByText(REST_SKIP_LABEL));
       expect(skipTextStyle.color).toBe(palette.inkSecondary);
       expect(skipTextStyle.fontSize).toBe(14);
       expect(skipTextStyle.fontVariant).toBeUndefined();
@@ -492,19 +517,19 @@ describe('Rest Timer screen', () => {
       expect(extendStyle.backgroundColor).toBe(palette.card);
       expect(extendStyle.borderColor).toBe(palette.inkMuted);
       expect(extendStyle.opacity).toBeLessThan(1);
-      expect(flattenedStyle(screen.getByText('+30s')).color).toBe(
+      expect(flattenedStyle(screen.getByText(REST_EXTEND_LABEL)).color).toBe(
         palette.inkMuted
       );
 
       const skipStyle = flattenedStyle(screen.getByTestId('rest-skip-button'));
       expect(skipStyle.borderColor).toBe(palette.border);
-      expect(flattenedStyle(screen.getByText('Skip rest')).color).toBe(
+      expect(flattenedStyle(screen.getByText(REST_SKIP_LABEL)).color).toBe(
         palette.inkSecondary
       );
 
       const row = screen.getByTestId('rest-controls-row');
       expect(within(row).getAllByRole('button')).toHaveLength(2);
-      expect(within(row).queryByText(/🔒|warning|max/i)).toBeNull();
+      expect(row.children).toHaveLength(2);
 
       screen.unmount();
     }
@@ -535,7 +560,9 @@ describe('Rest Timer screen', () => {
     expect(useSessionStore.getState().restCuePlayed).toBe(false);
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
     expect(screen.queryByTestId('rest-timer-screen')).toBeNull();
-    expect(screen.getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
+    expect(
+      screen.getByText(formatActiveSetPill('Squat', nextSetAfterWarmup))
+    ).toBeTruthy();
 
     await act(async () => {
       jest.advanceTimersByTime(300_000);

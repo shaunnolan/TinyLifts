@@ -1,0 +1,359 @@
+import { formatWeightKg } from './weight';
+
+export type SetRole = 'warmup' | 'work';
+
+export interface PlannedSetRoleShape {
+  role: SetRole;
+  ordinal: number;
+  totalInRole: number;
+}
+
+export const NO_CHANGES_INSTRUCTION = 'No changes per side';
+export const DELTA_SUBLINE_SEPARATOR = ' · ';
+export const NEXT_CHANGE_PREFIX = 'Next change: ';
+export const BATTERY_SEGMENT_COUNT = 4;
+
+export function formatWeightList(weights: readonly number[]): string {
+  return weights.map(formatWeightKg).join(' + ');
+}
+
+export function formatKeptPlatesClause(weights: readonly number[]): string {
+  return `(keep the ${formatWeightList(weights)} kg on the bar)`;
+}
+
+export function formatAddPerSide(weightKg: number): string {
+  return `+ ${formatWeightKg(weightKg)} kg per side`;
+}
+
+export function formatRemovePerSide(weightKg: number): string {
+  return `- ${formatWeightKg(weightKg)} kg per side`;
+}
+
+export function formatSwapPerSide(removeKg: number, addKg: number): string {
+  return `- ${formatWeightKg(removeKg)} kg, + ${formatWeightKg(addKg)} kg per side`;
+}
+
+export function formatSolverInstruction(
+  delta: {
+    sharedPrefix: readonly number[];
+    toAdd: readonly number[];
+    toRemove: readonly number[];
+  },
+  addKg: number,
+  removeKg: number
+): string {
+  const kept =
+    delta.sharedPrefix.length > 0
+      ? ` ${formatKeptPlatesClause(delta.sharedPrefix)}`
+      : '';
+
+  if (delta.toAdd.length === 0 && delta.toRemove.length === 0) {
+    return `${NO_CHANGES_INSTRUCTION}${kept}`;
+  }
+  if (delta.toAdd.length > 0 && delta.toRemove.length === 0) {
+    return `${formatAddPerSide(addKg)}${kept}`;
+  }
+  if (delta.toRemove.length > 0 && delta.toAdd.length === 0) {
+    return formatRemovePerSide(removeKg);
+  }
+  return `${formatSwapPerSide(removeKg, addKg)}${kept}`;
+}
+
+export function formatRoundedWeightNote(
+  achievedWeightKg: number,
+  requestedWeightKg: number
+): string {
+  return `Loading ${formatWeightKg(achievedWeightKg)} kg instead of ${formatWeightKg(
+    requestedWeightKg
+  )} kg (nearest available)`;
+}
+
+export function formatKeepOnBar(weights: readonly number[]): string {
+  return `Keep the ${formatWeightList(weights)} kg on the bar`;
+}
+
+export function formatSlideOff(weights: readonly number[]): string {
+  const unloadOrder = weights
+    .map((weightKg) => `${formatWeightKg(weightKg)} kg`)
+    .join(', then ');
+  return `Slide off ${unloadOrder} (outermost first)`;
+}
+
+export function formatRemovalBadgeLabel(weightKg: number): string {
+  return `− ${formatWeightKg(weightKg)}`;
+}
+
+export function formatBarbellSleeveAccessibilityLabel(
+  instruction: string,
+  achievedWeightKg: number
+): string {
+  return `Barbell sleeve: ${instruction}. ${formatWeightKg(
+    achievedWeightKg
+  )} kg loaded.`;
+}
+
+export function formatEmptyBarSleeveAccessibilityLabel(
+  weightKg: number
+): string {
+  return `Empty Olympic barbell sleeve, ${formatWeightKg(weightKg)} kg`;
+}
+
+export function formatSetRoleLabel(set: PlannedSetRoleShape): string {
+  return set.role === 'warmup'
+    ? `Warm-up • Set ${set.ordinal} of ${set.totalInRole}`
+    : `Work set ${set.ordinal} of ${set.totalInRole}`;
+}
+
+/** Existing callers in deltaPreview use this name. */
+export const formatPlannedSetRoleLabel = formatSetRoleLabel;
+
+export function formatActiveSetPill(
+  liftName: string,
+  set: PlannedSetRoleShape
+): string {
+  return `${liftName} • ${formatSetRoleLabel(set)}`;
+}
+
+export function formatRepsWeight(reps: number, weightKg: number): string {
+  return `${reps} reps × ${formatWeightKg(weightKg)} kg`;
+}
+
+export const formatSetPrescription = formatRepsWeight;
+
+export function formatSetTargetLine(reps: number, isEmptyBar = false): string {
+  return isEmptyBar
+    ? `Empty bar • Target: ${reps} clean reps`
+    : `Target: ${reps} clean reps`;
+}
+
+export const formatTargetLine = formatSetTargetLine;
+
+export function formatEmptyBarCardTitle(liftName: string): string {
+  return `${liftName} — Empty bar`;
+}
+
+export function formatProgramWorkoutPill(
+  programName: string,
+  workoutId: string
+): string {
+  return `${programName} • Workout ${workoutId}`;
+}
+
+export function formatDoneButtonLabel(
+  reps: number,
+  isWarmup: boolean
+): string {
+  return isWarmup ? 'Done' : `Done — ${reps} reps`;
+}
+
+export function formatHitFewerRepsLabel(reps: number): string {
+  return `Hit fewer than ${reps} reps`;
+}
+
+export function formatUpNextTitle(
+  liftName: string,
+  roleLabel: string
+): string {
+  return `Up next: ${liftName} • ${roleLabel}`;
+}
+
+export function formatDeltaPreviewTitle(
+  liftName: string,
+  set: PlannedSetRoleShape
+): string {
+  return formatUpNextTitle(liftName, formatSetRoleLabel(set));
+}
+
+export function formatKeepCurrentWeightInstruction(setNumber: number): string {
+  return `Keep current weight on bar for Set ${setNumber}`;
+}
+
+export type DeltaInstructionParams =
+  | { change: 'keep'; setNumber: number }
+  | { change: 'increase'; addPerSideKg: number }
+  | { change: 'decrease'; removePerSideKg: number }
+  | {
+      change: 'swap';
+      removePerSideKg: number;
+      addPerSideKg: number;
+    };
+
+export function formatDeltaInstruction(
+  params: DeltaInstructionParams
+): string {
+  switch (params.change) {
+    case 'keep':
+      return formatKeepCurrentWeightInstruction(params.setNumber);
+    case 'increase':
+      return `${NEXT_CHANGE_PREFIX}${formatAddPerSide(params.addPerSideKg)}`;
+    case 'decrease':
+      return `${NEXT_CHANGE_PREFIX}${formatRemovePerSide(
+        params.removePerSideKg
+      )}`;
+    case 'swap':
+      return `${NEXT_CHANGE_PREFIX}${formatSwapPerSide(
+        params.removePerSideKg,
+        params.addPerSideKg
+      )}`;
+  }
+}
+
+export function formatDeltaPreviewAccessibilityLabel(
+  instruction: string,
+  roundedNote: string | null
+): string {
+  return roundedNote ? `${instruction}. ${roundedNote}` : instruction;
+}
+
+export const formatDeltaAccessibilityLabel =
+  formatDeltaPreviewAccessibilityLabel;
+
+export function formatNextUpLabel(input: {
+  workoutId: string;
+  liftName: string;
+  reps: number;
+  weightKg: number;
+}): string {
+  return `Next up: Workout ${input.workoutId} • ${
+    input.liftName
+  } — Empty bar (${input.reps} reps × ${formatWeightKg(input.weightKg)} kg)`;
+}
+
+export function formatSessionCount(count: number): string {
+  return `${count} ${count === 1 ? 'session' : 'sessions'}`;
+}
+
+export function formatLifetimeSessionsLabel(count: number): string {
+  return `Lifetime · ${formatSessionCount(count)}`;
+}
+
+export function formatVolumeDeltaKg(addedKg: number): string {
+  return `+${formatWeightKg(addedKg)} kg`;
+}
+
+export function formatWeightKgLabel(weightKg: number): string {
+  return `${formatWeightKg(weightKg)} kg`;
+}
+
+export function formatSessionCompletePill(
+  batteryLabel: string,
+  workoutId: string
+): string {
+  return `${batteryLabel} session • Workout ${workoutId}`;
+}
+
+export function formatDeloadWeightChange(
+  liftName: string,
+  previousWeightKg: number,
+  newWeightKg: number
+): string {
+  return `${liftName}: ${formatWeightKg(previousWeightKg)} kg → ${formatWeightKg(
+    newWeightKg
+  )} kg`;
+}
+
+export function formatBatteryOptionAccessibilityLabel(meta: {
+  label: string;
+  segments: number;
+  caption: string;
+}): string {
+  return `${meta.label}, ${meta.segments} of ${BATTERY_SEGMENT_COUNT} segments, ${meta.caption}`;
+}
+
+export function formatRunwayPillLabel(
+  completed: number,
+  total: number
+): string {
+  return completed === total && total > 0
+    ? `✓ Prep complete · ${completed}/${total}`
+    : `Quick prep (optional) · ${completed}/${total}`;
+}
+
+export function formatMuteToggleLabel(feedbackMuted: boolean): string {
+  return feedbackMuted ? 'Turn sound and haptics on' : 'Mute sound and haptics';
+}
+
+export function formatLogRepsAccessibilityLabel(reps: number): string {
+  return `Log ${reps} ${reps === 1 ? 'rep' : 'reps'}`;
+}
+
+export function formatRestStatusLabel(liftName: string): string {
+  return `Rest • Next: ${liftName}`;
+}
+
+export function formatRestSnackLine(snack: string): string {
+  return `💡 ${snack}`;
+}
+
+export function formatBreatherStatusLabel(liftName: string): string {
+  return `Breather • Next: ${liftName}`;
+}
+
+export function formatBreatherTimerAccessibilityLabel(
+  formattedTime: string
+): string {
+  return `Breather timer, ${formattedTime} remaining`;
+}
+
+export function formatCueDeliveryLine(
+  modeLabel: string,
+  cueMode: string
+): string {
+  return `${modeLabel} · ${
+    cueMode === 'off' ? 'silent cue' : 'single cue sent'
+  }`;
+}
+
+export function formatStationStatusLine(input: {
+  liftName: string;
+  reps: number;
+  weightKg: number;
+  isEmptyBar: boolean;
+}): string {
+  return input.isEmptyBar
+    ? `Next: ${input.liftName} — Empty bar (${input.reps} reps × ${formatWeightKg(
+        input.weightKg
+      )} kg)`
+    : `Next: ${input.liftName} — ${input.reps} reps × ${formatWeightKg(
+        input.weightKg
+      )} kg`;
+}
+
+export function formatStationCtaLabel(toLiftName: string): string {
+  return `Continue to ${toLiftName}`;
+}
+
+export function formatStationShiftHeader(
+  fromLiftName: string,
+  toLiftName: string
+): string {
+  return `Moving from ${fromLiftName} to ${toLiftName}`;
+}
+
+export function formatStationContextPill(
+  fromLiftName: string,
+  toLiftName: string
+): string {
+  return `Station shift • ${fromLiftName} → ${toLiftName}`;
+}
+
+export function formatEmptyBarReadySubtext(weightKg: number): string {
+  return `Bar is empty (${formatWeightKg(weightKg)} kg) and ready.`;
+}
+
+export function formatEffortAccessibilityLabel(label: string): string {
+  return `${label} effort`;
+}
+
+/** e.g. "bench-press" / "Bench Press" -> "Bench press", "squat" -> "Squat". */
+export function sentenceCaseLiftName(liftId: string): string {
+  return liftId
+    .replace(/-/g, ' ')
+    .split(' ')
+    .map((word, index) =>
+      index === 0
+        ? word.charAt(0).toUpperCase() + word.slice(1)
+        : word.charAt(0).toLowerCase() + word.slice(1)
+    )
+    .join(' ');
+}

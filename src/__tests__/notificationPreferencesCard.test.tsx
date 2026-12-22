@@ -3,10 +3,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
 import { NotificationPreferencesCard } from '../components/NotificationPreferencesCard';
+import { NOTIFICATION_PREFERENCES_COPY } from '../copy/notificationsCopy';
 import {
   allNotificationCopy,
   findBannedNotificationTerms,
+  TRANSITION_ANCHORS,
 } from '../notifications/notificationCopy';
+import { NOTIFICATION_IDENTIFIERS } from '../notifications/notificationScheduler';
 import { useNotificationPreferencesStore } from '../store/notificationPreferencesStore';
 import { usePreferencesStore } from '../store/preferencesStore';
 import {
@@ -38,15 +41,17 @@ describe('Launch screen gentle reminder preferences', () => {
     );
 
     expect(getByTestId('notification-preferences-card')).toBeTruthy();
-    expect(getByText('Gentle reminders (optional)')).toBeTruthy();
+    expect(getByText(NOTIFICATION_PREFERENCES_COPY.header)).toBeTruthy();
     expect(queryByTestId('notification-preferences-body')).toBeNull();
 
     await fireEvent.press(getByTestId('notification-preferences-toggle'));
 
     expect(getByTestId('notification-preferences-body')).toBeTruthy();
-    expect(getByText('Heading home?')).toBeTruthy();
-    expect(getByText('Sneakers on?')).toBeTruthy();
-    expect(getByText('Gentle check-in')).toBeTruthy();
+    expect(getByText(TRANSITION_ANCHORS['heading-home'].label)).toBeTruthy();
+    expect(getByText(TRANSITION_ANCHORS['sneakers-on'].label)).toBeTruthy();
+    expect(
+      getByText(NOTIFICATION_PREFERENCES_COPY.reengagementLabel)
+    ).toBeTruthy();
   });
 
   it('configures, schedules, and persists transition anchors and re-engagement', async () => {
@@ -96,7 +101,7 @@ describe('Launch screen gentle reminder preferences', () => {
       );
     });
     expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith(
-      'tinylifts-transition-heading-home'
+      NOTIFICATION_IDENTIFIERS['heading-home']
     );
   });
 

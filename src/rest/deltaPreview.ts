@@ -1,8 +1,12 @@
 import { PlannedSet } from '../program/programEngine';
 import {
-  formatWeightKg,
-  solvePlateLoading,
-} from '../solver/plateSolver';
+  formatDeltaInstruction,
+  formatDeltaPreviewAccessibilityLabel,
+  formatDeltaPreviewTitle,
+} from '../copy/format';
+import { solvePlateLoading } from '../solver/plateSolver';
+
+export { formatPlannedSetRoleLabel } from '../copy/format';
 
 export type DeltaPreviewChange = 'keep' | 'increase' | 'decrease' | 'swap';
 
@@ -33,14 +37,6 @@ export interface DeltaPreview {
   accessibilityLabel: string;
 }
 
-export function formatPlannedSetRoleLabel(
-  set: Pick<PlannedSet, 'role' | 'ordinal' | 'totalInRole'>
-): string {
-  return set.role === 'warmup'
-    ? `Warm-up • Set ${set.ordinal} of ${set.totalInRole}`
-    : `Work set ${set.ordinal} of ${set.totalInRole}`;
-}
-
 /**
  * Describe the plate change for the next set using the existing LIFO plate
  * solver. When the next set keeps the same weight, no plate math is needed.
@@ -56,9 +52,7 @@ export function buildDeltaPreview(input: DeltaPreviewInput): DeltaPreview {
   } = input;
 
   const setNumber = input.setNumber ?? upcomingSet.ordinal;
-  const title = `Up next: ${upcomingSet.liftName} • ${formatPlannedSetRoleLabel(
-    upcomingSet
-  )}`;
+  const title = formatDeltaPreviewTitle(upcomingSet.liftName, upcomingSet);
 
   const currentPlan = solvePlateLoading({
     targetWeightKg: currentWeightKg,
@@ -81,29 +75,34 @@ export function buildDeltaPreview(input: DeltaPreviewInput): DeltaPreview {
   const removePerSideKg = targetPlan.removePerSideKg;
 
   let change: DeltaPreviewChange = 'keep';
-  let instruction = `Keep current weight on bar for Set ${setNumber}`;
+  let instruction = formatDeltaInstruction({ change: 'keep', setNumber });
 
   if (addPerSideKg > 0 && removePerSideKg === 0) {
     change = 'increase';
-    instruction = `Next change: + ${formatWeightKg(
-      addPerSideKg
-    )} kg per side`;
+    instruction = formatDeltaInstruction({
+      change: 'increase',
+      addPerSideKg,
+    });
   } else if (removePerSideKg > 0 && addPerSideKg === 0) {
     change = 'decrease';
-    instruction = `Next change: - ${formatWeightKg(
-      removePerSideKg
-    )} kg per side`;
+    instruction = formatDeltaInstruction({
+      change: 'decrease',
+      removePerSideKg,
+    });
   } else if (addPerSideKg > 0 || removePerSideKg > 0) {
     change = 'swap';
-    instruction = `Next change: - ${formatWeightKg(
-      removePerSideKg
-    )} kg, + ${formatWeightKg(addPerSideKg)} kg per side`;
+    instruction = formatDeltaInstruction({
+      change: 'swap',
+      removePerSideKg,
+      addPerSideKg,
+    });
   }
 
   const roundedNote = targetPlan.note;
-  const accessibilityLabel = roundedNote
-    ? `${instruction}. ${roundedNote}`
-    : instruction;
+  const accessibilityLabel = formatDeltaPreviewAccessibilityLabel(
+    instruction,
+    roundedNote
+  );
 
   return {
     change,
@@ -137,16 +136,18 @@ export function buildBreatherDeltaPreview(
     0,
     (nextWeightKg - input.currentWeightKg) / 2
   );
-  const instruction = `Next change: + ${formatWeightKg(
-    perSideDelta
-  )} kg per side`;
+  const instruction = formatDeltaInstruction({
+    change: 'increase',
+    addPerSideKg: perSideDelta,
+  });
   return {
     ...preview,
     change: 'increase',
     instruction,
     addPerSideKg: perSideDelta,
-    accessibilityLabel: preview.roundedNote
-      ? `${instruction}. ${preview.roundedNote}`
-      : instruction,
+    accessibilityLabel: formatDeltaPreviewAccessibilityLabel(
+      instruction,
+      preview.roundedNote
+    ),
   };
 }

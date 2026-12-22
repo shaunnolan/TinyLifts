@@ -23,7 +23,11 @@ import {
   formatVaultMissedRepAffirmation,
   getLastMissedWorkSet,
 } from '../program/progression';
-import { formatWeightKg } from '../solver/plateSolver';
+import {
+  formatDeloadWeightChange,
+  formatSessionCompletePill,
+} from '../copy/format';
+import { SESSION_COMPLETE_COPY } from '../copy/sessionCompleteCopy';
 import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { spacing } from '../theme/tokens';
@@ -116,7 +120,7 @@ export function SessionCompleteScreen({
         >
           <PrimaryButton
             testID="return-home-button"
-            label="Bank workout & close"
+            label={SESSION_COMPLETE_COPY.cta}
             onPress={resetToLaunch}
           />
         </View>
@@ -124,7 +128,10 @@ export function SessionCompleteScreen({
     >
       <View style={styles.topRow}>
         <StatusPill
-          label={`${BATTERY_META[battery].label} session • Workout ${sessionWorkoutId}`}
+          label={formatSessionCompletePill(
+            BATTERY_META[battery].label,
+            sessionWorkoutId
+          )}
         />
         <FeedbackMuteToggle />
       </View>
@@ -135,10 +142,10 @@ export function SessionCompleteScreen({
           variant="h1"
           numberOfLines={1}
         >
-          Workout banked.
+          {SESSION_COMPLETE_COPY.title}
         </AppText>
         <AppText variant="body-sm" color="secondary">
-          Every single rep counted today.
+          {SESSION_COMPLETE_COPY.subtitle}
         </AppText>
       </View>
 
@@ -158,15 +165,17 @@ export function SessionCompleteScreen({
         >
           <View style={styles.deloadStack}>
             <AppText variant="caption" color="secondary">
-              Next session
+              {SESSION_COMPLETE_COPY.nextSessionCaption}
             </AppText>
             <AppText variant="body-md" color="primary">
               {deload.message}
             </AppText>
             <AppText variant="body-sm" color="secondary" tabular>
-              {`${deload.liftName}: ${formatWeightKg(
-                deload.previousWeightKg
-              )} kg → ${formatWeightKg(deload.newWeightKg)} kg`}
+              {formatDeloadWeightChange(
+                deload.liftName,
+                deload.previousWeightKg,
+                deload.newWeightKg
+              )}
             </AppText>
           </View>
         </SurfaceCard>

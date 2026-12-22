@@ -5,7 +5,9 @@ import * as Linking from 'expo-linking';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import WidgetStartRoute from '../../app/session/start';
+import { formatActiveSetPill } from '../copy/format';
 import { applyWidgetDeepLink } from '../hooks/useWidgetIntegration';
+import { LIFT_NAMES } from '../program/programEngine';
 import { useNotificationPreferencesStore } from '../store/notificationPreferencesStore';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
@@ -116,7 +118,15 @@ describe('Widget deep links', () => {
     await waitFor(() => {
       expect(getByTestId('active-set-screen')).toBeTruthy();
     });
-    expect(getByText('Squat • Warm-up • Set 1 of 4')).toBeTruthy();
+    expect(
+      getByText(
+        formatActiveSetPill(LIFT_NAMES.squat, {
+          role: 'warmup',
+          ordinal: 1,
+          totalInRole: 4,
+        })
+      )
+    ).toBeTruthy();
   });
 
   it('routes a warm widget URL event into Set 1', async () => {

@@ -1,21 +1,18 @@
+import {
+  REST_SNACKS,
+  SINGLE_CUE_BODY,
+  SINGLE_CUE_HEADLINE,
+  SINGLE_CUE_SUBTEXT,
+} from '../copy/restCopy';
+
+export { REST_SNACKS, SINGLE_CUE_BODY, SINGLE_CUE_HEADLINE, SINGLE_CUE_SUBTEXT };
+
 export const REST_DURATION_MS = 3 * 60 * 1000;
 export const SINGLE_CUE_THRESHOLD_MS = 30 * 1000;
 export const REST_SNACK_INTERVAL_MS = 20 * 1000;
 export const REST_EXTEND_STEP_MS = 30 * 1000;
 export const REST_MAX_DURATION_MS = 7 * 60 * 1000;
 export const SINGLE_CUE_REARM_THRESHOLD_MS = 60 * 1000;
-
-export const REST_SNACKS = [
-  'Mobility snack: 3 deep bodyweight hip hinges',
-  'Bar check: Are collars locked?',
-  'Focus: Where are your eyes looking on rep 1?',
-] as const;
-
-export const SINGLE_CUE_HEADLINE = 'Time to step up';
-export const SINGLE_CUE_BODY =
-  "Get positioned and lift whenever you're ready — don't wait on the timer.";
-export const SINGLE_CUE_SUBTEXT =
-  'Put down phone, set grip, find footing, and lift when braced.';
 
 export type RestStage = 'snacks' | 'single-cue' | 'complete';
 

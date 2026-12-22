@@ -2,7 +2,21 @@ import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
-import { BREATHER_COPY } from '../breather/breatherTimer';
+import {
+  BREATHER_COPY,
+  BREATHER_DURATION_MS,
+  formatBreatherTime,
+} from '../breather/breatherTimer';
+import {
+  NEXT_CHANGE_PREFIX,
+  formatActiveSetPill,
+  formatAddPerSide,
+  formatKeepOnBar,
+  formatRepsWeight,
+  formatSetTargetLine,
+} from '../copy/format';
+import { formatWeightKg } from '../copy/weight';
+import { LIFT_NAMES } from '../program/programEngine';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 
@@ -60,6 +74,22 @@ function textContent(node: { props?: Record<string, any> }): string {
   return '';
 }
 
+function warmupPill(ordinal: number, totalInRole = 4) {
+  return formatActiveSetPill(LIFT_NAMES.squat, {
+    role: 'warmup',
+    ordinal,
+    totalInRole,
+  });
+}
+
+function workPill(ordinal: number, totalInRole: number) {
+  return formatActiveSetPill(LIFT_NAMES.squat, {
+    role: 'work',
+    ordinal,
+    totalInRole,
+  });
+}
+
 describe('Low Battery warm-up flow', () => {
   beforeEach(() => {
     resetStore();
@@ -73,9 +103,9 @@ describe('Low Battery warm-up flow', () => {
     await fireEvent.press(getByTestId('start-empty-bar-button'));
 
     // Set 1: empty bar contract, no loaded-bar instruction subline.
-    expect(getByText('Squat • Warm-up • Set 1 of 4')).toBeTruthy();
-    expect(getByText('5 reps × 20 kg')).toBeTruthy();
-    expect(getByText('Empty bar • Target: 5 clean reps')).toBeTruthy();
+    expect(getByText(warmupPill(1))).toBeTruthy();
+    expect(getByText(formatRepsWeight(5, 20))).toBeTruthy();
+    expect(getByText(formatSetTargetLine(5, true))).toBeTruthy();
     expect(queryByTestId('sleeve-instruction')).toBeNull();
     expect(queryByTestId('hit-fewer-reps-button')).toBeNull();
     expect(getByTestId('bank-today-button')).toBeTruthy();
@@ -83,18 +113,22 @@ describe('Low Battery warm-up flow', () => {
     await fireEvent.press(getByTestId('done-reps-button'));
 
     // Set 2: intermediate warm-ups advance straight to the next warm-up.
-    expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
-    expect(getByText('5 reps × 35 kg')).toBeTruthy();
-    expect(getByText('Target: 5 clean reps')).toBeTruthy();
+    expect(getByText(warmupPill(2))).toBeTruthy();
+    expect(getByText(formatRepsWeight(5, 35))).toBeTruthy();
+    expect(getByText(formatSetTargetLine(5))).toBeTruthy();
     expect(queryByText(/^Warm-up • Target:/)).toBeNull();
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      '+ 7.5 kg per side'
+      formatAddPerSide(7.5)
     );
     expect(queryByTestId('sleeve-instruction')).toBeNull();
     expect(queryByTestId('plate-halo-add-0')).toBeNull();
     expect(getByTestId('plate-label-add-0')).toBeTruthy();
-    expect(textContent(getByTestId('plate-label-add-0'))).toBe('5');
-    expect(textContent(getByTestId('plate-label-add-1'))).toBe('2.5');
+    expect(textContent(getByTestId('plate-label-add-0'))).toBe(
+      formatWeightKg(5)
+    );
+    expect(textContent(getByTestId('plate-label-add-1'))).toBe(
+      formatWeightKg(2.5)
+    );
     expect(getByTestId('delta-add-arrow')).toBeTruthy();
     expect(getByTestId('delta-add-arrow-shaft')).toBeTruthy();
     expect(getByTestId('delta-add-arrow-head')).toBeTruthy();
@@ -105,26 +139,28 @@ describe('Low Battery warm-up flow', () => {
     await fireEvent.press(getByTestId('done-reps-button'));
 
     // Set 3: heavier ramp step with fewer programmed reps.
-    expect(getByText('Squat • Warm-up • Set 3 of 4')).toBeTruthy();
-    expect(getByText('3 reps × 50 kg')).toBeTruthy();
-    expect(getByText('Target: 3 clean reps')).toBeTruthy();
+    expect(getByText(warmupPill(3))).toBeTruthy();
+    expect(getByText(formatRepsWeight(3, 50))).toBeTruthy();
+    expect(getByText(formatSetTargetLine(3))).toBeTruthy();
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      '+ 7.5 kg per side'
+      formatAddPerSide(7.5)
     );
-    expect(getByTestId('sleeve-instruction')).toHaveTextContent(/^Keep the /);
+    expect(getByTestId('sleeve-instruction').props.children).toBe(
+      formatKeepOnBar([5, 2.5])
+    );
     expect(getByTestId('bank-today-button')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
 
     // Set 4: final ramp step, still add-only on the warm-up ramp.
-    expect(getByText('Squat • Warm-up • Set 4 of 4')).toBeTruthy();
-    expect(getByText('2 reps × 60 kg')).toBeTruthy();
-    expect(getByText('Target: 2 clean reps')).toBeTruthy();
+    expect(getByText(warmupPill(4))).toBeTruthy();
+    expect(getByText(formatRepsWeight(2, 60))).toBeTruthy();
+    expect(getByText(formatSetTargetLine(2))).toBeTruthy();
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      '+ 5 kg per side'
+      formatAddPerSide(5)
     );
-    expect(getByTestId('sleeve-instruction')).toHaveTextContent(
-      'Keep the 5 + 2.5 + 5 + 2.5 kg on the bar'
+    expect(getByTestId('sleeve-instruction').props.children).toBe(
+      formatKeepOnBar([5, 2.5, 5, 2.5])
     );
     expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([
       5,
@@ -132,11 +168,21 @@ describe('Low Battery warm-up flow', () => {
       5,
       2.5,
     ]);
-    expect(textContent(getByTestId('plate-label-keep-0'))).toBe('5');
-    expect(textContent(getByTestId('plate-label-keep-1'))).toBe('2.5');
-    expect(textContent(getByTestId('plate-label-keep-2'))).toBe('5');
-    expect(textContent(getByTestId('plate-label-keep-3'))).toBe('2.5');
-    expect(textContent(getByTestId('plate-label-add-4'))).toBe('5');
+    expect(textContent(getByTestId('plate-label-keep-0'))).toBe(
+      formatWeightKg(5)
+    );
+    expect(textContent(getByTestId('plate-label-keep-1'))).toBe(
+      formatWeightKg(2.5)
+    );
+    expect(textContent(getByTestId('plate-label-keep-2'))).toBe(
+      formatWeightKg(5)
+    );
+    expect(textContent(getByTestId('plate-label-keep-3'))).toBe(
+      formatWeightKg(2.5)
+    );
+    expect(textContent(getByTestId('plate-label-add-4'))).toBe(
+      formatWeightKg(5)
+    );
     expect(getByTestId('bank-today-button')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
@@ -144,20 +190,24 @@ describe('Low Battery warm-up flow', () => {
     // The final warm-up flows into the 60-second Pre-work set breather.
     expect(useSessionStore.getState().phase).toBe('breather');
     expect(getByTestId('breather-screen')).toBeTruthy();
-    expect(getByTestId('breather-countdown').props.children).toBe('1:00');
-    expect(getByText(BREATHER_COPY)).toBeTruthy();
-    expect(getByTestId('breather-delta-instruction').props.children).toMatch(
-      /^Next change: /
+    expect(getByTestId('breather-countdown').props.children).toBe(
+      formatBreatherTime(BREATHER_DURATION_MS)
     );
+    expect(getByText(BREATHER_COPY)).toBeTruthy();
+    expect(
+      getByTestId('breather-delta-instruction').props.children.startsWith(
+        NEXT_CHANGE_PREFIX
+      )
+    ).toBe(true);
     expect(getByTestId('breather-delta-instruction').props.children).not.toMatch(
       /Keep current weight/
     );
     await skipBreather();
 
     // Then the single Low Battery top work set.
-    expect(getByText('Squat • Work set 1 of 1')).toBeTruthy();
-    expect(getByText('5 reps × 70 kg')).toBeTruthy();
-    expect(getByText('Target: 5 clean reps')).toBeTruthy();
+    expect(getByText(workPill(1, 1))).toBeTruthy();
+    expect(getByText(formatRepsWeight(5, 70))).toBeTruthy();
+    expect(getByText(formatSetTargetLine(5))).toBeTruthy();
     expect(queryByText(/^Work set • Target:/)).toBeNull();
     expect(queryByText(/Empty bar • Target/)).toBeNull();
   });
@@ -168,10 +218,10 @@ describe('Low Battery warm-up flow', () => {
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
     await fireEvent.press(getByTestId('done-reps-button'));
-    expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
+    expect(getByText(warmupPill(2))).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
-    expect(getByText('Squat • Warm-up • Set 3 of 4')).toBeTruthy();
+    expect(getByText(warmupPill(3))).toBeTruthy();
 
     expect(getByTestId('bank-today-button')).toBeTruthy();
     await fireEvent.press(getByTestId('bank-today-button'));

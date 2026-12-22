@@ -13,6 +13,7 @@ import {
   REST_DURATION_MS,
   REST_EXTEND_STEP_MS,
   REST_MAX_DURATION_MS,
+  REST_SNACKS,
   REST_SNACK_INTERVAL_MS,
   shouldKeepRestCuePlayed,
   SINGLE_CUE_REARM_THRESHOLD_MS,
@@ -48,13 +49,9 @@ describe('Rest timer helpers', () => {
     expect(getRestSnackIndex(39_999)).toBe(1);
     expect(getRestSnackIndex(40_000)).toBe(2);
     expect(getRestSnackIndex(60_000)).toBe(0);
-    expect(getRestSnack(0)).toBe(
-      'Mobility snack: 3 deep bodyweight hip hinges'
-    );
-    expect(getRestSnack(20_000)).toBe('Bar check: Are collars locked?');
-    expect(getRestSnack(40_000)).toBe(
-      'Focus: Where are your eyes looking on rep 1?'
-    );
+    expect(getRestSnack(0)).toBe(REST_SNACKS[0]);
+    expect(getRestSnack(20_000)).toBe(REST_SNACKS[1]);
+    expect(getRestSnack(40_000)).toBe(REST_SNACKS[2]);
   });
 
   it('shows Rest Snacks only before the 00:30 single-cue window', () => {

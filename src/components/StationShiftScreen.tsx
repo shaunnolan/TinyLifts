@@ -3,9 +3,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import {
   buildStationShiftPlan,
   STATION_ENVIRONMENT_OPTIONS,
-  StationShiftStepKind,
 } from '../program/stationShift';
-import { formatWeightKg } from '../solver/plateSolver';
+import {
+  formatEmptyBarReadySubtext,
+  formatStationContextPill,
+} from '../copy/format';
+import { STATION_SHIFT_COPY } from '../copy/stationShiftCopy';
 import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { fontFamilies, radii, spacing, touchTargets } from '../theme/tokens';
@@ -17,14 +20,6 @@ import {
   StatusPill,
   SurfaceCard,
 } from './ui';
-
-const STEP_KIND_LABEL: Record<StationShiftStepKind, string> = {
-  unload: '− Unload',
-  adjust: '↕ Adjust',
-  setup: 'Setup',
-  load: '+ Load',
-  check: 'Check',
-};
 
 export function StationShiftScreen() {
   const { colors } = useTheme();
@@ -60,7 +55,7 @@ export function StationShiftScreen() {
   }
 
   const nextSubtext = plan.nextIsEmptyBar
-    ? `Bar is empty (${formatWeightKg(plan.toWeightKg)} kg) and ready.`
+    ? formatEmptyBarReadySubtext(plan.toWeightKg)
     : null;
 
   return (
@@ -79,7 +74,10 @@ export function StationShiftScreen() {
       <View style={styles.topRow}>
         <StatusPill
           testID="station-context-pill"
-          label={`Station shift • ${plan.fromLiftName} → ${plan.toLiftName}`}
+          label={formatStationContextPill(
+            plan.fromLiftName,
+            plan.toLiftName
+          )}
         />
         <CueModeToggle />
       </View>
@@ -88,7 +86,7 @@ export function StationShiftScreen() {
       <SurfaceCard compact>
         <View style={styles.envBlock}>
           <AppText variant="caption" color="secondary">
-            Environment
+            {STATION_SHIFT_COPY.environmentLabel}
           </AppText>
           <View style={styles.envRow}>
             {STATION_ENVIRONMENT_OPTIONS.map((option) => {
@@ -124,7 +122,7 @@ export function StationShiftScreen() {
                   </AppText>
                   {selected ? (
                     <AppText variant="caption" color="accent">
-                      ✓
+                      {STATION_SHIFT_COPY.checkmark}
                     </AppText>
                   ) : null}
                 </Pressable>
@@ -137,7 +135,7 @@ export function StationShiftScreen() {
       <SurfaceCard testID="transition-plan-banner">
         <View style={styles.directiveBlock}>
           <AppText variant="caption" color="secondary">
-            Transition plan
+            {STATION_SHIFT_COPY.transitionPlanLabel}
           </AppText>
           <AppText variant="body-lg" color="primary">
             {plan.directive}
@@ -173,7 +171,7 @@ export function StationShiftScreen() {
                   variant="body-sm"
                   color="secondary"
                 >
-                  {STEP_KIND_LABEL[step.kind]}
+                  {STATION_SHIFT_COPY.stepKindLabels[step.kind]}
                 </AppText>
                 <AppText variant="body-md" color="primary">
                   {step.text}

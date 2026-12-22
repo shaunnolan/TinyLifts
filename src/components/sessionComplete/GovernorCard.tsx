@@ -1,5 +1,9 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  GOVERNOR_COPY,
+  SESSION_COMPLETE_COPY,
+} from '../../copy/sessionCompleteCopy';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radii, spacing, touchTargets } from '../../theme/tokens';
 import { AppText } from '../ui';
@@ -29,17 +33,17 @@ export function GovernorCard({ enabled, onToggle }: GovernorCardProps) {
     >
       <View style={styles.headerRow}>
         <AppText variant="body-md" color="secondary">
-          🔒
+          {GOVERNOR_COPY.lockGlyph}
         </AppText>
         <AppText variant="body-md" color="primary" style={styles.title}>
-          1 safe bonus exercise (3 min max)
+          {GOVERNOR_COPY.title}
         </AppText>
       </View>
 
       <Pressable
         testID="governor-toggle"
         accessibilityRole="switch"
-        accessibilityLabel="Add 1 set of curls / hang"
+        accessibilityLabel={GOVERNOR_COPY.toggleLabel}
         accessibilityState={{ checked: enabled }}
         onPress={onToggle}
         style={({ pressed }) => [
@@ -53,7 +57,7 @@ export function GovernorCard({ enabled, onToggle }: GovernorCardProps) {
         ]}
       >
         <AppText variant="body-md" color={enabled ? 'primary' : 'secondary'}>
-          Add 1 set of curls / hang
+          {GOVERNOR_COPY.toggleLabel}
         </AppText>
         <View
           style={[
@@ -66,7 +70,7 @@ export function GovernorCard({ enabled, onToggle }: GovernorCardProps) {
         >
           {enabled ? (
             <AppText variant="caption" color="onAccent">
-              ✓
+              {SESSION_COMPLETE_COPY.checkmark}
             </AppText>
           ) : null}
         </View>
@@ -74,13 +78,12 @@ export function GovernorCard({ enabled, onToggle }: GovernorCardProps) {
 
       {enabled ? (
         <AppText testID="governor-active-note" variant="caption" color="accent">
-          1 bonus active • 3 min cap
+          {GOVERNOR_COPY.activeNote}
         </AppText>
       ) : null}
 
       <AppText variant="body-sm" color="secondary">
-        You killed it today. Saving that extra 10% of energy is how you protect
-        next session.
+        {GOVERNOR_COPY.explanation}
       </AppText>
     </View>
   );

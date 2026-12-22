@@ -1,5 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { LayoutAnimation, Pressable, StyleSheet, View } from 'react-native';
+import { formatRunwayPillLabel } from '../copy/format';
+import {
+  CHECKMARK,
+  RUNWAY_CHEVRON_COLLAPSED,
+  RUNWAY_CHEVRON_EXPANDED,
+} from '../copy/launchCopy';
 import { runwaySteps, useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { radii, spacing } from '../theme/tokens';
@@ -75,9 +81,7 @@ export function RunwayChecklist() {
     }
   };
 
-  const pillLabel = isComplete
-    ? `✓ Prep complete · ${completedCount}/${totalCount}`
-    : `Quick prep (optional) · ${completedCount}/${totalCount}`;
+  const pillLabel = formatRunwayPillLabel(completedCount, totalCount);
 
   return (
     <View style={styles.container}>
@@ -108,7 +112,9 @@ export function RunwayChecklist() {
           {pillLabel}
         </AppText>
         <AppText variant="body-sm" color="muted">
-          {runwayExpanded ? '▴' : '▾'}
+          {runwayExpanded
+            ? RUNWAY_CHEVRON_EXPANDED
+            : RUNWAY_CHEVRON_COLLAPSED}
         </AppText>
       </Pressable>
 
@@ -147,7 +153,7 @@ export function RunwayChecklist() {
                 </AppText>
                 {checked ? (
                   <AppText variant="body-sm" color="accent">
-                    ✓
+                    {CHECKMARK}
                   </AppText>
                 ) : null}
               </Pressable>

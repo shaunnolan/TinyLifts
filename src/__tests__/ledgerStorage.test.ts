@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  buildNextUp,
   DEFAULT_EFFORT_LEVEL,
   EMPTY_LIFETIME_LEDGER,
   LifetimeBankLedger,
@@ -56,7 +57,7 @@ const sampleLedger: LifetimeBankLedger = {
     note: 'Heavy but done',
     safeBonus: false,
     nextUpWorkoutId: 'B',
-    nextUpLabel: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
+    nextUpLabel: buildNextUp('stronglifts-5x5', 'A').label,
     bankedAt: '2026-01-01T10:00:00.000Z',
   },
   sessionHistory: [],
@@ -152,7 +153,7 @@ describe('Session store ledger + session log persistence', () => {
       effort: 'grind',
       note: 'Last rep was a grind',
       nextUpWorkoutId: 'B',
-      nextUpLabel: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
+      nextUpLabel: buildNextUp('stronglifts-5x5', 'A').label,
       completedSets: [
         { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
       ],
@@ -169,7 +170,9 @@ describe('Session store ledger + session log persistence', () => {
     expect(hydrated.sessionsBanked).toBe(1);
     expect(hydrated.lastSession?.effort).toBe('grind');
     expect(hydrated.lastSession?.note).toBe('Last rep was a grind');
-    expect(hydrated.lastSession?.nextUpLabel).toContain('Next up:');
+    expect(hydrated.lastSession?.nextUpLabel).toBe(
+      buildNextUp('stronglifts-5x5', 'A').label
+    );
     expect(hydrated.lastSession?.completedSets).toHaveLength(1);
     expect(hydrated.sessionHistory).toHaveLength(1);
   });
@@ -197,7 +200,7 @@ describe('Session store ledger + session log persistence', () => {
     expect(state.lastSession?.workoutId).toBe('B');
     expect(state.lastSession?.nextUpWorkoutId).toBe('A');
     expect(state.lastSession?.nextUpLabel).toBe(
-      'Next up: Workout A • Squat — Empty bar (5 reps × 20 kg)'
+      buildNextUp('stronglifts-5x5', 'B').label
     );
 
     resetStore();

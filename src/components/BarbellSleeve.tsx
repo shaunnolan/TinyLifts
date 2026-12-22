@@ -12,6 +12,15 @@ import {
   Stop,
   Text as SvgText,
 } from 'react-native-svg';
+import {
+  DELTA_SUBLINE_SEPARATOR,
+  formatAddPerSide,
+  formatBarbellSleeveAccessibilityLabel,
+  formatKeepOnBar,
+  formatRemovalBadgeLabel,
+  formatRemovePerSide,
+  formatSlideOff,
+} from '../copy/format';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { formatWeightKg, PlateLoadPlan } from '../solver/plateSolver';
 import { useTheme } from '../theme/ThemeProvider';
@@ -202,16 +211,12 @@ export function getPlateLabelFontSize(weightKg: number): number {
 export function buildDeltaSubline(plan: PlateLoadPlan): string | null {
   const parts: string[] = [];
   if (plan.sharedPrefix.length > 0) {
-    const kept = plan.sharedPrefix.map(formatWeightKg).join(' + ');
-    parts.push(`Keep the ${kept} kg on the bar`);
+    parts.push(formatKeepOnBar(plan.sharedPrefix));
   }
   if (plan.toRemove.length > 0) {
-    const unloadOrder = plan.toRemove
-      .map((weightKg) => `${formatWeightKg(weightKg)} kg`)
-      .join(', then ');
-    parts.push(`Slide off ${unloadOrder} (outermost first)`);
+    parts.push(formatSlideOff(plan.toRemove));
   }
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return parts.length > 0 ? parts.join(DELTA_SUBLINE_SEPARATOR) : null;
 }
 
 interface PlateVisual {
@@ -533,7 +538,7 @@ export function BarbellSleeve({
   };
 
   const renderRemovalBadge = (plate: PlateVisual) => {
-    const badgeLabel = `− ${formatWeightKg(plate.weightKg)}`;
+    const badgeLabel = formatRemovalBadgeLabel(plate.weightKg);
     const badgeWidth = Math.max(22, 10 + badgeLabel.length * 5.4);
     const badgeY = plate.y + plate.height + 2;
     const centerX = plate.x + plate.width / 2;
@@ -626,9 +631,10 @@ export function BarbellSleeve({
           colors={RIGHT_SLEEVE_COLORS[mode]}
           width="100%"
           height={svgHeight}
-          accessibilityLabel={`Barbell sleeve: ${plan.instruction}. ${formatWeightKg(
+          accessibilityLabel={formatBarbellSleeveAccessibilityLabel(
+            plan.instruction,
             plan.achievedWeightKg
-          )} kg loaded.`}
+          )}
         >
           <Defs>
             <LinearGradient id="plateSheen" x1="0" y1="0" x2="0" y2="1">
@@ -745,7 +751,7 @@ export function BarbellSleeve({
                 tabular
                 style={{ color: addBadgeTextColor }}
               >
-                {`+ ${formatWeightKg(addPerSide)} kg per side`}
+                {formatAddPerSide(addPerSide)}
               </AppText>
             </View>
           )}
@@ -765,7 +771,7 @@ export function BarbellSleeve({
                 tabular
                 style={{ color: removeBadgeTextColor }}
               >
-                {`- ${formatWeightKg(removePerSide)} kg per side`}
+                {formatRemovePerSide(removePerSide)}
               </AppText>
             </View>
           )}
