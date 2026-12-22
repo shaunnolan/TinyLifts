@@ -271,9 +271,10 @@ export function solvePlateLoading(request: PlateLoadRequest): PlateLoadPlan {
   );
   const mode: PlateLoadingMode = request.mode ?? 'workset';
   const available = normalizeAvailablePlates(request.availablePlatesKg);
-  const currentStack = normalizeStack(request.currentPlatesPerSideKg).sort(
-    (a, b) => b - a
-  );
+  // Preserve the exact physical inner -> outer order already on the bar.
+  // Descending (heaviest-inside) ordering only comes from a clean load or an
+  // explicit workset rebuild, never from re-sorting kept plates.
+  const currentStack = normalizeStack(request.currentPlatesPerSideKg);
 
   const requestedSideWeight = Math.max(
     0,

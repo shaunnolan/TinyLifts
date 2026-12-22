@@ -123,7 +123,20 @@ describe('Low Battery warm-up flow', () => {
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
       '+ 5 kg per side'
     );
-    expect(getByTestId('sleeve-instruction')).toHaveTextContent(/^Keep the /);
+    expect(getByTestId('sleeve-instruction')).toHaveTextContent(
+      'Keep the 5 + 2.5 + 5 + 2.5 kg on the bar'
+    );
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([
+      5,
+      2.5,
+      5,
+      2.5,
+    ]);
+    expect(textContent(getByTestId('plate-label-keep-0'))).toBe('5');
+    expect(textContent(getByTestId('plate-label-keep-1'))).toBe('2.5');
+    expect(textContent(getByTestId('plate-label-keep-2'))).toBe('5');
+    expect(textContent(getByTestId('plate-label-keep-3'))).toBe('2.5');
+    expect(textContent(getByTestId('plate-label-add-4'))).toBe('5');
     expect(getByTestId('bank-today-button')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));

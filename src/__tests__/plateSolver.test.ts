@@ -96,6 +96,48 @@ describe('LIFO plate solver', () => {
     );
   });
 
+  it('preserves the physical inner-to-outer order of kept warm-up plates', () => {
+    const set3 = solvePlateLoading({
+      targetWeightKg: 50,
+      currentPlatesPerSideKg: [5, 2.5],
+      mode: 'warmup',
+    });
+    expect(set3.currentPlatesPerSideKg).toEqual([5, 2.5]);
+    expect(set3.targetPlatesPerSideKg).toEqual([5, 2.5, 5, 2.5]);
+    expect(set3.sharedPrefix).toEqual([5, 2.5]);
+    expect(set3.toRemove).toEqual([]);
+    expect(set3.toAdd).toEqual([5, 2.5]);
+
+    const set4 = solvePlateLoading({
+      targetWeightKg: 60,
+      currentPlatesPerSideKg: [5, 2.5, 5, 2.5],
+      mode: 'warmup',
+    });
+    expect(set4.currentPlatesPerSideKg).toEqual([5, 2.5, 5, 2.5]);
+    expect(set4.targetPlatesPerSideKg).toEqual([5, 2.5, 5, 2.5, 5]);
+    expect(set4.sharedPrefix).toEqual([5, 2.5, 5, 2.5]);
+    expect(set4.toRemove).toEqual([]);
+    expect(set4.toAdd).toEqual([5]);
+    expect(set4.instruction).toBe(
+      '+ 5 kg per side (keep the 5 + 2.5 + 5 + 2.5 kg on the bar)'
+    );
+  });
+
+  it('sorts heaviest-inside only for clean loads and workset rebuilds', () => {
+    const emptyBar = solvePlateLoading({ targetWeightKg: 35 });
+    expect(emptyBar.targetPlatesPerSideKg).toEqual([5, 2.5]);
+
+    const rebuild = solvePlateLoading({
+      targetWeightKg: 35,
+      currentPlatesPerSideKg: [2.5, 5],
+      mode: 'workset',
+    });
+    expect(rebuild.targetPlatesPerSideKg).toEqual([5, 2.5]);
+    expect(rebuild.sharedPrefix).toEqual([]);
+    expect(rebuild.toRemove).toEqual([5, 2.5]);
+    expect(rebuild.toAdd).toEqual([5, 2.5]);
+  });
+
   it('removes only outer plates when the shared prefix is sufficient', () => {
     const plan = solvePlateLoading({
       targetWeightKg: 60,
@@ -176,6 +218,11 @@ describe('LIFO plate solver', () => {
       sharedPrefix: [20, 5],
       toRemove: [],
       toAdd: [],
+    });
+    expect(diffPlateStacks([5, 2.5, 5, 2.5], [5, 2.5, 5, 2.5, 5])).toEqual({
+      sharedPrefix: [5, 2.5, 5, 2.5],
+      toRemove: [],
+      toAdd: [5],
     });
   });
 
