@@ -35,8 +35,8 @@ export const PLATE_OUTLINE_WIDTH = 1;
 export const HARDWARE_OUTLINE_WIDTH = HARDWARE_STROKE_WIDTH;
 
 export const BUMPER_PLATE_HEIGHT = 92;
-export const COMPACT_PLATE_HEIGHT = 50;
-export const BUMPER_PLATE_WIDTH = 26;
+export const COMPACT_PLATE_HEIGHT = 56;
+export const BUMPER_PLATE_WIDTH = 24;
 export const COMPACT_PLATE_WIDTH = 24;
 export const PLATE_CORNER_RADIUS = 3;
 export const COMPACT_PLATE_CORNER_RADIUS = 2.5;
@@ -53,7 +53,7 @@ const DELTA_OUTLINE_PADDING = 3;
 const BADGE_HEIGHT = 11;
 const ARROW_FONT_SIZE = 13;
 const BADGE_FONT_SIZE = 9.5;
-const FALLBACK_LABEL_FONT_SIZE = 11;
+const FALLBACK_LABEL_FONT_SIZE = 13.5;
 
 const GEOMETRY = EMPTY_BAR_SLEEVE_GEOMETRY;
 const VIEWBOX_WIDTH = GEOMETRY.viewBoxWidth;
@@ -155,7 +155,7 @@ export function isBumperPlate(weightKg: number): boolean {
   return weightKg >= 10;
 }
 
-/** Two-tier plate geometry: 26x92 bumpers and 24x50 compact change plates. */
+/** Two-tier plate geometry: uniform 24-unit width, 92 / 56 unit heights. */
 export function computePlateWidth(weightKg: number): number {
   return isBumperPlate(weightKg) ? BUMPER_PLATE_WIDTH : COMPACT_PLATE_WIDTH;
 }
@@ -175,15 +175,15 @@ export function getPlateCornerRadius(weightKg: number): number {
 export function getPlateLabelFontSize(weightKg: number): number {
   switch (formatWeightKg(weightKg)) {
     case '2.5':
-      return 9.5;
+      return 10.5;
     case '1.25':
-      return 8.5;
+      return 9;
     case '25':
     case '20':
     case '15':
     case '10':
     case '5':
-      return 11;
+      return 13.5;
     default:
       return FALLBACK_LABEL_FONT_SIZE;
   }

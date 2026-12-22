@@ -169,20 +169,20 @@ describe('BarbellSleeve', () => {
     expect([5, 2.5, 1.25].map(computePlateHeight)).toEqual(
       [5, 2.5, 1.25].map(() => COMPACT_PLATE_HEIGHT)
     );
-    expect(BUMPER_PLATE_WIDTH).toBe(26);
+    expect(BUMPER_PLATE_WIDTH).toBe(24);
     expect(BUMPER_PLATE_HEIGHT).toBe(92);
     expect(COMPACT_PLATE_WIDTH).toBe(24);
-    expect(COMPACT_PLATE_HEIGHT).toBe(50);
+    expect(COMPACT_PLATE_HEIGHT).toBe(56);
     expect(PLATE_GAP).toBe(1.5);
     expect(OPEN_SLEEVE_PROTRUSION).toBe(20);
 
-    expect(Number(bumper20A.props.width)).toBe(26);
+    expect(Number(bumper20A.props.width)).toBe(24);
     expect(Number(bumper20A.props.height)).toBe(92);
     expect(Number(bumper20A.props.y)).toBe(14);
     expect(Number(bumper20A.props.rx)).toBe(3);
     expect(Number(compact5.props.width)).toBe(24);
-    expect(Number(compact5.props.height)).toBe(50);
-    expect(Number(compact5.props.y)).toBe(35);
+    expect(Number(compact5.props.height)).toBe(56);
+    expect(Number(compact5.props.y)).toBe(32);
     expect(Number(compact5.props.rx)).toBe(2.5);
     expect(Number(getPlateCornerRadius(20))).toBe(PLATE_CORNER_RADIUS);
     expect(Number(getPlateCornerRadius(2.5))).toBe(
@@ -204,7 +204,7 @@ describe('BarbellSleeve', () => {
     ).toBeCloseTo(1.5, 3);
   });
 
-  it('renders Figtree bold tabular labels at 11 / 9.5 / 8.5px centered at y=60', async () => {
+  it('renders Figtree bold tabular labels at 13.5 / 10.5 / 9px centered at y=60', async () => {
     const plan = solvePlateLoading({
       targetWeightKg: 62.5,
       currentPlatesPerSideKg: [],
@@ -227,12 +227,12 @@ describe('BarbellSleeve', () => {
       expect(firstNumber(label.props.y)).toBe(60);
       expect(label.props.font.fontFeatureSettings).toContain('tnum');
     }
-    expect(Number(bumperLabel.props.font.fontSize)).toBe(11);
-    expect(Number(compactLabel.props.font.fontSize)).toBe(8.5);
-    expect(getPlateLabelFontSize(25)).toBe(11);
-    expect(getPlateLabelFontSize(5)).toBe(11);
-    expect(getPlateLabelFontSize(2.5)).toBe(9.5);
-    expect(getPlateLabelFontSize(1.25)).toBe(8.5);
+    expect(Number(bumperLabel.props.font.fontSize)).toBe(13.5);
+    expect(Number(compactLabel.props.font.fontSize)).toBe(9);
+    expect(getPlateLabelFontSize(25)).toBe(13.5);
+    expect(getPlateLabelFontSize(5)).toBe(13.5);
+    expect(getPlateLabelFontSize(2.5)).toBe(10.5);
+    expect(getPlateLabelFontSize(1.25)).toBe(9);
   });
 
   it.each([
@@ -450,7 +450,7 @@ describe('BarbellSleeve', () => {
     expect(wideSleeveEnd - wideOutermostEnd).toBeCloseTo(20, 3);
     expect(five.getByTestId('barbell-svg').props.vbWidth).toBe(320);
     expect(five.getByTestId('barbell-svg').props.vbHeight).toBe(120);
-    expect(Number(five.getByTestId('plate-rect-keep-0').props.width)).toBe(26);
+    expect(Number(five.getByTestId('plate-rect-keep-0').props.width)).toBe(24);
     expect(Number(five.getByTestId('plate-rect-keep-4').props.width)).toBe(24);
   });
 
@@ -463,7 +463,48 @@ describe('BarbellSleeve', () => {
     expect(light.getByTestId('barbell-svg').props.vbHeight).toBe(120);
     expect(
       Number(light.getByTestId('plate-rect-add-0').props.width)
-    ).toBe(26);
+    ).toBe(24);
+  });
+
+  it('fits all seven plates in a 293-unit assembly with larger compact labels', async () => {
+    const allSeven = [25, 20, 15, 10, 5, 2.5, 1.25];
+    const plan = solvePlateLoading({
+      targetWeightKg: 20 + 78.75 * 2,
+      currentPlatesPerSideKg: allSeven,
+      availablePlatesKg: allSeven,
+      mode: 'warmup',
+    });
+    const { getByTestId } = await renderSleeve(plan, 'light', {
+      reduceMotion: true,
+    });
+
+    const shaft = getByTestId('barbell-shaft');
+    const sleeve = getByTestId('barbell-sleeve');
+    const assemblyWidth =
+      Number(sleeve.props.x) +
+      Number(sleeve.props.width) -
+      Number(shaft.props.x);
+    expect(assemblyWidth).toBeCloseTo(293, 3);
+
+    const lastPlate = getByTestId('plate-rect-keep-6');
+    expect(Number(lastPlate.props.width)).toBe(24);
+    expect(Number(lastPlate.props.height)).toBe(56);
+    expect(Number(lastPlate.props.y)).toBe(32);
+    const sleeveEnd =
+      Number(sleeve.props.x) + Number(sleeve.props.width);
+    expect(
+      sleeveEnd -
+        (Number(lastPlate.props.x) + Number(lastPlate.props.width))
+    ).toBeCloseTo(20, 3);
+
+    expect(
+      Number(getByTestId('plate-label-keep-5').props.font.fontSize)
+    ).toBe(10.5);
+    expect(textContent(getByTestId('plate-label-keep-5'))).toBe('2.5');
+    expect(
+      Number(getByTestId('plate-label-keep-6').props.font.fontSize)
+    ).toBe(9);
+    expect(textContent(getByTestId('plate-label-keep-6'))).toBe('1.25');
   });
 
   it('renders the nearest-achievable rounding note', async () => {
