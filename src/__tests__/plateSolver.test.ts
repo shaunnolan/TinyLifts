@@ -7,6 +7,7 @@ import {
   formatKeepOnBar,
   formatKeptPlatesClause,
   formatRemovalBadgeLabel,
+  formatRemovePill,
   formatRemovePerSide,
   formatRoundedWeightNote,
   formatSlideOff,
@@ -407,6 +408,7 @@ describe('Plate copy formatting', () => {
     ).toContain(DELTA_SUBLINE_SEPARATOR);
 
     expect(formatRemovalBadgeLabel(10).startsWith('− ')).toBe(true);
+    expect(formatRemovePill(10).startsWith('− ')).toBe(true);
     expect(formatRemovePerSide(10).startsWith('- ')).toBe(true);
     expect(
       formatBarbellSleeveAccessibilityLabel(formatAddPerSide(5), 70)

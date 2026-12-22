@@ -29,6 +29,11 @@ export function formatRemovePerSide(weightKg: number): string {
   return `- ${formatWeightKg(weightKg)} kg per side`;
 }
 
+/** Summary pill copy uses a true minus sign (U+2212). */
+export function formatRemovePill(weightKg: number): string {
+  return `− ${formatWeightKg(weightKg)} kg per side`;
+}
+
 export function formatSwapPerSide(removeKg: number, addKg: number): string {
   return `- ${formatWeightKg(removeKg)} kg, + ${formatWeightKg(addKg)} kg per side`;
 }

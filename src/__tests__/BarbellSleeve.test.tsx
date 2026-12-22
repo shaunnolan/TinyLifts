@@ -10,11 +10,11 @@ import {
   formatAddPerSide,
   formatBarbellSleeveAccessibilityLabel,
   formatKeepOnBar,
-  formatRemovalBadgeLabel,
-  formatRemovePerSide,
+  formatRemovePill,
   formatRoundedWeightNote,
   formatSlideOff,
 } from '../copy/format';
+import { formatWeightKg } from '../copy/weight';
 import {
   ADD_PLATE_SLIDE_DISTANCE,
   BarbellSleeve,
@@ -114,6 +114,10 @@ function textContent(node: { props?: Record<string, any> }): string {
     return textContent(children as { props?: Record<string, any> });
   }
   return '';
+}
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 function groupTranslateX(node: { props?: Record<string, any> }): number {
@@ -258,14 +262,15 @@ describe('BarbellSleeve', () => {
       });
 
     expect(getByTestId('sleeve-instruction')).toHaveTextContent(
-      `${formatKeepOnBar([20])}${DELTA_SUBLINE_SEPARATOR}${formatSlideOff([10])}`
+      `${formatSlideOff([10])}${DELTA_SUBLINE_SEPARATOR}${lowerFirst(
+        formatKeepOnBar([20])
+      )}`
     );
     expect(getByTestId('delta-badge-remove')).toHaveTextContent(
-      formatRemovePerSide(10)
+      formatRemovePill(10)
     );
-    expect(textContent(getByTestId('plate-badge-remove-1'))).toBe(
-      formatRemovalBadgeLabel(10)
-    );
+    expect(queryByTestId('plate-badge-remove-1')).toBeNull();
+    expect(queryAllByTestId(/^plate-badge-(bg-)?remove-/)).toHaveLength(0);
     expect(queryByTestId('plate-arrow-remove-1')).toBeNull();
     expect(queryAllByTestId(/^plate-arrow-remove-/)).toHaveLength(0);
     expect(queryByTestId('delta-add-arrow')).toBeNull();
@@ -462,7 +467,7 @@ describe('BarbellSleeve', () => {
     expect(getByTestId('plate-group').props.filter).toBe('plateShadow');
   });
 
-  it('decouples delta states from weight fill colors', async () => {
+  it('renders only the target stack on swaps with removal-before-add pills and an inward arrow', async () => {
     const plan = solvePlateLoading({
       targetWeightKg: 75,
       currentPlatesPerSideKg: [20, 10, 5],
@@ -476,12 +481,10 @@ describe('BarbellSleeve', () => {
       reduceMotion: true,
     });
 
-    // Kept 20 kg remains blue, removed 10 kg remains green, added 5 kg remains white.
+    // Target state only: kept 20 kg remains blue, added 5 + 2.5 kg remain
+    // white/charcoal; outgoing 10 + 5 kg are not drawn as ghosts on a swap.
     expect(resolvedColor(getByTestId('plate-rect-keep-0').props.fill)).toBe(
       processColor('#2563EB')
-    );
-    expect(resolvedColor(getByTestId('plate-rect-remove-1').props.fill)).toBe(
-      processColor('#2E7D5A')
     );
     expect(resolvedColor(getByTestId('plate-rect-add-1').props.fill)).toBe(
       processColor('#F4F6F8')
@@ -489,17 +492,21 @@ describe('BarbellSleeve', () => {
     expect(resolvedColor(getByTestId('plate-rect-add-2').props.fill)).toBe(
       processColor('#334155')
     );
+    expect(queryByTestId('plate-rect-remove-1')).toBeNull();
+    expect(queryByTestId('plate-rect-remove-2')).toBeNull();
+    expect(queryByTestId('plate-outline-remove-1')).toBeNull();
+    expect(queryByTestId('plate-outline-remove-2')).toBeNull();
+    expect(
+      queryAllByTestId(/^plate-(rect|label|outline|badge|badge-bg)-remove-/)
+    ).toHaveLength(0);
 
-    // Kept and added plates are full opacity; removed plates are ~55%.
+    // Kept and added plates are full opacity.
     expect(numericValue(getByTestId('plate-rect-keep-0').props.opacity)).toBe(
       1
     );
     expect(numericValue(getByTestId('plate-rect-add-1').props.opacity)).toBe(
       1
     );
-    expect(
-      numericValue(getByTestId('plate-rect-remove-1').props.opacity)
-    ).toBeCloseTo(0.55, 1);
 
     // Added plates keep their crisp 1px hue-matched identity stroke; no green
     // per-plate halo or per-plate badge/underline is drawn.
@@ -514,38 +521,39 @@ describe('BarbellSleeve', () => {
       expect(queryByTestId(`plate-badge-add-${index}`)).toBeNull();
       expect(queryByTestId(`plate-badge-bg-add-${index}`)).toBeNull();
       expect(queryByTestId(`plate-arrow-add-${index}`)).toBeNull();
-      expect(numericValue(getByTestId(`plate-label-add-${index}`).props.opacity)).toBe(
-        1
-      );
+      expect(
+        numericValue(getByTestId(`plate-label-add-${index}`).props.opacity)
+      ).toBe(1);
     }
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
       formatAddPerSide(7.5)
     );
     expect(getAllByTestId('delta-badge-add')).toHaveLength(1);
     expect(getByTestId('delta-badge-remove')).toHaveTextContent(
-      formatRemovePerSide(15)
+      formatRemovePill(15)
     );
     expect(getAllByTestId('delta-badge-remove')).toHaveLength(1);
+    expect(
+      getAllByTestId(/^delta-badge-(add|remove)$/).map(
+        (badge) => badge.props.testID
+      )
+    ).toEqual(['delta-badge-remove', 'delta-badge-add']);
 
-    // The swap adds 5 + 2.5 kg but removes outward past them, so the single
-    // directional arrow points outward from the shifted removed 5 kg plate.
-    expect(queryByTestId('delta-add-arrow')).toBeNull();
-    expect(queryByTestId('delta-add-cue')).toBeNull();
+    // Swaps show the emerald inward arrow over the target stub.
+    expect(queryByTestId('delta-remove-arrow')).toBeNull();
     expect(queryAllByTestId(/^plate-arrow-remove-/)).toHaveLength(0);
-    const arrow = getByTestId('delta-remove-arrow');
-    expect(collectText(arrow)).toBe('');
-    expect(getAllByTestId('delta-remove-arrow')).toHaveLength(1);
-    expectVectorArrow(arrow, '#EF4444');
-    expectVectorArrow(getByTestId('delta-remove-arrow-shaft'), '#EF4444');
-    expectVectorArrow(getByTestId('delta-remove-arrow-head'), '#EF4444');
-    expectRemoveArrowGeometry(getByTestId, 'plate-rect-remove-2');
+    expect(getAllByTestId('delta-add-arrow')).toHaveLength(1);
+    expectVectorArrow(getByTestId('delta-add-arrow'), '#10B981');
+    expectVectorArrow(getByTestId('delta-add-arrow-shaft'), '#10B981');
+    expectVectorArrow(getByTestId('delta-add-arrow-head'), '#10B981');
+    expectAddArrowGeometry(getByTestId, 'plate-rect-add-2');
     expect(collectText(getByTestId('barbell-svg'))).not.toMatch(/[←→]/);
 
-    const dashed = getByTestId('plate-outline-remove-1');
-    expect([null, 'none']).toContain(dashed.props.fill);
-    expect(resolvedColor(dashed.props.stroke)).toBe(processColor('#EF4444'));
-    expect(Number(dashed.props.strokeWidth)).toBe(1.5);
-    expect(dashed.props.strokeDasharray).toBeTruthy();
+    expect(getByTestId('sleeve-instruction')).toHaveTextContent(
+      `${formatSlideOff([5, 10])}${DELTA_SUBLINE_SEPARATOR}${lowerFirst(
+        formatKeepOnBar([20])
+      )}`
+    );
   });
 
   it('seats added plates flush and shifts removed plates right of their seated positions', async () => {
@@ -872,10 +880,111 @@ describe('BarbellSleeve', () => {
     expect(resolvedColor(dashed.props.stroke)).toBe(processColor('#EF4444'));
     expect(Number(dashed.props.strokeWidth)).toBe(1.5);
     expect(dashed.props.strokeDasharray).toBeTruthy();
-    expect(textContent(getByTestId('plate-badge-remove-1'))).toBe(
-      formatRemovalBadgeLabel(10)
+    expect(queryByTestId('plate-badge-remove-1')).toBeNull();
+    expect(queryAllByTestId(/^plate-badge-(bg-)?remove-/)).toHaveLength(0);
+
+    const removedRect = getByTestId('plate-rect-remove-1');
+    expect(numericValue(removedRect.props.opacity)).toBeCloseTo(0.55, 2);
+    const removedLabel = getByTestId('plate-label-remove-1');
+    expect(textContent(removedLabel)).toBe(formatWeightKg(10));
+    expect(numericValue(removedLabel.props.opacity)).toBe(1);
+    const sleeve = getByTestId('barbell-sleeve');
+    const sleeveEnd = Number(sleeve.props.x) + Number(sleeve.props.width);
+    expect(sleeveEnd - shiftedOuter).toBeCloseTo(
+      OPEN_SLEEVE_PROTRUSION,
+      3
     );
   });
+
+  it.each([
+    ['70 kg to 60 kg', 60, [20, 5]],
+    ['70 kg to 20 kg empty bar', 20, [20, 5]],
+  ] as const)(
+    'renders pure removal %s with shifted dashed plates, legible labels, and a centered outward arrow',
+    async (_label, targetWeightKg, currentPlatesPerSideKg) => {
+      const plan = solvePlateLoading({
+        targetWeightKg,
+        currentPlatesPerSideKg: [...currentPlatesPerSideKg],
+      });
+      const {
+        getByTestId,
+        queryByTestId,
+        queryAllByTestId,
+      } = await renderSleeve(plan, 'light', { reduceMotion: true });
+
+      expect(queryByTestId('delta-add-arrow')).toBeNull();
+      expect(getByTestId('delta-remove-arrow')).toBeTruthy();
+      expect(queryByTestId('delta-add-cue')).toBeNull();
+      expect(queryAllByTestId(/^plate-badge-(bg-)?remove-/)).toHaveLength(0);
+      expect(queryAllByTestId(/^plate-arrow-remove-/)).toHaveLength(0);
+
+      const sharedCount = plan.sharedPrefix.length;
+      for (let index = 0; index < sharedCount; index += 1) {
+        const rect = getByTestId(`plate-rect-keep-${index}`);
+        expect(numericValue(rect.props.opacity)).toBe(1);
+        expect(
+          textContent(getByTestId(`plate-label-keep-${index}`))
+        ).toBe(formatWeightKg(plan.currentPlatesPerSideKg[index]));
+      }
+
+      for (
+        let index = sharedCount;
+        index < plan.currentPlatesPerSideKg.length;
+        index += 1
+      ) {
+        const rect = getByTestId(`plate-rect-remove-${index}`);
+        expect(numericValue(rect.props.opacity)).toBeCloseTo(0.55, 2);
+        expect(
+          groupTranslateX(getByTestId(`plate-group-remove-${index}`))
+        ).toBeCloseTo(REMOVE_PLATE_OFFSET, 3);
+        const label = getByTestId(`plate-label-remove-${index}`);
+        expect(textContent(label)).toBe(
+          formatWeightKg(plan.currentPlatesPerSideKg[index])
+        );
+        expect(numericValue(label.props.opacity)).toBe(1);
+        const outline = getByTestId(`plate-outline-remove-${index}`);
+        expect(Number(outline.props.strokeWidth)).toBe(1.5);
+        expect(resolvedColor(outline.props.stroke)).toBe(
+          processColor('#EF4444')
+        );
+      }
+      expect(
+        queryAllByTestId(/^plate-rect-remove-/)
+      ).toHaveLength(
+        plan.currentPlatesPerSideKg.length - sharedCount
+      );
+
+      const outermostRemovedIndex =
+        plan.currentPlatesPerSideKg.length - 1;
+      const outermostRemoved = getByTestId(
+        `plate-rect-remove-${outermostRemovedIndex}`
+      );
+      const shiftedOuter =
+        Number(outermostRemoved.props.x) +
+        Number(outermostRemoved.props.width) +
+        REMOVE_PLATE_OFFSET;
+      const sleeve = getByTestId('barbell-sleeve');
+      const sleeveEnd =
+        Number(sleeve.props.x) + Number(sleeve.props.width);
+      expect(sleeveEnd - shiftedOuter).toBeCloseTo(20, 3);
+      expect(getByTestId('delta-remove-arrow-shaft').props.d).toBe(
+        `M ${shiftedOuter + 3} 40 H ${shiftedOuter + 17}`
+      );
+      expect(getByTestId('delta-remove-arrow-head').props.d).toBe(
+        `M ${shiftedOuter + 11.5} 34.5 L ${shiftedOuter + 17} 40 L ${
+          shiftedOuter + 11.5
+        } 45.5`
+      );
+
+      expect(getByTestId('delta-badge-remove')).toHaveTextContent(
+        formatRemovePill(plan.removePerSideKg)
+      );
+      expect(queryByTestId('delta-badge-add')).toBeNull();
+      expect(getByTestId('sleeve-instruction').props.children).toBe(
+        buildDeltaSubline(plan)
+      );
+    }
+  );
 
   it('omits both delta arrows for unchanged loaded and empty bars', async () => {
     const loadedPlan = solvePlateLoading({
@@ -956,9 +1065,36 @@ describe('BarbellSleeve', () => {
       currentPlatesPerSideKg: [20, 10, 5],
     });
     expect(buildDeltaSubline(swap)).toBe(
-      `${formatKeepOnBar([20])}${DELTA_SUBLINE_SEPARATOR}${formatSlideOff([
-        5, 10,
-      ])}`
+      `${formatSlideOff([5, 10])}${DELTA_SUBLINE_SEPARATOR}${lowerFirst(
+        formatKeepOnBar([20])
+      )}`
+    );
+
+    const swapWithoutKept = solvePlateLoading({
+      targetWeightKg: 50,
+      currentPlatesPerSideKg: [5, 2.5],
+      mode: 'warmup',
+    });
+    expect(buildDeltaSubline(swapWithoutKept)).toBe(
+      formatSlideOff([2.5, 5])
+    );
+
+    const pureRemovalWithKept = solvePlateLoading({
+      targetWeightKg: 60,
+      currentPlatesPerSideKg: [20, 5],
+    });
+    expect(buildDeltaSubline(pureRemovalWithKept)).toBe(
+      `${formatSlideOff([5])}${DELTA_SUBLINE_SEPARATOR}${lowerFirst(
+        formatKeepOnBar([20])
+      )}`
+    );
+
+    const pureRemovalToEmpty = solvePlateLoading({
+      targetWeightKg: 20,
+      currentPlatesPerSideKg: [20, 5],
+    });
+    expect(buildDeltaSubline(pureRemovalToEmpty)).toBe(
+      formatSlideOff([5, 20])
     );
 
     const emptyUnchanged = solvePlateLoading({

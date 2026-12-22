@@ -17,8 +17,7 @@ import {
   formatAddPerSide,
   formatBarbellSleeveAccessibilityLabel,
   formatKeepOnBar,
-  formatRemovalBadgeLabel,
-  formatRemovePerSide,
+  formatRemovePill,
   formatSlideOff,
 } from '../copy/format';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -65,8 +64,6 @@ export const DELTA_ARROW_REMOVE_COLOR = '#EF4444';
 const REMOVE_OUTLINE_COLOR = DELTA_ARROW_REMOVE_COLOR;
 const REMOVE_PLATE_OPACITY = 0.55;
 const DELTA_OUTLINE_PADDING = 3;
-const BADGE_HEIGHT = 11;
-const BADGE_FONT_SIZE = 9.5;
 const FALLBACK_LABEL_FONT_SIZE = 13.5;
 
 const GEOMETRY = EMPTY_BAR_SLEEVE_GEOMETRY;
@@ -209,14 +206,20 @@ export function getPlateLabelFontSize(weightKg: number): number {
  * unload order); returns null for simple adds and empty unchanged bars.
  */
 export function buildDeltaSubline(plan: PlateLoadPlan): string | null {
-  const parts: string[] = [];
-  if (plan.sharedPrefix.length > 0) {
-    parts.push(formatKeepOnBar(plan.sharedPrefix));
-  }
+  const keptNote =
+    plan.sharedPrefix.length > 0
+      ? formatKeepOnBar(plan.sharedPrefix)
+      : null;
   if (plan.toRemove.length > 0) {
-    parts.push(formatSlideOff(plan.toRemove));
+    const slideOff = formatSlideOff(plan.toRemove);
+    if (keptNote) {
+      const lowerKeptNote =
+        keptNote.charAt(0).toLowerCase() + keptNote.slice(1);
+      return `${slideOff}${DELTA_SUBLINE_SEPARATOR}${lowerKeptNote}`;
+    }
+    return slideOff;
   }
-  return parts.length > 0 ? parts.join(DELTA_SUBLINE_SEPARATOR) : null;
+  return keptNote;
 }
 
 interface PlateVisual {
@@ -279,6 +282,7 @@ export function BarbellSleeve({
   const settle = useRef(new Animated.Value(1)).current;
 
   const sharedCount = plan.sharedPrefix.length;
+  const isSwap = plan.toRemove.length > 0 && plan.toAdd.length > 0;
 
   const loadedGeometry = useMemo(() => {
     const targetRelative = relativeStack(plan.targetPlatesPerSideKg);
@@ -287,11 +291,13 @@ export function BarbellSleeve({
       (max, plate) => Math.max(max, plate.x + plate.width),
       0
     );
-    const currentFurthest = currentRelative.reduce((max, plate) => {
-      const offset =
-        plate.indexInStack >= sharedCount ? REMOVE_PLATE_OFFSET : 0;
-      return Math.max(max, plate.x + plate.width + offset);
-    }, 0);
+    const currentFurthest = isSwap
+      ? 0
+      : currentRelative.reduce((max, plate) => {
+          const offset =
+            plate.indexInStack >= sharedCount ? REMOVE_PLATE_OFFSET : 0;
+          return Math.max(max, plate.x + plate.width + offset);
+        }, 0);
     const furthestEnd = Math.max(targetFurthest, currentFurthest);
     const sleeveWidth =
       furthestEnd > 0
@@ -309,6 +315,7 @@ export function BarbellSleeve({
     plan.currentPlatesPerSideKg,
     plan.targetPlatesPerSideKg,
     sharedCount,
+    isSwap,
   ]);
 
   const plateStartX =
@@ -537,45 +544,6 @@ export function BarbellSleeve({
     );
   };
 
-  const renderRemovalBadge = (plate: PlateVisual) => {
-    const badgeLabel = formatRemovalBadgeLabel(plate.weightKg);
-    const badgeWidth = Math.max(22, 10 + badgeLabel.length * 5.4);
-    const badgeY = plate.y + plate.height + 2;
-    const centerX = plate.x + plate.width / 2;
-    const badgeX = centerX - badgeWidth / 2;
-
-    return (
-      <AnimatedG
-        key={`${transitionKey}-remove-badge-${plate.indexInStack}`}
-        translateX={removedTranslateX}
-      >
-        <Rect
-          testID={`plate-badge-bg-remove-${plate.indexInStack}`}
-          x={badgeX}
-          y={badgeY}
-          width={badgeWidth}
-          height={BADGE_HEIGHT}
-          rx={BADGE_HEIGHT / 2}
-          fill={REMOVE_OUTLINE_COLOR}
-          opacity={1}
-        />
-        <SvgText
-          testID={`plate-badge-remove-${plate.indexInStack}`}
-          x={centerX}
-          y={badgeY + BADGE_HEIGHT - 2.4}
-          fontFamily={fontFamilies.bold}
-          fontSize={BADGE_FONT_SIZE}
-          fontWeight="700"
-          textAnchor="middle"
-          fill="#FFFFFF"
-          opacity={1}
-        >
-          {badgeLabel}
-        </SvgText>
-      </AnimatedG>
-    );
-  };
-
   const targetOuterRightX =
     targetLayout.length > 0
       ? targetLayout[targetLayout.length - 1].x +
@@ -590,11 +558,7 @@ export function BarbellSleeve({
   const hasAddedPlates = addedPlates.length > 0;
   const hasRemovedPlates = removedPlates.length > 0;
   const showDeltaArrow = hasAddedPlates || hasRemovedPlates;
-  const arrowKind: 'add' | 'remove' =
-    hasAddedPlates &&
-    (!hasRemovedPlates || targetOuterRightX >= removedOuterRightX)
-      ? 'add'
-      : 'remove';
+  const arrowKind: 'add' | 'remove' = hasAddedPlates ? 'add' : 'remove';
   const arrowOuterRightX =
     arrowKind === 'add' ? targetOuterRightX : removedOuterRightX;
   const arrowShaftPath =
@@ -657,16 +621,17 @@ export function BarbellSleeve({
 
           <G testID="plate-group" filter="url(#plateShadow)">
             {keptPlates.map((plate) => renderPlateGroup('keep', plate))}
-            {removedPlates.map((plate) => renderPlateGroup('remove', plate))}
+            {!isSwap
+              ? removedPlates.map((plate) =>
+                  renderPlateGroup('remove', plate)
+                )
+              : null}
             {addedPlates.map((plate) => renderPlateGroup('add', plate))}
           </G>
 
-          {removedPlates.map((plate) =>
-            renderRemovalOutline(plate)
-          )}
-          {removedPlates.map((plate) =>
-            renderRemovalBadge(plate)
-          )}
+          {!isSwap
+            ? removedPlates.map((plate) => renderRemovalOutline(plate))
+            : null}
 
           {showDeltaArrow ? (
             arrowKind === 'add' ? (
@@ -733,7 +698,27 @@ export function BarbellSleeve({
       </View>
 
       {(addPerSide > 0 || removePerSide > 0) && (
-        <View style={styles.deltaBadges}>
+        <View testID="delta-badges" style={styles.deltaBadges}>
+          {removePerSide > 0 && (
+            <View
+              testID="delta-badge-remove"
+              style={[
+                styles.deltaBadge,
+                {
+                  backgroundColor: mode === 'light' ? '#FEE2E2' : '#450A0A',
+                  borderColor: '#EF4444',
+                },
+              ]}
+            >
+              <AppText
+                variant="caption"
+                tabular
+                style={{ color: removeBadgeTextColor }}
+              >
+                {formatRemovePill(removePerSide)}
+              </AppText>
+            </View>
+          )}
           {addPerSide > 0 && (
             <View
               testID="delta-badge-add"
@@ -752,26 +737,6 @@ export function BarbellSleeve({
                 style={{ color: addBadgeTextColor }}
               >
                 {formatAddPerSide(addPerSide)}
-              </AppText>
-            </View>
-          )}
-          {removePerSide > 0 && (
-            <View
-              testID="delta-badge-remove"
-              style={[
-                styles.deltaBadge,
-                {
-                  backgroundColor: mode === 'light' ? '#FEE2E2' : '#450A0A',
-                  borderColor: '#EF4444',
-                },
-              ]}
-            >
-              <AppText
-                variant="caption"
-                tabular
-                style={{ color: removeBadgeTextColor }}
-              >
-                {formatRemovePerSide(removePerSide)}
               </AppText>
             </View>
           )}

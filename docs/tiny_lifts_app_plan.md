@@ -182,8 +182,8 @@
    - Subtext: `Target: 5 clean reps` (omit `Warm-up •` / `Work set •` since the top context pill already identifies the set type; use `{reps}` dynamically on warm-up sets with fewer than 5 reps)
 3. **Delta Loading Card:**
    - Header: `Barbell sleeve (per side): 25 kg`
-   - Visual: Horizontal open-ended barbell sleeve with existing 20 kg plate and `+ 5 kg` plate sliding on from the right to seat flush, paired with a single prominent inward `←` arrow above the bare sleeve stub (no per-plate green outline, no bottom underline, no collar; exact dimensions in the style guide).
-   - Explicit instruction: Show **one** compact `+ X kg per side` or `− X kg per side` pill beneath the barbell SVG. Add a quiet plain-text line beneath the pill **only** when it adds new information (e.g., `Keep the 20 kg on the bar` on partial adds, or LIFO unload order on strips/swaps)—never repeat the pill string verbatim. Hide both the pill and subline entirely on empty unchanged bars (`0 → 0`).
+   - Visual: Horizontal open-ended barbell sleeve showing the target stack. Added plates slide on from the right with a single prominent inward `←` arrow above the bare sleeve stub; swaps never draw ghost outgoing plates over incoming plates; pure removals shift outgoing plates right with a dashed red outline, legible labels, and one outward `→` arrow over the bare stub (no per-plate green/red borders, capsule badges, bottom underlines, or collar; exact dimensions in the style guide).
+   - Explicit instruction: Use a true minus sign (`−`, U+2212) and show the red `− X kg per side` pill before the emerald `+ X kg per side` pill on swaps. Add a quiet plain-text line beneath the pills **only** when it adds new information (LIFO unload order such as `Slide off 2.5 kg, then 5 kg (outermost first)`, appended with ` · keep the ... on the bar` only when kept plates remain)—never repeat a pill string verbatim. Hide pills and subline entirely on empty unchanged bars (`0 → 0`).
 4. **Equipment Safety Note:**
    - `Rack setup: J-cups #12 · safeties #7`
 5. **Actions (Pinned Stable Footer):**

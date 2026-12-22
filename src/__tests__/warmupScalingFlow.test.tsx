@@ -12,7 +12,7 @@ import {
   formatActiveSetPill,
   formatAddPerSide,
   formatKeepOnBar,
-  formatRemovePerSide,
+  formatRemovePill,
   formatRepsWeight,
   formatSetTargetLine,
   formatSlideOff,
@@ -100,7 +100,13 @@ describe('Low Battery warm-up flow', () => {
 
   it('steps through the full warm-up ramp with accurate counters, reps, and add-only plate deltas', async () => {
     const screen = await renderScreen();
-    const { getByTestId, getByText, queryByTestId, queryByText } = screen;
+    const {
+      getAllByTestId,
+      getByTestId,
+      getByText,
+      queryByTestId,
+      queryByText,
+    } = screen;
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
 
@@ -149,22 +155,29 @@ describe('Low Battery warm-up flow', () => {
       formatAddPerSide(15)
     );
     expect(getByTestId('delta-badge-remove')).toHaveTextContent(
-      formatRemovePerSide(7.5)
+      formatRemovePill(7.5)
     );
+    expect(
+      getAllByTestId(/^delta-badge-(add|remove)$/).map(
+        (badge) => badge.props.testID
+      )
+    ).toEqual(['delta-badge-remove', 'delta-badge-add']);
     expect(getByTestId('sleeve-instruction').props.children).toBe(
       formatSlideOff([2.5, 5])
     );
     expect(textContent(getByTestId('plate-label-add-0'))).toBe(
       formatWeightKg(15)
     );
-    expect(textContent(getByTestId('plate-label-remove-0'))).toBe(
-      formatWeightKg(5)
-    );
-    expect(textContent(getByTestId('plate-label-remove-1'))).toBe(
-      formatWeightKg(2.5)
-    );
-    expect(getByTestId('delta-remove-arrow')).toBeTruthy();
-    expect(queryByTestId('delta-add-arrow')).toBeNull();
+    expect(queryByTestId('plate-rect-remove-0')).toBeNull();
+    expect(queryByTestId('plate-label-remove-0')).toBeNull();
+    expect(queryByTestId('plate-outline-remove-0')).toBeNull();
+    expect(
+      queryByTestId('delta-badge-remove')
+    ).toBeTruthy();
+    expect(getByTestId('delta-add-arrow')).toBeTruthy();
+    expect(getByTestId('delta-add-arrow-shaft')).toBeTruthy();
+    expect(getByTestId('delta-add-arrow-head')).toBeTruthy();
+    expect(queryByTestId('delta-remove-arrow')).toBeNull();
     expect(getByTestId('bank-today-button')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
@@ -177,8 +190,13 @@ describe('Low Battery warm-up flow', () => {
       formatAddPerSide(20)
     );
     expect(getByTestId('delta-badge-remove')).toHaveTextContent(
-      formatRemovePerSide(15)
+      formatRemovePill(15)
     );
+    expect(
+      getAllByTestId(/^delta-badge-(add|remove)$/).map(
+        (badge) => badge.props.testID
+      )
+    ).toEqual(['delta-badge-remove', 'delta-badge-add']);
     expect(getByTestId('sleeve-instruction').props.children).toBe(
       formatSlideOff([15])
     );
@@ -188,9 +206,10 @@ describe('Low Battery warm-up flow', () => {
     expect(textContent(getByTestId('plate-label-add-0'))).toBe(
       formatWeightKg(20)
     );
-    expect(textContent(getByTestId('plate-label-remove-0'))).toBe(
-      formatWeightKg(15)
-    );
+    expect(queryByTestId('plate-rect-remove-0')).toBeNull();
+    expect(queryByTestId('plate-label-remove-0')).toBeNull();
+    expect(getByTestId('delta-add-arrow')).toBeTruthy();
+    expect(queryByTestId('delta-remove-arrow')).toBeNull();
     expect(getByTestId('bank-today-button')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
