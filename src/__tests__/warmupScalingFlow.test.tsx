@@ -95,6 +95,9 @@ describe('Low Battery warm-up flow', () => {
     expect(textContent(getByTestId('plate-label-add-0'))).toBe('5');
     expect(textContent(getByTestId('plate-label-add-1'))).toBe('2.5');
     expect(getByTestId('delta-add-arrow')).toBeTruthy();
+    expect(getByTestId('delta-add-arrow-shaft')).toBeTruthy();
+    expect(getByTestId('delta-add-arrow-head')).toBeTruthy();
+    expect(queryByTestId('delta-remove-arrow')).toBeNull();
     expect(queryByTestId('hit-fewer-reps-button')).toBeNull();
     expect(getByTestId('bank-today-button')).toBeTruthy();
 

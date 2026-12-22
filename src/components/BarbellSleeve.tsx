@@ -7,6 +7,7 @@ import {
   G,
   Line,
   LinearGradient,
+  Path,
   Rect,
   Stop,
   Text as SvgText,
@@ -47,17 +48,16 @@ export const ADD_PLATE_OFFSET = 0;
 export const ADD_PLATE_SLIDE_DISTANCE = 32;
 export const PLATE_SETTLE_OVERSHOOT = 2;
 export const REMOVE_PLATE_OFFSET = 8;
+export const DELTA_ARROW_STROKE_WIDTH = 2.8;
+export const DELTA_ARROW_Y = 40;
+export const DELTA_ARROW_ADD_COLOR = '#10B981';
+export const DELTA_ARROW_REMOVE_COLOR = '#EF4444';
 
-const ADD_DELTA_COLOR = '#10B981';
-const REMOVE_OUTLINE_COLOR = '#EF4444';
+const REMOVE_OUTLINE_COLOR = DELTA_ARROW_REMOVE_COLOR;
 const REMOVE_PLATE_OPACITY = 0.55;
 const DELTA_OUTLINE_PADDING = 3;
 const BADGE_HEIGHT = 11;
-const ARROW_FONT_SIZE = 13;
 const BADGE_FONT_SIZE = 9.5;
-const ADD_CUE_OFFSET = 10;
-const ADD_CUE_FONT_SIZE = 11;
-const ADD_CUE_Y = SLEEVE_CENTER_Y - 14;
 const FALLBACK_LABEL_FONT_SIZE = 13.5;
 
 const GEOMETRY = EMPTY_BAR_SLEEVE_GEOMETRY;
@@ -532,7 +532,7 @@ export function BarbellSleeve({
     );
   };
 
-  const renderRemovalIndicators = (plate: PlateVisual) => {
+  const renderRemovalBadge = (plate: PlateVisual) => {
     const badgeLabel = `− ${formatWeightKg(plate.weightKg)}`;
     const badgeWidth = Math.max(22, 10 + badgeLabel.length * 5.4);
     const badgeY = plate.y + plate.height + 2;
@@ -541,23 +541,9 @@ export function BarbellSleeve({
 
     return (
       <AnimatedG
-        key={`${transitionKey}-remove-indicators-${plate.indexInStack}`}
+        key={`${transitionKey}-remove-badge-${plate.indexInStack}`}
         translateX={removedTranslateX}
       >
-        <SvgText
-          testID={`plate-arrow-remove-${plate.indexInStack}`}
-          x={centerX}
-          y={plate.y - 3}
-          fontFamily={fontFamilies.bold}
-          fontSize={ARROW_FONT_SIZE}
-          fontWeight="700"
-          textAnchor="middle"
-          fill={REMOVE_OUTLINE_COLOR}
-          opacity={1}
-        >
-          →
-        </SvgText>
-
         <Rect
           testID={`plate-badge-bg-remove-${plate.indexInStack}`}
           x={badgeX}
@@ -585,12 +571,43 @@ export function BarbellSleeve({
     );
   };
 
-  const addedGroupEnd =
-    addedPlates.length > 0
-      ? addedPlates[addedPlates.length - 1].x +
-        addedPlates[addedPlates.length - 1].width
+  const targetOuterRightX =
+    targetLayout.length > 0
+      ? targetLayout[targetLayout.length - 1].x +
+        targetLayout[targetLayout.length - 1].width
       : 0;
-  const addCueX = addedGroupEnd + ADD_CUE_OFFSET;
+  const removedOuterRightX =
+    removedPlates.length > 0
+      ? removedPlates[removedPlates.length - 1].x +
+        removedPlates[removedPlates.length - 1].width +
+        REMOVE_PLATE_OFFSET
+      : 0;
+  const hasAddedPlates = addedPlates.length > 0;
+  const hasRemovedPlates = removedPlates.length > 0;
+  const showDeltaArrow = hasAddedPlates || hasRemovedPlates;
+  const arrowKind: 'add' | 'remove' =
+    hasAddedPlates &&
+    (!hasRemovedPlates || targetOuterRightX >= removedOuterRightX)
+      ? 'add'
+      : 'remove';
+  const arrowOuterRightX =
+    arrowKind === 'add' ? targetOuterRightX : removedOuterRightX;
+  const arrowShaftPath =
+    arrowKind === 'add'
+      ? `M ${arrowOuterRightX + 17} ${DELTA_ARROW_Y} H ${arrowOuterRightX + 3}`
+      : `M ${arrowOuterRightX + 3} ${DELTA_ARROW_Y} H ${arrowOuterRightX + 17}`;
+  const arrowHeadPath =
+    arrowKind === 'add'
+      ? `M ${arrowOuterRightX + 8.5} 34.5 L ${arrowOuterRightX + 3} ${
+          DELTA_ARROW_Y
+        } L ${arrowOuterRightX + 8.5} 45.5`
+      : `M ${arrowOuterRightX + 11.5} 34.5 L ${arrowOuterRightX + 17} ${
+          DELTA_ARROW_Y
+        } L ${arrowOuterRightX + 11.5} 45.5`;
+  const arrowColor =
+    arrowKind === 'add'
+      ? DELTA_ARROW_ADD_COLOR
+      : DELTA_ARROW_REMOVE_COLOR;
   const deltaSubline = buildDeltaSubline(plan);
 
   return (
@@ -642,26 +659,69 @@ export function BarbellSleeve({
             renderRemovalOutline(plate)
           )}
           {removedPlates.map((plate) =>
-            renderRemovalIndicators(plate)
+            renderRemovalBadge(plate)
           )}
 
-          {addedPlates.length > 0 ? (
-            <AnimatedG testID="delta-add-cue" opacity={addCueOpacity}>
-              <SvgText
-                testID="delta-add-arrow"
-                x={addCueX}
-                y={ADD_CUE_Y}
-                fontFamily={fontFamilies.bold}
-                fontSize={ADD_CUE_FONT_SIZE}
-                fontWeight="700"
-                textAnchor="middle"
-                alignmentBaseline="central"
-                fill={ADD_DELTA_COLOR}
-                opacity={1}
+          {showDeltaArrow ? (
+            arrowKind === 'add' ? (
+              <AnimatedG testID="delta-add-cue" opacity={addCueOpacity}>
+                <G
+                  testID="delta-add-arrow"
+                  fill="none"
+                  stroke={arrowColor}
+                  strokeWidth={DELTA_ARROW_STROKE_WIDTH}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <Path
+                    testID="delta-add-arrow-shaft"
+                    d={arrowShaftPath}
+                    fill="none"
+                    stroke={arrowColor}
+                    strokeWidth={DELTA_ARROW_STROKE_WIDTH}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <Path
+                    testID="delta-add-arrow-head"
+                    d={arrowHeadPath}
+                    fill="none"
+                    stroke={arrowColor}
+                    strokeWidth={DELTA_ARROW_STROKE_WIDTH}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </G>
+              </AnimatedG>
+            ) : (
+              <G
+                testID="delta-remove-arrow"
+                fill="none"
+                stroke={arrowColor}
+                strokeWidth={DELTA_ARROW_STROKE_WIDTH}
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                ←
-              </SvgText>
-            </AnimatedG>
+                <Path
+                  testID="delta-remove-arrow-shaft"
+                  d={arrowShaftPath}
+                  fill="none"
+                  stroke={arrowColor}
+                  strokeWidth={DELTA_ARROW_STROKE_WIDTH}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <Path
+                  testID="delta-remove-arrow-head"
+                  d={arrowHeadPath}
+                  fill="none"
+                  stroke={arrowColor}
+                  strokeWidth={DELTA_ARROW_STROKE_WIDTH}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </G>
+            )
           ) : null}
         </RightSleeveBase>
       </View>

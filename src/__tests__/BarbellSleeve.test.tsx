@@ -13,6 +13,10 @@ import {
   COMPACT_PLATE_HEIGHT,
   COMPACT_PLATE_CORNER_RADIUS,
   COMPACT_PLATE_WIDTH,
+  DELTA_ARROW_ADD_COLOR,
+  DELTA_ARROW_REMOVE_COLOR,
+  DELTA_ARROW_STROKE_WIDTH,
+  DELTA_ARROW_Y,
   OPEN_SLEEVE_PROTRUSION,
   PLATE_CORNER_RADIUS,
   PLATE_GAP,
@@ -110,13 +114,86 @@ function groupTranslateX(node: { props?: Record<string, any> }): number {
   return 0;
 }
 
+type TestIdGetter = (testID: string) => { props: Record<string, any> };
+
+function collectText(node: any): string {
+  if (typeof node === 'string' || typeof node === 'number') {
+    return String(node);
+  }
+  if (!node || !Array.isArray(node.children)) {
+    return '';
+  }
+  return node.children.map(collectText).join('');
+}
+
+function expectVectorArrow(
+  node: { props?: Record<string, any> },
+  color: string
+) {
+  // react-native-svg resolves "none" to null and round caps/joins to enum 1.
+  expect([null, 'none']).toContain(node.props?.fill);
+  expect(resolvedColor(node.props?.stroke)).toBe(processColor(color));
+  expect(Number(node.props?.strokeWidth)).toBe(2.8);
+  expect(Number(node.props?.strokeLinecap)).toBe(1);
+  expect(Number(node.props?.strokeLinejoin)).toBe(1);
+}
+
+function expectAddArrowGeometry(
+  getByTestId: TestIdGetter,
+  outermostPlateTestID: string
+) {
+  const plate = getByTestId(outermostPlateTestID);
+  const xOuter = Number(plate.props.x) + Number(plate.props.width);
+  const shaft = getByTestId('delta-add-arrow-shaft');
+  const head = getByTestId('delta-add-arrow-head');
+  expect(shaft.props.d).toBe(`M ${xOuter + 17} 40 H ${xOuter + 3}`);
+  expect(head.props.d).toBe(
+    `M ${xOuter + 8.5} 34.5 L ${xOuter + 3} 40 L ${xOuter + 8.5} 45.5`
+  );
+
+  const sleeve = getByTestId('barbell-sleeve');
+  const sleeveEnd = Number(sleeve.props.x) + Number(sleeve.props.width);
+  expect(sleeveEnd - xOuter).toBeCloseTo(OPEN_SLEEVE_PROTRUSION, 3);
+  // Stroke endpoints sit outside the plate edge, and the 1.4px round-cap
+  // radius stays clear of the end of the 20-unit open sleeve stub.
+  expect(xOuter + 3 - 1.4).toBeGreaterThan(xOuter);
+  expect(xOuter + 17 + 1.4).toBeLessThan(sleeveEnd);
+  return xOuter;
+}
+
+function expectRemoveArrowGeometry(
+  getByTestId: TestIdGetter,
+  outermostRemovedPlateTestID: string
+) {
+  const plate = getByTestId(outermostRemovedPlateTestID);
+  const shiftedOuter =
+    Number(plate.props.x) + Number(plate.props.width) + REMOVE_PLATE_OFFSET;
+  const shaft = getByTestId('delta-remove-arrow-shaft');
+  const head = getByTestId('delta-remove-arrow-head');
+  expect(shaft.props.d).toBe(
+    `M ${shiftedOuter + 3} 40 H ${shiftedOuter + 17}`
+  );
+  expect(head.props.d).toBe(
+    `M ${shiftedOuter + 11.5} 34.5 L ${shiftedOuter + 17} 40 L ${
+      shiftedOuter + 11.5
+    } 45.5`
+  );
+
+  const sleeve = getByTestId('barbell-sleeve');
+  const sleeveEnd = Number(sleeve.props.x) + Number(sleeve.props.width);
+  expect(sleeveEnd - shiftedOuter).toBeCloseTo(OPEN_SLEEVE_PROTRUSION, 3);
+  expect(shiftedOuter + 3 - 1.4).toBeGreaterThan(shiftedOuter);
+  expect(shiftedOuter + 17 + 1.4).toBeLessThan(sleeveEnd);
+  return shiftedOuter;
+}
+
 describe('BarbellSleeve', () => {
   afterEach(async () => {
     await cleanup();
     jest.restoreAllMocks();
   });
 
-  it('shows one delta pill, one subtle add arrow, and no duplicate instruction text', async () => {
+  it('shows one delta pill, one subtle vector add arrow, and no duplicate instruction text', async () => {
     const plan = solvePlateLoading({
       targetWeightKg: 70,
       currentPlatesPerSideKg: [20],
@@ -139,9 +216,17 @@ describe('BarbellSleeve', () => {
     expect(queryByTestId('plate-outline-add-1')).toBeNull();
 
     const arrow = getByTestId('delta-add-arrow');
-    expect(textContent(arrow)).toBe('←');
-    expect(resolvedColor(arrow.props.fill)).toBe(processColor('#10B981'));
-    expect(Number(arrow.props.font.fontSize)).toBe(11);
+    expect(collectText(arrow)).toBe('');
+    expect(
+      arrow.children.map((child) =>
+        typeof child === 'string' ? child : child.props.testID
+      )
+    ).toEqual(['delta-add-arrow-shaft', 'delta-add-arrow-head']);
+    expectVectorArrow(arrow, '#10B981');
+    expectVectorArrow(getByTestId('delta-add-arrow-shaft'), '#10B981');
+    expectVectorArrow(getByTestId('delta-add-arrow-head'), '#10B981');
+    expectAddArrowGeometry(getByTestId, 'plate-rect-add-1');
+    expect(collectText(getByTestId('barbell-svg'))).not.toMatch(/[←→]/);
     expect(getAllByTestId('delta-add-arrow')).toHaveLength(1);
     expect(groupTranslateX(getByTestId('delta-add-cue'))).toBe(0);
     expect(numericValue(getByTestId('delta-add-cue').props.opacity)).toBe(1);
@@ -152,9 +237,10 @@ describe('BarbellSleeve', () => {
       targetWeightKg: 60,
       currentPlatesPerSideKg: [20, 10],
     });
-    const { getByTestId, queryByTestId } = await renderSleeve(plan, 'light', {
-      reduceMotion: true,
-    });
+    const { getByTestId, queryByTestId, queryAllByTestId } =
+      await renderSleeve(plan, 'light', {
+        reduceMotion: true,
+      });
 
     expect(getByTestId('sleeve-instruction')).toHaveTextContent(
       'Keep the 20 kg on the bar · Slide off 10 kg (outermost first)'
@@ -163,7 +249,16 @@ describe('BarbellSleeve', () => {
       '- 10 kg per side'
     );
     expect(textContent(getByTestId('plate-badge-remove-1'))).toBe('− 10');
-    expect(textContent(getByTestId('plate-arrow-remove-1'))).toBe('→');
+    expect(queryByTestId('plate-arrow-remove-1')).toBeNull();
+    expect(queryAllByTestId(/^plate-arrow-remove-/)).toHaveLength(0);
+    expect(queryByTestId('delta-add-arrow')).toBeNull();
+    const arrow = getByTestId('delta-remove-arrow');
+    expect(collectText(arrow)).toBe('');
+    expectVectorArrow(arrow, '#EF4444');
+    expectVectorArrow(getByTestId('delta-remove-arrow-shaft'), '#EF4444');
+    expectVectorArrow(getByTestId('delta-remove-arrow-head'), '#EF4444');
+    expectRemoveArrowGeometry(getByTestId, 'plate-rect-remove-1');
+    expect(collectText(getByTestId('barbell-svg'))).not.toMatch(/[←→]/);
     expect(queryByTestId('plate-halo-add-1')).toBeNull();
   });
 
@@ -355,10 +450,15 @@ describe('BarbellSleeve', () => {
       targetWeightKg: 75,
       currentPlatesPerSideKg: [20, 10, 5],
     });
-    const { getByTestId, getAllByTestId, getAllByText, queryByTestId } =
-      await renderSleeve(plan, 'light', {
-        reduceMotion: true,
-      });
+    const {
+      getByTestId,
+      getAllByTestId,
+      getAllByText,
+      queryByTestId,
+      queryAllByTestId,
+    } = await renderSleeve(plan, 'light', {
+      reduceMotion: true,
+    });
 
     // Kept 20 kg remains blue, removed 10 kg remains green, added 5 kg remains white.
     expect(resolvedColor(getByTestId('plate-rect-keep-0').props.fill)).toBe(
@@ -408,17 +508,19 @@ describe('BarbellSleeve', () => {
     expect(getAllByText('+ 7.5 kg per side')).toHaveLength(1);
     expect(getAllByText('- 15 kg per side')).toHaveLength(1);
 
-    const arrow = getByTestId('delta-add-arrow');
-    expect(textContent(arrow)).toBe('←');
-    expect(resolvedColor(arrow.props.fill)).toBe(processColor('#10B981'));
-    expect(getAllByTestId('delta-add-arrow')).toHaveLength(1);
-    const outermostAdded = getByTestId('plate-rect-add-2');
-    const addedEnd =
-      Number(outermostAdded.props.x) + Number(outermostAdded.props.width);
-    const sleeve = getByTestId('barbell-sleeve');
-    const sleeveEnd = Number(sleeve.props.x) + Number(sleeve.props.width);
-    expect(Number(arrow.props.x)).toBeGreaterThan(addedEnd);
-    expect(Number(arrow.props.x)).toBeLessThan(sleeveEnd);
+    // The swap adds 5 + 2.5 kg but removes outward past them, so the single
+    // directional arrow points outward from the shifted removed 5 kg plate.
+    expect(queryByTestId('delta-add-arrow')).toBeNull();
+    expect(queryByTestId('delta-add-cue')).toBeNull();
+    expect(queryAllByTestId(/^plate-arrow-remove-/)).toHaveLength(0);
+    const arrow = getByTestId('delta-remove-arrow');
+    expect(collectText(arrow)).toBe('');
+    expect(getAllByTestId('delta-remove-arrow')).toHaveLength(1);
+    expectVectorArrow(arrow, '#EF4444');
+    expectVectorArrow(getByTestId('delta-remove-arrow-shaft'), '#EF4444');
+    expectVectorArrow(getByTestId('delta-remove-arrow-head'), '#EF4444');
+    expectRemoveArrowGeometry(getByTestId, 'plate-rect-remove-2');
+    expect(collectText(getByTestId('barbell-svg'))).not.toMatch(/[←→]/);
 
     const dashed = getByTestId('plate-outline-remove-1');
     expect([null, 'none']).toContain(dashed.props.fill);
@@ -619,6 +721,207 @@ describe('BarbellSleeve', () => {
     expect(numericValue(label5.props.opacity)).toBe(1);
     expect(numericValue(label2_5.props.opacity)).toBe(1);
   });
+
+  it('draws one inward vector add arrow for warm-up Set 2 adding 5 + 2.5 kg', async () => {
+    expect(DELTA_ARROW_STROKE_WIDTH).toBe(2.8);
+    expect(DELTA_ARROW_Y).toBe(40);
+    expect(DELTA_ARROW_ADD_COLOR).toBe('#10B981');
+    expect(DELTA_ARROW_REMOVE_COLOR).toBe('#EF4444');
+
+    const plan = solvePlateLoading({
+      targetWeightKg: 35,
+      currentPlatesPerSideKg: [],
+      mode: 'warmup',
+    });
+    const { getByTestId, getAllByTestId, queryByTestId, queryAllByTestId } =
+      await renderSleeve(plan, 'light', { reduceMotion: true });
+
+    expect(queryByTestId('delta-remove-arrow')).toBeNull();
+    expect(queryAllByTestId(/^delta-remove-arrow/)).toHaveLength(0);
+    expect(getAllByTestId('delta-add-arrow')).toHaveLength(1);
+    expect(getAllByTestId('delta-add-arrow-shaft')).toHaveLength(1);
+    expect(getAllByTestId('delta-add-arrow-head')).toHaveLength(1);
+    expect(queryAllByTestId(/^plate-arrow-/)).toHaveLength(0);
+
+    const cue = getByTestId('delta-add-cue');
+    expect(numericValue(cue.props.opacity)).toBe(1);
+    expect(groupTranslateX(cue)).toBe(0);
+    const arrow = getByTestId('delta-add-arrow');
+    expect(collectText(arrow)).toBe('');
+    expect(
+      arrow.children.map((child) =>
+        typeof child === 'string' ? child : child.props.testID
+      )
+    ).toEqual(['delta-add-arrow-shaft', 'delta-add-arrow-head']);
+    expectVectorArrow(arrow, '#10B981');
+    expectVectorArrow(getByTestId('delta-add-arrow-shaft'), '#10B981');
+    expectVectorArrow(getByTestId('delta-add-arrow-head'), '#10B981');
+
+    // Outer edge is the rendered outermost added plate (2.5 kg at add-1);
+    // the arrow y=40 path and rounded bounds stay within the 20-unit stub.
+    expectAddArrowGeometry(getByTestId, 'plate-rect-add-1');
+    expect(collectText(getByTestId('barbell-svg'))).not.toMatch(/[←→]/);
+
+    const label5 = getByTestId('plate-label-add-0');
+    const label2_5 = getByTestId('plate-label-add-1');
+    expect(textContent(label5)).toBe('5');
+    expect(textContent(label2_5)).toBe('2.5');
+    expect(numericValue(label5.props.opacity)).toBe(1);
+    expect(numericValue(label2_5.props.opacity)).toBe(1);
+  });
+
+  it('anchors the add arrow at y=40 beside a full-height bumper plate', async () => {
+    const plan = solvePlateLoading({
+      targetWeightKg: 60,
+      currentPlatesPerSideKg: [],
+    });
+    const { getByTestId, getAllByTestId, queryByTestId } =
+      await renderSleeve(plan, 'light', { reduceMotion: true });
+
+    // 60 kg = 20 kg bumper per side.
+    const bumper = getByTestId('plate-rect-add-0');
+    expect(Number(bumper.props.width)).toBe(BUMPER_PLATE_WIDTH);
+    expect(Number(bumper.props.height)).toBe(BUMPER_PLATE_HEIGHT);
+    expect(Number(bumper.props.y)).toBe(14);
+    expect(textContent(getByTestId('plate-label-add-0'))).toBe('20');
+
+    expect(queryByTestId('delta-remove-arrow')).toBeNull();
+    expect(getAllByTestId('delta-add-arrow')).toHaveLength(1);
+    expectVectorArrow(getByTestId('delta-add-arrow'), '#10B981');
+    expectVectorArrow(getByTestId('delta-add-arrow-shaft'), '#10B981');
+    expectVectorArrow(getByTestId('delta-add-arrow-head'), '#10B981');
+    expectAddArrowGeometry(getByTestId, 'plate-rect-add-0');
+
+    const xOuter =
+      Number(bumper.props.x) + Number(bumper.props.width);
+    const shaft = getByTestId('delta-add-arrow-shaft');
+    const head = getByTestId('delta-add-arrow-head');
+    expect(shaft.props.d).toBe(`M ${xOuter + 17} 40 H ${xOuter + 3}`);
+    expect(head.props.d).toBe(
+      `M ${xOuter + 8.5} 34.5 L ${xOuter + 3} 40 L ${xOuter + 8.5} 45.5`
+    );
+  });
+
+  it('draws one outward vector removal arrow with the dashed outline', async () => {
+    const plan = solvePlateLoading({
+      targetWeightKg: 60,
+      currentPlatesPerSideKg: [20, 10],
+    });
+    const { getByTestId, getAllByTestId, queryByTestId, queryAllByTestId } =
+      await renderSleeve(plan, 'light', { reduceMotion: true });
+
+    expect(queryByTestId('delta-add-arrow')).toBeNull();
+    expect(queryByTestId('delta-add-cue')).toBeNull();
+    expect(getAllByTestId('delta-remove-arrow')).toHaveLength(1);
+    expect(getAllByTestId('delta-remove-arrow-shaft')).toHaveLength(1);
+    expect(getAllByTestId('delta-remove-arrow-head')).toHaveLength(1);
+    expect(queryAllByTestId(/^plate-arrow-remove-/)).toHaveLength(0);
+
+    const arrow = getByTestId('delta-remove-arrow');
+    expect(collectText(arrow)).toBe('');
+    expect(
+      arrow.children.map((child) =>
+        typeof child === 'string' ? child : child.props.testID
+      )
+    ).toEqual(['delta-remove-arrow-shaft', 'delta-remove-arrow-head']);
+    expectVectorArrow(arrow, '#EF4444');
+    expectVectorArrow(getByTestId('delta-remove-arrow-shaft'), '#EF4444');
+    expectVectorArrow(getByTestId('delta-remove-arrow-head'), '#EF4444');
+
+    const removedPlate = getByTestId('plate-rect-remove-1');
+    const shiftedOuter =
+      Number(removedPlate.props.x) +
+      Number(removedPlate.props.width) +
+      REMOVE_PLATE_OFFSET;
+    expect(groupTranslateX(getByTestId('plate-group-remove-1'))).toBeCloseTo(
+      REMOVE_PLATE_OFFSET,
+      3
+    );
+    expect(getByTestId('delta-remove-arrow-shaft').props.d).toBe(
+      `M ${shiftedOuter + 3} 40 H ${shiftedOuter + 17}`
+    );
+    expect(getByTestId('delta-remove-arrow-head').props.d).toBe(
+      `M ${shiftedOuter + 11.5} 34.5 L ${shiftedOuter + 17} 40 L ${
+        shiftedOuter + 11.5
+      } 45.5`
+    );
+    expectRemoveArrowGeometry(getByTestId, 'plate-rect-remove-1');
+    expect(collectText(getByTestId('barbell-svg'))).not.toMatch(/[←→]/);
+
+    const dashed = getByTestId('plate-outline-remove-1');
+    expect([null, 'none']).toContain(dashed.props.fill);
+    expect(resolvedColor(dashed.props.stroke)).toBe(processColor('#EF4444'));
+    expect(Number(dashed.props.strokeWidth)).toBe(1.5);
+    expect(dashed.props.strokeDasharray).toBeTruthy();
+    expect(textContent(getByTestId('plate-badge-remove-1'))).toBe('− 10');
+  });
+
+  it('omits both delta arrows for unchanged loaded and empty bars', async () => {
+    const loadedPlan = solvePlateLoading({
+      targetWeightKg: 70,
+      currentPlatesPerSideKg: [20, 5],
+      mode: 'workset',
+    });
+    const loaded = await renderSleeve(loadedPlan, 'light', {
+      reduceMotion: true,
+    });
+    expect(loaded.queryByTestId('delta-add-cue')).toBeNull();
+    expect(loaded.queryByTestId('delta-add-arrow')).toBeNull();
+    expect(loaded.queryByTestId('delta-remove-arrow')).toBeNull();
+    expect(
+      loaded.queryAllByTestId(/^delta-(add|remove)-arrow/)
+    ).toHaveLength(0);
+    expect(loaded.queryByTestId('delta-badge-add')).toBeNull();
+    expect(loaded.queryByTestId('delta-badge-remove')).toBeNull();
+    await cleanup();
+
+    const emptyPlan = solvePlateLoading({
+      targetWeightKg: 20,
+      currentPlatesPerSideKg: [],
+    });
+    const empty = await renderSleeve(emptyPlan, 'light', {
+      reduceMotion: true,
+    });
+    expect(empty.queryByTestId('delta-add-cue')).toBeNull();
+    expect(empty.queryByTestId('delta-add-arrow')).toBeNull();
+    expect(empty.queryByTestId('delta-remove-arrow')).toBeNull();
+    expect(
+      empty.queryAllByTestId(/^delta-(add|remove)-arrow/)
+    ).toHaveLength(0);
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'renders theme-independent add and remove arrow colors in %s theme',
+    async (theme) => {
+      const addPlan = solvePlateLoading({
+        targetWeightKg: 35,
+        currentPlatesPerSideKg: [],
+        mode: 'warmup',
+      });
+      const add = await renderSleeve(addPlan, theme, { reduceMotion: true });
+      expectVectorArrow(add.getByTestId('delta-add-arrow'), '#10B981');
+      expectVectorArrow(add.getByTestId('delta-add-arrow-shaft'), '#10B981');
+      expectVectorArrow(add.getByTestId('delta-add-arrow-head'), '#10B981');
+      await cleanup();
+
+      const removePlan = solvePlateLoading({
+        targetWeightKg: 60,
+        currentPlatesPerSideKg: [20, 10],
+      });
+      const remove = await renderSleeve(removePlan, theme, {
+        reduceMotion: true,
+      });
+      expectVectorArrow(remove.getByTestId('delta-remove-arrow'), '#EF4444');
+      expectVectorArrow(
+        remove.getByTestId('delta-remove-arrow-shaft'),
+        '#EF4444'
+      );
+      expectVectorArrow(
+        remove.getByTestId('delta-remove-arrow-head'),
+        '#EF4444'
+      );
+    }
+  );
 
   it('shows a quiet secondary line only when it adds new information', async () => {
     const partialAdd = solvePlateLoading({
