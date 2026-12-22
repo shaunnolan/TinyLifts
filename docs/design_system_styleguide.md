@@ -121,7 +121,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### 5.3. The Empty Bar Contract Card
 * **Layout:** Centered or prominent card in the primary viewport on launch.
-* **Graphic:** Proportional vector illustration of the right half of an empty Olympic barbell (`0` plates)—flat left shaft fading out, shoulder flange, and bare open loadable sleeve on the right, with no collar—using the shared geometry and steel shading defined in §8.1–§8.4, labeled `Empty bar (0 plates) • 20 kg`.
+* **Graphic:** Proportional vector illustration of the right half of an empty Olympic barbell—flat left shaft fading out, shoulder flange, and bare open loadable sleeve on the right, with no collar—using the shared geometry and steel shading defined in §8.1–§8.4. Omit any caption beneath the graphic (the card header and target already state `Empty bar` and the bar weight).
 * **Reassurance Box:** Styled inside a warm container with soft border, using `body-md` italic/regular: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
 * **Metadata Badge:** Small pinned icon line: `📍 Rack: J-Cups #12 · Safeties #7 | Home Rack`.
 

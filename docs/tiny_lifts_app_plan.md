@@ -161,7 +161,7 @@
 4. **The Empty Bar Contract:**
    - Title: `Squat — Empty bar`
    - Target: `5 reps × 20 kg` (Set 1)
-   - Graphic: Empty Olympic barbell reference (0 plates; visual rendering and orientation are governed by the style guide).
+   - Graphic: Empty Olympic barbell reference (no caption beneath the graphic; visual rendering governed by the style guide).
    - Reassurance: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
    - Equipment: `Rack: J-Cups #12 · Safeties #7` | `Edit equipment`
 5. **Actions:**
@@ -187,6 +187,7 @@
      - Primary: `Done`
      - Escape hatch: `Bank today & head home` (direct exit permission; routes to Screen 5 if ≥ 1 set is logged, or quietly back to Screen 1 if 0 sets are logged—never leaves Screen 2 hanging on a missed-rep banner)
      - Omit `Hit fewer than 5 reps`. Warm-up sets never write to missed-rep, stall, or `"Same weight next time"` state.
+     - *Empty-bar warm-up subtext:* `Empty bar • Target: 5 clean reps` (omit `warm-up` when already shown in the pill, and omit any `(0 plates)` / bar-weight caption beneath the empty barbell SVG).
    - *Work sets (including Low Battery's `Work set 1 of 1`):*
      - Primary: `Done — 5 reps` (one tap advances the set; fixed footer so it never shifts between sets or exercises)
      - Secondary: `Hit fewer than 5 reps` (reveals neutral rep picker grid: `[ 1 ] [ 2 ] [ 3 ] [ 4 ]`)
