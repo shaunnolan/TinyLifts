@@ -89,7 +89,7 @@ const afterWarmup = [
 const nextSetAfterWarmup = {
   role: 'warmup' as const,
   ordinal: 2,
-  totalInRole: 3,
+  totalInRole: 4,
 };
 
 function latestPlayer() {

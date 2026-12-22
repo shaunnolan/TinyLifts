@@ -173,7 +173,7 @@ describe('Battery Level triage', () => {
     const expectedWarmupPill = formatActiveSetPill(LIFT_NAMES.squat, {
       role: 'warmup',
       ordinal: 2,
-      totalInRole: 3,
+      totalInRole: 4,
     });
     expect(getByText(expectedWarmupPill)).toBeTruthy();
 

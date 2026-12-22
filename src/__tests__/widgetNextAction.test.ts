@@ -73,7 +73,8 @@ describe('Android widget next-action model', () => {
         completedSets: [
           { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
           { liftId: 'squat', role: 'warmup', ordinal: 2, reps: 5 },
-          { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 2 },
+          { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 3 },
+          { liftId: 'squat', role: 'warmup', ordinal: 4, reps: 2 },
         ],
       })
     );
@@ -91,7 +92,8 @@ describe('Android widget next-action model', () => {
         completedSets: [
           { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
           { liftId: 'squat', role: 'warmup', ordinal: 2, reps: 5 },
-          { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 2 },
+          { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 3 },
+          { liftId: 'squat', role: 'warmup', ordinal: 4, reps: 2 },
           { liftId: 'squat', role: 'work', ordinal: 1, reps: 5 },
           { liftId: 'squat', role: 'work', ordinal: 2, reps: 5 },
           { liftId: 'squat', role: 'work', ordinal: 3, reps: 5 },

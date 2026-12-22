@@ -99,7 +99,7 @@ describe('Bank today routing and workout rotation', () => {
         formatActiveSetPill(LIFT_NAMES.squat, {
           role: 'warmup',
           ordinal: 1,
-          totalInRole: 3,
+          totalInRole: 4,
         })
       )
     ).toBeTruthy();
@@ -129,7 +129,7 @@ describe('Bank today routing and workout rotation', () => {
         formatActiveSetPill(LIFT_NAMES.squat, {
           role: 'warmup',
           ordinal: 2,
-          totalInRole: 3,
+          totalInRole: 4,
         })
       )
     ).toBeTruthy();
@@ -254,7 +254,7 @@ describe('Bank today routing and workout rotation', () => {
     const screen = await renderScreen();
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
-    for (let ordinal = 1; ordinal <= 3; ordinal += 1) {
+    for (let ordinal = 1; ordinal <= 4; ordinal += 1) {
       await fireEvent.press(screen.getByTestId('done-reps-button'));
     }
     expect(screen.getByTestId('breather-screen')).toBeTruthy();

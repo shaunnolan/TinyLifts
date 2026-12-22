@@ -123,7 +123,7 @@ describe('Widget deep links', () => {
         formatActiveSetPill(LIFT_NAMES.squat, {
           role: 'warmup',
           ordinal: 1,
-          totalInRole: 3,
+          totalInRole: 4,
         })
       )
     ).toBeTruthy();
