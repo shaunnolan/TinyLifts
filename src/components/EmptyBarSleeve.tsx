@@ -7,7 +7,6 @@ import {
   RIGHT_SLEEVE_COLORS,
   RightSleeveBase,
 } from './RightSleeveBase';
-import { AppText } from './ui';
 
 export function EmptyBarSleeve({ weightKg = 20 }: { weightKg?: number }) {
   const { mode } = useTheme();
@@ -35,9 +34,6 @@ export function EmptyBarSleeve({ weightKg = 20 }: { weightKg?: number }) {
           accessibilityLabel={`Empty Olympic barbell sleeve, ${weightKg} kg`}
         />
       </View>
-      <AppText variant="caption" color="muted" tabular>
-        {`Empty bar (0 plates) • ${weightKg} kg`}
-      </AppText>
     </View>
   );
 }

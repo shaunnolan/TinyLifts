@@ -113,7 +113,7 @@ describe('Right-sleeve barbell base', () => {
       screen.getByTestId('barbell-svg')
     );
     expect(screen.queryByTestId('barbell-collar')).toBeNull();
-    expect(screen.getByText('Empty bar (0 plates) • 20 kg')).toBeTruthy();
+    expect(screen.queryByText(/Empty bar \(0 plates\)/)).toBeNull();
     expect(EMPTY_BAR_SLEEVE_GEOMETRY.viewBoxWidth).toBe(320);
     expect(EMPTY_BAR_SLEEVE_GEOMETRY.viewBoxHeight).toBe(120);
   });
