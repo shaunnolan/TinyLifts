@@ -286,18 +286,18 @@ Single visual specification shared by **Screen 1** (empty bar contract, §5.3) a
 ### 8.1. Coordinate system & fixed scale
 * **Canvas:** Proportional SVG `viewBox="0 0 320 120"`, vertical centerline `cy = 60`, `preserveAspectRatio="xMidYMid meet"`.
 * **Rendered sizing:** `width: 100%`, max height `~112px–120px`. **Do not** shrink the `viewBox` width for lighter loads (otherwise 1–2 plates scale up oversized). Center the drawn bar assembly horizontally inside the `320`-unit canvas.
-* **Capacity check:** Shaft (`86`) + flange (`9`) + inner gap (`1`) + 4 bumpers (`4 × 26`) + 3 change plates (`3 × 24`) + 6 gaps (`6 × 1.5`) + open sleeve stub (`20`) = `301` units, fitting all 7 standard plate sizes without clipping on `360px–390px` viewports.
+* **Capacity check:** Shaft (`86`) + flange (`9`) + inner gap (`1`) + 4 bumpers (`4 × 24`) + 3 change plates (`3 × 24`) + 6 gaps (`6 × 1.5`) + open sleeve stub (`20`) = `293` units, fitting all 7 standard plate sizes without clipping on `360px–390px` viewports.
 
 ### 8.2. Bar hardware geometry (no collar)
 * **Left shaft:** Height `12` (`y = 54`), length `86`, sharp corners (`rx = 0`), no left end stroke. Apply a horizontal fade-out mask from `0%` opacity at the far left to `100%` opacity by `35%` along the shaft so it blends into any card background (`Light`, `Dark`, or tinted).
-* **Shoulder flange (fixed inner stop):** Width `9`, height `38` (`y = 41`), corner radius `rx = 2`. Taller than the sleeve (`18`) and shorter than compact change plates (`50`).
+* **Shoulder flange (fixed inner stop):** Width `9`, height `38` (`y = 41`), corner radius `rx = 2`. Taller than the sleeve (`18`) and shorter than compact change plates (`56`).
 * **Open right sleeve:** Height `18` (`y = 51`), corner radius `rx = 1.5`. Runs behind loaded plates and protrudes exactly **`20` units** bare past the outermost plate's right edge.
 * **Collar:** Omitted entirely (safety checks live in rest-snack copy, not in sleeve hardware).
 * **Render order (bottom to top):** Shaft + sleeve → shoulder flange → plates (shadow group) → plate numeric labels.
 
 ### 8.3. 2-tier plate geometry & spacing
-* **Full-height bumpers (`25`, `20`, `15`, `10 kg`):** `26 × 92` (`y = 14`), `rx = 3`.
-* **Compact change plates (`5`, `2.5`, `1.25 kg`):** `24 × 50` (`y = 35`), `rx = 2.5`.
+* **Full-height bumpers (`25`, `20`, `15`, `10 kg`):** `24 × 92` (`y = 14`), `rx = 3`.
+* **Compact change plates (`5`, `2.5`, `1.25 kg`):** `24 × 56` (`y = 32`), `rx = 2.5`.
 * **Spacing:** First plate sits `1` unit right of the flange; adjacent plates sit with a `1.5`-unit gap.
 
 ### 8.4. Surface shading, strokes & depth
@@ -313,13 +313,13 @@ Plate fill colors encode **weight identity** across both themes. Strokes are con
 
 | Plate | Color | Base fill | Label ink | `1px` stroke (Light / Dark) | Label size |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `25 kg` | Red | `#C53B3B` | `#FFFFFF` | `#7F1D1D` / `#E06C6C` | `11px` |
-| `20 kg` | Blue | `#2563EB` | `#FFFFFF` | `#1E40AF` / `#93C5FD` | `11px` |
-| `15 kg` | Yellow | `#EAB308` | `#12161A` | `#A16207` / `#FDE047` | `11px` |
-| `10 kg` | Green | `#2E7D5A` | `#FFFFFF` | `#1B5139` / `#52A681` | `11px` |
-| `5 kg` | White | `#F4F6F8` | `#12161A` | `#94A3B8` / `#CBD5E1` | `11px` |
-| `2.5 kg` | Charcoal | `#334155` | `#F8FAFC` | `#1E293B` / `#94A3B8` | `9.5px` |
-| `1.25 kg` | Silver | `#CBD5E1` | `#12161A` | `#64748B` / `#94A3B8` | `8.5px` |
+| `25 kg` | Red | `#C53B3B` | `#FFFFFF` | `#7F1D1D` / `#E06C6C` | `13.5px` |
+| `20 kg` | Blue | `#2563EB` | `#FFFFFF` | `#1E40AF` / `#93C5FD` | `13.5px` |
+| `15 kg` | Yellow | `#EAB308` | `#12161A` | `#A16207` / `#FDE047` | `13.5px` |
+| `10 kg` | Green | `#2E7D5A` | `#FFFFFF` | `#1B5139` / `#52A681` | `13.5px` |
+| `5 kg` | White | `#F4F6F8` | `#12161A` | `#94A3B8` / `#CBD5E1` | `13.5px` |
+| `2.5 kg` | Charcoal | `#334155` | `#F8FAFC` | `#1E293B` / `#94A3B8` | `10.5px` |
+| `1.25 kg` | Silver | `#CBD5E1` | `#12161A` | `#64748B` / `#94A3B8` | `9px` |
 
 * **Plate labels:** `Figtree`, Bold (`700`), `font-variant-numeric: tabular-nums`, centered horizontally per plate and vertically at `y = 60`. Smaller font sizes keep `2.5` and `1.25` comfortably padded inside the `24`-unit plate width.
 
