@@ -55,7 +55,7 @@
 * **Delta Display:** Shows exact, differential physical actions:
   - `+ 5 kg per side (keep the 20 kg on the bar)`
   - `- 10 kg per side`
-* **Barbell Sleeve Diagram:** Inner-to-outer open-ended plate graphic with distinct weight-color identity, clear outlines, directional add/remove indicators, and physical labels (no collar rendered; visual tokens governed by the style guide).
+* **Barbell Sleeve Diagram:** Inner-to-outer open-ended plate graphic with distinct weight-color identity, clear outlines, prominent directional add/remove indicators, and physical labels (no collar rendered; visual tokens governed by the style guide).
 * **Hybrid Solver Rules:**
   - *Warm-up Sets:* Prioritize add-only progression so the user rarely strips plates during warm-ups. Rounds automatically to available inventory.
   - *Work Sets:* Anchored clean loading (heaviest plates inside, orderly progression).
@@ -99,7 +99,7 @@
   - Directive: "Drop weight down: Strip bar to empty" (or "Remove heavy plates: Take off the 20 kg pairs").
   - Action steps:
     1. Unload plates: "Remove all plates. Return heavy plates to tree."
-    2. Adjust pins: "Lower J-cups to #9, Safeties to #5."
+    2. Adjust pins: "Lower J-cups to #9, safeties to #5."
     3. Setup (exercise-specific):
        - *If moving to Bench Press:* "Roll flat bench into rack" (Same rack) or "Move to bench station" (Separate station).
        - *If moving from Bench Press to another lift:* "Clear flat bench from rack" (Same rack only).
@@ -110,7 +110,7 @@
   - Action steps:
     1. "Unload rack bar completely (leave station tidy)."
     2. "Move to floor platform. Set up ground bar."
-    3. Plate check: "Next target: Deadlift Empty Bar / 60 kg (20 kg big plates on ground bar)".
+    3. Plate check: "Next target: Deadlift empty bar / 60 kg (20 kg big plates on ground bar)".
 * **Scenario 3: Direct Transfer / Re-use (e.g., Warm-up weight or Bench → Row)**
   - Directive: "Keep plates loaded (weight matches next target)."
   - Action steps: "Keep current plates on. Adjust J-cups / setup for next lift."
@@ -131,7 +131,7 @@
 * **Mechanism:** Offer a single, strictly capped **"Safe Bonus"** toggle: A 3-minute single exercise (e.g., 1 set of bicep curls or 1-min hang) with gentle boundary messaging: *"You killed it today. Saving that extra 10% of energy is how you protect next session."*
 
 ### J. Object Permanence & Anchor Triggers
-* **Android Widget:** Displays only the very next tiny action: `Next: Squat — Empty Bar (5 reps × 20 kg)` with a direct tap-to-start trigger.
+* **Android Widget:** Displays only the very next tiny action: `Next: Squat — empty bar (5 reps × 20 kg)` with a direct tap-to-start trigger.
 * **Transition Anchors:** Prompt reminders tied to real-world routines (*"Heading home?"*, *"Sneakers on?"*) rather than rigid calendar alarms.
 * **Zero-Guilt Notifications:** If untouched for days, avoid "You missed your workout." Instead: *"The bar is right where you left it. Just do 5 empty-bar reps today?"*
 
@@ -167,7 +167,7 @@
    - Target: `5 reps × 20 kg` (Set 1)
    - Graphic: Empty Olympic barbell reference (no caption beneath the graphic; visual rendering governed by the style guide).
    - Reassurance: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
-   - Equipment: `Rack: J-Cups #12 · Safeties #7` | `Edit equipment`
+   - Equipment: `Rack: J-Cups #12 · safeties #7` | `Edit equipment`
 5. **Actions:**
    - Primary: `Start empty bar`
    - Secondary: `View full overview`
@@ -182,7 +182,7 @@
    - Subtext: `Work set • Target: 5 clean reps`
 3. **Delta Loading Card:**
    - Header: `Barbell sleeve (per side): 25 kg`
-   - Visual: Horizontal open-ended barbell sleeve with existing 20 kg plate and `+ 5 kg` plate sliding on from the right to seat flush with a single subtle inward `←` arrow (no per-plate green outline, no bottom underline, no collar).
+   - Visual: Horizontal open-ended barbell sleeve with existing 20 kg plate and `+ 5 kg` plate sliding on from the right to seat flush, paired with a single prominent inward `←` arrow above the bare sleeve stub (no per-plate green outline, no bottom underline, no collar; exact dimensions in the style guide).
    - Explicit instruction: Show **one** compact `+ X kg per side` or `− X kg per side` pill beneath the barbell SVG. Add a quiet plain-text line beneath the pill **only** when it adds new information (e.g., `Keep the 20 kg on the bar` on partial adds, or LIFO unload order on strips/swaps)—never repeat the pill string verbatim. Hide both the pill and subline entirely on empty unchanged bars (`0 → 0`).4. **Equipment Safety Note:**
    - `Rack setup: J-cups #12 · safeties #7`
 5. **Actions (Pinned Stable Footer):**

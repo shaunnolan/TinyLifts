@@ -303,10 +303,20 @@ Plate fill colors encode **weight identity** across both themes. Strokes are con
 
 * **Plate labels:** `Figtree`, Bold (`700`), `font-variant-numeric: tabular-nums`, centered horizontally per plate and vertically at `y = 60`. Smaller font sizes keep `2.5` and `1.25` comfortably padded inside the `24`-unit plate width.
 
-### 8.6. Delta loading states (decoupled from plate fills)
+### 8.6. Delta loading states & directional arrow (decoupled from plate fills)
 Never overwrite a plate's identity fill color, wrap plates in thick overlapping green boxes, or draw thick underlines beneath plates. Keep every plate's `1px` hue-matched stroke from §8.5.
-* **Keep / unchanged:** `100%` opacity, seated flush on the sleeve.
-* **Addition (`+`):** Slide each added plate group (plate, sheen, border, and numeric label together) onto the sleeve from the right to seat flush against the flange or previous plate (§6 physics: `320ms` `easeOutExpo`, `80ms` spring settle). After settling, show **one** subtle inward emerald arrow (`←`) near the added group / open sleeve stub (or a subtle `1px` top-edge dot/indicator if needed—never overlapping `2px` per-plate boxes or bottom bars).
-* **Removal (`−`):** Keep the plate's identity fill at `~55%` opacity, shifted slightly right (`6–8` units) with a `1.5px` dashed `#EF4444` (or `#F59E0B`) outline and a single outward arrow (`→`).
+
+* **Keep / unchanged:** `100%` opacity, seated flush on the sleeve, no arrow.
+* **Addition (`+`):** Slide each added plate group (plate, sheen, border, and numeric label together) onto the sleeve from the right to seat flush against the flange or previous plate (§6 physics: `320ms` `easeOutExpo`, `80ms` spring settle). Pair with **one** prominent inward arrow (`←`) positioned above the open sleeve stub.
+* **Removal (`−`):** Keep the plate's identity fill at `~55%` opacity, shifted slightly right (`6–8` units) with a `1.5px` dashed `#EF4444` (or `#F59E0B`) outline, paired with **one** prominent outward arrow (`→`).
+* **Directional arrow spec (vector `<path>`, not a Unicode glyph):**
+  * **Why vector:** Draw as a stroked SVG `<path>` (`fill="none"`, `strokeLinecap="round"`, `strokeLinejoin="round"`) rather than a text character so weight and alignment stay consistent across rendering engines.
+  * **Size & weight:** `14` units wide × `11` units tall (chevron wings `5.5` units back from the tip), `strokeWidth="2.8"`.
+  * **Color:** Emerald `#10B981` for inward additions (`←`); Red `#EF4444` (or Amber `#F59E0B`) for outward removals (`→`).
+  * **Anchor position (above the `20`-unit bare sleeve stub):** Centered horizontally over the bare sleeve stub (`x_outer + 3` to `x_outer + 17`, leaving `1.6` units of visual padding on both sides after accounting for the round cap radius) and vertically centered at `y = 40` (visual bounds `y = 33.1–46.9`, clearing the top of the sleeve at `y = 51` by `4.1` units and staying below the compact change-plate top at `y = 32`). Use the same vertical anchor (`y = 40`) on full-height bumpers so the arrow stays anchored to the sleeve hardware.
+  * **Exact relative coordinates** (where `x_outer` is the right edge of the outermost plate; for removals where a plate shifts right, anchor relative to the shifted outer edge if needed so it never collides):
+    * Inward (`←`): shaft `M {x_outer + 17} 40 H {x_outer + 3}`, head `M {x_outer + 8.5} 34.5 L {x_outer + 3} 40 L {x_outer + 8.5} 45.5`.
+    * Outward (`→`): shaft `M {x_outer + 3} 40 H {x_outer + 17}`, head `M {x_outer + 11.5} 34.5 L {x_outer + 17} 40 L {x_outer + 11.5} 45.5`.
+  * **Layer order & width:** Render in the top overlay layer alongside/after plates; adds `0` horizontal width to the `293`-unit capacity check (§8.1).
 * **Delta label (no duplication):** Display **one** `+ {weight} kg per side` or `− {weight} kg per side` pill beneath the bar. Only show a separate quiet text line beneath the pill when it adds new information (e.g., `Keep the 20 kg on the bar` or LIFO unload order)—never repeat the pill string verbatim.
-* **Empty unchanged bar (`0 → 0` or launch):** Hide the pill and subline entirely (§5.3).
+* **Empty unchanged bar (`0 → 0` or launch):** Hide the arrow, pill, and subline entirely (§5.3).
