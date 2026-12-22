@@ -213,8 +213,12 @@ describe('Session store ledger + session log persistence', () => {
     useSessionStore.getState().startEmptyBar();
     for (let ordinal = 0; ordinal < 4; ordinal += 1) {
       useSessionStore.getState().completeCurrentSet();
-      expect(useSessionStore.getState().phase).toBe('rest');
-      useSessionStore.getState().finishRest();
+      if (useSessionStore.getState().phase === 'breather') {
+        useSessionStore.getState().skipBreather();
+      }
+      if (useSessionStore.getState().phase === 'rest') {
+        useSessionStore.getState().finishRest();
+      }
     }
     expect(useSessionStore.getState().phase).toBe('active');
     useSessionStore.getState().completeCurrentSet();

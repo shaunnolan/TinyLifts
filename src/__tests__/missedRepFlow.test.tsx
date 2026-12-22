@@ -118,12 +118,14 @@ async function finishRemainingWarmups(
   const remaining = Math.max(0, warmupTotal - warmupDone);
   for (let index = 0; index < remaining; index += 1) {
     await fireEvent.press(screen.getByTestId('done-reps-button'));
-    if (index < remaining - 1) {
+    const phase = useSessionStore.getState().phase;
+    if (phase === 'rest') {
       await finishRest();
+    } else if (phase === 'breather') {
+      await act(async () => {
+        useSessionStore.getState().skipBreather();
+      });
     }
-  }
-  if (remaining > 0) {
-    await finishRest();
   }
 }
 
@@ -167,13 +169,11 @@ describe('Neutral missed-rep logging flow', () => {
       targetReps: 5,
     });
     expect(useSessionStore.getState().lastSetFeedback).toBeNull();
-    expect(getByTestId('rest-timer-screen')).toBeTruthy();
+    expect(useSessionStore.getState().phase).toBe('active');
+    expect(getByTestId('active-set-screen')).toBeTruthy();
     expect(queryByTestId('rest-missed-rep-notice')).toBeNull();
-
-    await finishRest();
     expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
     expect(queryByTestId('short-set-outcome')).toBeNull();
-    expect(queryByTestId('rest-missed-rep-notice')).toBeNull();
   });
 
   it('uses a 3-tier work-set footer, shows the calm notice only during rest, and clears it on finish or skip', async () => {
@@ -182,10 +182,8 @@ describe('Neutral missed-rep logging flow', () => {
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
     await fireEvent.press(getByTestId('done-reps-button'));
-    expect(getByTestId('rest-timer-screen')).toBeTruthy();
-    expect(queryByTestId('rest-missed-rep-notice')).toBeNull();
-    await finishRest();
     expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
+    expect(queryByTestId('rest-missed-rep-notice')).toBeNull();
     await finishRemainingWarmups(screen);
 
     expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
@@ -359,7 +357,12 @@ describe('Neutral missed-rep logging flow', () => {
       const warmupCount = generateWarmupRamp(70).length;
       for (let ordinal = 0; ordinal < warmupCount; ordinal += 1) {
         useSessionStore.getState().completeCurrentSet();
-        useSessionStore.getState().finishRest();
+        if (useSessionStore.getState().phase === 'breather') {
+          useSessionStore.getState().skipBreather();
+        }
+        if (useSessionStore.getState().phase === 'rest') {
+          useSessionStore.getState().finishRest();
+        }
       }
       expect(useSessionStore.getState().phase).toBe('active');
       useSessionStore.getState().completeCurrentSet(3); // short work set

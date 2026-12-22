@@ -20,7 +20,7 @@ describe('Warm-up ramp scaling', () => {
       { weightKg: 42.5, reps: 3 },
       { weightKg: 50, reps: 2 },
     ]);
-    expect(generateWarmupRamp(20)).toEqual([{ weightKg: 20, reps: 5 }]);
+    expect(generateWarmupRamp(20)).toEqual([]);
   });
 
   it('keeps the exact same primary-lift warm-up ramp across Low, Half, and Full Battery', () => {

@@ -116,3 +116,37 @@ export function buildDeltaPreview(input: DeltaPreviewInput): DeltaPreview {
     accessibilityLabel,
   };
 }
+
+/**
+ * Pre-work breather preview: always describe the change from the final
+ * warm-up to Work set 1. Warm-ups are lighter than work sets, so a "keep"
+ * fallback is never shown here.
+ */
+export function buildBreatherDeltaPreview(
+  input: Omit<DeltaPreviewInput, 'upcomingSet'> & {
+    upcomingSet: DeltaPreviewInput['upcomingSet'];
+  }
+): DeltaPreview {
+  const preview = buildDeltaPreview(input);
+  if (preview.change !== 'keep') {
+    return preview;
+  }
+
+  const nextWeightKg = input.nextWeightKg ?? input.currentWeightKg;
+  const perSideDelta = Math.max(
+    0,
+    (nextWeightKg - input.currentWeightKg) / 2
+  );
+  const instruction = `Next change: + ${formatWeightKg(
+    perSideDelta
+  )} kg per side`;
+  return {
+    ...preview,
+    change: 'increase',
+    instruction,
+    addPerSideKg: perSideDelta,
+    accessibilityLabel: preview.roundedNote
+      ? `${instruction}. ${preview.roundedNote}`
+      : instruction,
+  };
+}

@@ -21,6 +21,7 @@ export const DEFAULT_WIDGET_NEXT_LABEL =
 export type WidgetPhase =
   | 'launch'
   | 'active'
+  | 'breather'
   | 'rest'
   | 'stationShift'
   | 'banked';
@@ -91,6 +92,7 @@ export function buildWidgetSnapshot(
 
   if (
     source.phase === 'active' ||
+    source.phase === 'breather' ||
     source.phase === 'rest' ||
     source.phase === 'stationShift'
   ) {

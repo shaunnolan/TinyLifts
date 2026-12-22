@@ -100,6 +100,18 @@ describe('Done button flow', () => {
             await fireEvent.press(
               getByTestId('continue-station-shift-button')
             );
+          } else if (nextSet.role === 'warmup') {
+            // Intermediate warm-up sets advance directly to the next warm-up.
+            expect(useSessionStore.getState().phase).toBe('active');
+            expect(getByTestId('active-set-screen')).toBeTruthy();
+          } else if (
+            set.role === 'warmup' &&
+            nextSet.role === 'work' &&
+            nextSet.ordinal === 1
+          ) {
+            expect(useSessionStore.getState().phase).toBe('breather');
+            expect(getByTestId('breather-screen')).toBeTruthy();
+            await fireEvent.press(getByTestId('breather-skip-button'));
           } else {
             expect(useSessionStore.getState().phase).toBe('rest');
             expect(getByTestId('rest-timer-screen')).toBeTruthy();

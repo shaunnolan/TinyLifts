@@ -110,16 +110,16 @@ async function completeRemainingWarmups(
   const remaining = Math.max(0, warmupTotal - warmupDone);
   for (let index = 0; index < remaining; index += 1) {
     await fireEvent.press(screen.getByTestId('done-reps-button'));
-    if (index < remaining - 1) {
+    const phase = useSessionStore.getState().phase;
+    if (phase === 'rest') {
       await act(async () => {
         useSessionStore.getState().finishRest();
       });
+    } else if (phase === 'breather') {
+      await act(async () => {
+        useSessionStore.getState().skipBreather();
+      });
     }
-  }
-  if (remaining > 0) {
-    await act(async () => {
-      useSessionStore.getState().finishRest();
-    });
   }
 }
 

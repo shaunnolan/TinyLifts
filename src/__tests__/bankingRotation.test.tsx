@@ -105,8 +105,6 @@ describe('Bank today routing and workout rotation', () => {
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
     await fireEvent.press(screen.getByTestId('done-reps-button'));
-    expect(screen.getByTestId('rest-timer-screen')).toBeTruthy();
-    await finishRest();
     expect(screen.getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('bank-today-button'));
@@ -203,8 +201,7 @@ describe('Bank today routing and workout rotation', () => {
     for (let session = 1; session <= 3; session += 1) {
       useSessionStore.getState().startEmptyBar();
       useSessionStore.getState().completeCurrentSet(); // warm-up only
-      expect(useSessionStore.getState().phase).toBe('rest');
-      useSessionStore.getState().finishRest();
+      expect(useSessionStore.getState().phase).toBe('active');
       useSessionStore.getState().bankSession();
       const state = useSessionStore.getState();
       expect(state.phase).toBe('banked');
@@ -226,8 +223,9 @@ describe('Bank today routing and workout rotation', () => {
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
     for (let ordinal = 1; ordinal <= 4; ordinal += 1) {
       await fireEvent.press(screen.getByTestId('done-reps-button'));
-      await finishRest();
     }
+    expect(screen.getByTestId('breather-screen')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('breather-skip-button'));
     expect(screen.getByText(/Work set 1 of 1/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('done-reps-button'));
 

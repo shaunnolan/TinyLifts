@@ -92,11 +92,11 @@ describe('Widget deep links', () => {
     useSessionStore.getState().completeCurrentSet();
     const before = useSessionStore.getState();
     const completedBefore = before.completedSets.length;
-    expect(before.phase).toBe('rest');
+    expect(before.phase).toBe('active');
 
     applyWidgetDeepLink(parseWidgetDeepLink(WIDGET_START_URL));
 
-    expect(useSessionStore.getState().phase).toBe('rest');
+    expect(useSessionStore.getState().phase).toBe('active');
     expect(useSessionStore.getState().completedSets).toHaveLength(
       completedBefore
     );

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { BREATHER_DURATION_MS } from '../breather/breatherTimer';
 import {
   BankedSessionLog,
   buildNextUp,
@@ -55,10 +56,12 @@ import {
   saveStationEnvironment,
 } from '../storage/stationPreferenceStorage';
 import type { WidgetSnapshotSource } from '../widget/widgetNextAction';
+import { usePreferencesStore } from './preferencesStore';
 
 export type SmokePhase =
   | 'launch'
   | 'active'
+  | 'breather'
   | 'rest'
   | 'stationShift'
   | 'banked';
@@ -104,6 +107,8 @@ export interface SessionStoreState {
   pendingDeloads: DeloadEvent[];
   completedRunwaySteps: RunwayStepId[];
   runwayExpanded: boolean;
+  /** Wall-clock end timestamp for the pre-work breather before Work Set 1. */
+  breatherEndsAt: number | null;
   /** Wall-clock end timestamp for the current rest interval. */
   restEndsAt: number | null;
   /** Total duration of the current rest interval, including extensions. */
@@ -122,6 +127,8 @@ export interface SessionStoreState {
   sessionHistory: BankedSessionLog[];
   startEmptyBar: () => void;
   completeCurrentSet: (actualReps?: number) => void;
+  finishBreather: () => void;
+  skipBreather: () => void;
   finishRest: () => void;
   extendRest: () => void;
   skipRest: () => void;
@@ -287,6 +294,18 @@ function getRestCompletedPatch(): RestCompletedPatch {
   };
 }
 
+function isFinalWarmupBeforeWorkSetOne(
+  currentSet: PlannedSet,
+  nextSet: PlannedSet
+): boolean {
+  return (
+    currentSet.role === 'warmup' &&
+    currentSet.liftId === nextSet.liftId &&
+    nextSet.role === 'work' &&
+    nextSet.ordinal === 1
+  );
+}
+
 export const useSessionStore = create<SessionStoreState>((set) => ({
   phase: 'launch',
   programId: 'stronglifts-5x5',
@@ -301,6 +320,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   pendingDeloads: [],
   completedRunwaySteps: [],
   runwayExpanded: false,
+  breatherEndsAt: null,
   restEndsAt: null,
   restDurationMs: REST_DURATION_MS,
   restCuePlayed: false,
@@ -320,6 +340,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       completedSets: [],
       lastSetFeedback: null,
       pendingDeloads: [],
+      breatherEndsAt: null,
       restEndsAt: null,
       restDurationMs: REST_DURATION_MS,
       restCuePlayed: false,
@@ -388,6 +409,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         return {
           ...buildBankedPartial(state, completedSets),
           lastSetFeedback: null,
+          breatherEndsAt: null,
           restEndsAt: null,
           restDurationMs: REST_DURATION_MS,
           restCuePlayed: false,
@@ -403,6 +425,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           completedSets,
           lastSetFeedback: null,
           phase: 'stationShift',
+          breatherEndsAt: null,
           restEndsAt: null,
           restDurationMs: REST_DURATION_MS,
           restCuePlayed: false,
@@ -421,22 +444,57 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         };
       }
 
+      // The completed set's plates remain on the bar; the next active screen
+      // compares the upcoming target against this stack so delta guidance
+      // stays visible (including each warm-up ramp step and the breather).
+      const completedSetPlates = platesForWeight(
+        currentWeightKg,
+        state.loadedPlatesPerSideKg,
+        currentSet.role
+      );
+
+      if (currentSet.role === 'warmup' && nextSet.role === 'warmup') {
+        // Intermediate warm-ups flow straight into the next warm-up set.
+        return {
+          completedSets,
+          lastSetFeedback: null,
+          phase: 'active',
+          breatherEndsAt: null,
+          restEndsAt: null,
+          restDurationMs: REST_DURATION_MS,
+          restCuePlayed: false,
+          pendingStationShift: null,
+          loadedPlatesPerSideKg: completedSetPlates,
+        };
+      }
+
+      if (
+        isFinalWarmupBeforeWorkSetOne(currentSet, nextSet) &&
+        usePreferencesStore.getState().preworkBreatherEnabled
+      ) {
+        return {
+          completedSets,
+          lastSetFeedback: null,
+          phase: 'breather',
+          breatherEndsAt: Date.now() + BREATHER_DURATION_MS,
+          restEndsAt: null,
+          restDurationMs: REST_DURATION_MS,
+          restCuePlayed: false,
+          pendingStationShift: null,
+          loadedPlatesPerSideKg: completedSetPlates,
+        };
+      }
+
       return {
         completedSets,
         lastSetFeedback: shortWorkFeedback,
         phase: 'rest',
+        breatherEndsAt: null,
         restEndsAt: Date.now() + REST_DURATION_MS,
         restDurationMs: REST_DURATION_MS,
         restCuePlayed: false,
         pendingStationShift: null,
-        // The completed set's plates remain on the bar; the next active screen
-        // compares the upcoming target against this stack so delta guidance
-        // stays visible (including each warm-up ramp step).
-        loadedPlatesPerSideKg: platesForWeight(
-          currentWeightKg,
-          state.loadedPlatesPerSideKg,
-          currentSet.role
-        ),
+        loadedPlatesPerSideKg: completedSetPlates,
       };
     });
 
@@ -445,6 +503,34 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       void persistProgression();
     }
   },
+
+  finishBreather: () =>
+    set((state) =>
+      state.phase === 'breather'
+        ? {
+            phase: 'active',
+            breatherEndsAt: null,
+            restEndsAt: null,
+            restDurationMs: REST_DURATION_MS,
+            restCuePlayed: false,
+            lastSetFeedback: null,
+          }
+        : state
+    ),
+
+  skipBreather: () =>
+    set((state) =>
+      state.phase === 'breather'
+        ? {
+            phase: 'active',
+            breatherEndsAt: null,
+            restEndsAt: null,
+            restDurationMs: REST_DURATION_MS,
+            restCuePlayed: false,
+            lastSetFeedback: null,
+          }
+        : state
+    ),
 
   finishRest: () =>
     set((state) =>
@@ -541,6 +627,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       return {
         ...buildBankedPartial(state, state.completedSets),
         lastSetFeedback: null,
+        breatherEndsAt: null,
         restEndsAt: null,
         restDurationMs: REST_DURATION_MS,
         restCuePlayed: false,
@@ -639,6 +726,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       pendingDeloads: [],
       completedRunwaySteps: [],
       runwayExpanded: false,
+      breatherEndsAt: null,
       restEndsAt: null,
       restDurationMs: REST_DURATION_MS,
       restCuePlayed: false,

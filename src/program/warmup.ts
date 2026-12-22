@@ -47,13 +47,13 @@ export function generateWarmupRamp(
       ? roundPlateWeight(workingWeightKg)
       : barWeightKg;
 
+  if (workingWeight <= barWeightKg) {
+    return [];
+  }
+
   const ramp: WarmupRampSet[] = [
     { weightKg: barWeightKg, reps: WARMUP_EMPTY_BAR_REPS },
   ];
-
-  if (workingWeight <= barWeightKg) {
-    return ramp;
-  }
 
   let previousWeightKg = barWeightKg;
   for (const percentage of WARMUP_RAMP_PERCENTAGES) {

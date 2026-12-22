@@ -55,13 +55,8 @@ describe('Empty Bar smoke path', () => {
 
     await fireEvent.press(getByTestId('done-reps-button'));
 
-    // Rest timer sits between sets; finish it quietly to reach the next set.
-    expect(getByTestId('rest-timer-screen')).toBeTruthy();
-    await act(async () => {
-      useSessionStore.getState().finishRest();
-    });
-
-    // The Empty Bar contract allows banking immediately after the first set.
+    // Intermediate warm-ups advance straight to the next warm-up set.
+    // The Empty Bar contract still allows banking immediately after Set 1.
     expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
     await fireEvent.press(getByTestId('bank-today-button'));
 

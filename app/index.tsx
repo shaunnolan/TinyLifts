@@ -6,6 +6,7 @@ import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
 import { NotificationPreferencesCard } from '../src/components/NotificationPreferencesCard';
+import { PreworkBreatherScreen } from '../src/components/PreworkBreatherScreen';
 import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
 import { SessionCompleteScreen } from '../src/components/SessionCompleteScreen';
@@ -229,6 +230,10 @@ export default function EmptyBarSmokeScreen() {
 
   if (phase === 'active') {
     return <ActiveSetScreen />;
+  }
+
+  if (phase === 'breather') {
+    return <PreworkBreatherScreen />;
   }
 
   if (phase === 'rest') {

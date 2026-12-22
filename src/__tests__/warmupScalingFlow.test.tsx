@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
+import { BREATHER_COPY } from '../breather/breatherTimer';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 
@@ -39,9 +40,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
   });
 }
 
-async function finishRest() {
+async function skipBreather() {
   await act(async () => {
-    useSessionStore.getState().finishRest();
+    useSessionStore.getState().skipBreather();
   });
 }
 
@@ -66,10 +67,8 @@ describe('Low Battery warm-up flow', () => {
     expect(getByTestId('bank-today-button')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
-    expect(getByTestId('rest-timer-screen')).toBeTruthy();
-    await finishRest();
 
-    // Set 2: first loaded ramp step.
+    // Set 2: intermediate warm-ups advance straight to the next warm-up.
     expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
     expect(getByText('5 reps × 35 kg')).toBeTruthy();
     expect(getByText('Warm-up • Target: 5 clean reps')).toBeTruthy();
@@ -78,7 +77,6 @@ describe('Low Battery warm-up flow', () => {
     expect(getByTestId('bank-today-button')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
-    await finishRest();
 
     // Set 3: heavier ramp step with fewer programmed reps.
     expect(getByText('Squat • Warm-up • Set 3 of 4')).toBeTruthy();
@@ -88,7 +86,6 @@ describe('Low Battery warm-up flow', () => {
     expect(getByTestId('bank-today-button')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
-    await finishRest();
 
     // Set 4: final ramp step, still add-only on the warm-up ramp.
     expect(getByText('Squat • Warm-up • Set 4 of 4')).toBeTruthy();
@@ -98,7 +95,19 @@ describe('Low Battery warm-up flow', () => {
     expect(getByTestId('bank-today-button')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
-    await finishRest();
+
+    // The final warm-up flows into the 60-second Pre-work set breather.
+    expect(useSessionStore.getState().phase).toBe('breather');
+    expect(getByTestId('breather-screen')).toBeTruthy();
+    expect(getByTestId('breather-countdown').props.children).toBe('1:00');
+    expect(getByText(BREATHER_COPY)).toBeTruthy();
+    expect(getByTestId('breather-delta-instruction').props.children).toMatch(
+      /^Next change: /
+    );
+    expect(getByTestId('breather-delta-instruction').props.children).not.toMatch(
+      /Keep current weight/
+    );
+    await skipBreather();
 
     // Then the single Low Battery top work set.
     expect(getByText('Squat • Work set 1 of 1')).toBeTruthy();
@@ -112,11 +121,9 @@ describe('Low Battery warm-up flow', () => {
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
     await fireEvent.press(getByTestId('done-reps-button'));
-    await finishRest();
     expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
-    await finishRest();
     expect(getByText('Squat • Warm-up • Set 3 of 4')).toBeTruthy();
 
     expect(getByTestId('bank-today-button')).toBeTruthy();
