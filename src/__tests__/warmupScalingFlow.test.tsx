@@ -15,7 +15,6 @@ import {
   formatRemovePill,
   formatRepsWeight,
   formatSetTargetLine,
-  formatSlideOff,
 } from '../copy/format';
 import { formatWeightKg } from '../copy/weight';
 import { LIFT_NAMES } from '../program/programEngine';
@@ -158,9 +157,7 @@ describe('Low Battery warm-up flow', () => {
         (badge) => badge.props.testID
       )
     ).toEqual(['delta-badge-remove', 'delta-badge-add']);
-    expect(getByTestId('sleeve-instruction').props.children).toBe(
-      formatSlideOff([10])
-    );
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
     expect(textContent(getByTestId('plate-label-add-0'))).toBe(
       formatWeightKg(15)
     );
@@ -191,9 +188,7 @@ describe('Low Battery warm-up flow', () => {
         (badge) => badge.props.testID
       )
     ).toEqual(['delta-badge-remove', 'delta-badge-add']);
-    expect(getByTestId('sleeve-instruction').props.children).toBe(
-      formatSlideOff([15])
-    );
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
     expect(textContent(getByTestId('plate-label-add-0'))).toBe(
       formatWeightKg(20)
     );

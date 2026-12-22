@@ -202,15 +202,16 @@ export function getPlateLabelFontSize(weightKg: number): number {
 
 /**
  * Quiet secondary instruction beneath the delta pill. Only returns copy when
- * it adds new information beyond the per-side pill (kept plates or LIFO
- * unload order); returns null for simple adds and empty unchanged bars.
+ * it adds new information beyond the per-side pill: LIFO unload order for two
+ * or more removed plates and/or kept plates. Returns null for single-plate
+ * removals or pure additions with no kept plates, and for empty unchanged bars.
  */
 export function buildDeltaSubline(plan: PlateLoadPlan): string | null {
   const keptNote =
     plan.sharedPrefix.length > 0
       ? formatKeepOnBar(plan.sharedPrefix)
       : null;
-  if (plan.toRemove.length > 0) {
+  if (plan.toRemove.length >= 2) {
     const slideOff = formatSlideOff(plan.toRemove);
     if (keptNote) {
       const lowerKeptNote =
@@ -219,6 +220,8 @@ export function buildDeltaSubline(plan: PlateLoadPlan): string | null {
     }
     return slideOff;
   }
+  // A single removed plate is already stated in the removal pill; only kept
+  // plates add new information to the helper line.
   return keptNote;
 }
 

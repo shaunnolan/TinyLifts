@@ -262,9 +262,7 @@ describe('BarbellSleeve', () => {
       });
 
     expect(getByTestId('sleeve-instruction')).toHaveTextContent(
-      `${formatSlideOff([10])}${DELTA_SUBLINE_SEPARATOR}${lowerFirst(
-        formatKeepOnBar([20])
-      )}`
+      formatKeepOnBar([20])
     );
     expect(getByTestId('delta-badge-remove')).toHaveTextContent(
       formatRemovePill(10)
@@ -1083,11 +1081,27 @@ describe('BarbellSleeve', () => {
       targetWeightKg: 60,
       currentPlatesPerSideKg: [20, 5],
     });
-    expect(buildDeltaSubline(pureRemovalWithKept)).toBe(
-      `${formatSlideOff([5])}${DELTA_SUBLINE_SEPARATOR}${lowerFirst(
-        formatKeepOnBar([20])
-      )}`
+    expect(buildDeltaSubline(pureRemovalWithKept)).toBe(formatKeepOnBar([20]));
+
+    const singleRemovalToEmpty = solvePlateLoading({
+      targetWeightKg: 20,
+      currentPlatesPerSideKg: [20],
+    });
+    expect(buildDeltaSubline(singleRemovalToEmpty)).toBeNull();
+
+    const singleRemovalSwapWithKept = solvePlateLoading({
+      targetWeightKg: 70,
+      currentPlatesPerSideKg: [20, 10],
+    });
+    expect(buildDeltaSubline(singleRemovalSwapWithKept)).toBe(
+      formatKeepOnBar([20])
     );
+
+    const singleRemovalSwapWithoutKept = solvePlateLoading({
+      targetWeightKg: 60,
+      currentPlatesPerSideKg: [15],
+    });
+    expect(buildDeltaSubline(singleRemovalSwapWithoutKept)).toBeNull();
 
     const pureRemovalToEmpty = solvePlateLoading({
       targetWeightKg: 20,
