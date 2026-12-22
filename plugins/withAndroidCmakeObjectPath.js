@@ -4,6 +4,10 @@ const {
 } = require('@expo/config-plugins');
 
 const CMAKE_OBJECT_PATH_MAX_PROPERTY = 'expo.android.cmakeObjectPathMax';
+// Keep CMake's object-path hashing active just below Windows' 260-char limit.
+// The platform default (250) is too tight for longer worktree paths because
+// CMake rejects hashing when the shortened path itself exceeds the limit.
+const CMAKE_OBJECT_PATH_MAX = 255;
 
 /**
  * Expo's Android autolinking plugin raises CMAKE_OBJECT_PATH_MAX to 1024 so
@@ -11,8 +15,9 @@ const CMAKE_OBJECT_PATH_MAX_PROPERTY = 'expo.android.cmakeObjectPathMax';
  * disables CMake's automatic hashing of long object paths, and the default
  * Android SDK Ninja still rejects paths over 260 characters.
  *
- * Setting the property to 0 opts out of Expo's override and keeps CMake's
- * platform default (250 on Windows), so long object paths are hashed safely.
+ * Setting the property to 255 keeps CMake hashing long native build paths
+ * (including those inside node_modules) while leaving enough headroom under
+ * the Windows path limit for longer worktree checkouts.
  */
 function withAndroidCmakeObjectPath(config) {
   return withGradleProperties(config, (modConfig) => {
@@ -28,7 +33,7 @@ function withAndroidCmakeObjectPath(config) {
       {
         type: 'property',
         key: CMAKE_OBJECT_PATH_MAX_PROPERTY,
-        value: '0',
+        value: String(CMAKE_OBJECT_PATH_MAX),
       },
     ];
     return modConfig;
@@ -42,3 +47,4 @@ module.exports = createRunOncePlugin(
 );
 module.exports.withAndroidCmakeObjectPath = withAndroidCmakeObjectPath;
 module.exports.CMAKE_OBJECT_PATH_MAX_PROPERTY = CMAKE_OBJECT_PATH_MAX_PROPERTY;
+module.exports.CMAKE_OBJECT_PATH_MAX = CMAKE_OBJECT_PATH_MAX;

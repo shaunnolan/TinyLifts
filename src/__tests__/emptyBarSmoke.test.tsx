@@ -36,16 +36,21 @@ describe('Empty Bar smoke path', () => {
   });
 
   it('starts the empty bar warm-up and banks right after the first set', async () => {
-    const { getByTestId, getByText } = await renderWithProviders('light');
+    const { getByTestId, getByText, queryByText } =
+      await renderWithProviders('light');
 
     expect(getByTestId('launch-screen')).toBeTruthy();
     expect(getByText('Squat — Empty bar')).toBeTruthy();
     expect(getByText('5 reps × 20 kg')).toBeTruthy();
+    expect(queryByText(/Empty bar \(0 plates\)/)).toBeNull();
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
 
     expect(getByTestId('active-set-screen')).toBeTruthy();
     expect(getByText('5 reps × 20 kg')).toBeTruthy();
+    expect(getByText('Empty bar • Target: 5 clean reps')).toBeTruthy();
+    expect(queryByText(/Empty bar \(0 plates\)/)).toBeNull();
+    expect(queryByText('Empty bar warm-up • Target: 5 clean reps')).toBeNull();
     expect(getByText('Squat • Warm-up • Set 1 of 1')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));

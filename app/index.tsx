@@ -189,7 +189,7 @@ function ActiveSetScreen() {
           </AppText>
           <AppText variant="body-md" color="secondary">
             {currentSet.role === 'warmup'
-              ? `Empty bar warm-up • Target: ${currentSet.reps} clean reps`
+              ? `Empty bar • Target: ${currentSet.reps} clean reps`
               : `Work set • Target: ${currentSet.reps} clean reps`}
           </AppText>
           {loadedPlatesPerSideKg.length > 0 || currentWeightKg > 20 ? (
