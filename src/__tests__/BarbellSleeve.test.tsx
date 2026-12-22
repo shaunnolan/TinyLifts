@@ -3,15 +3,19 @@ import {
   AccessibilityInfo,
   Animated,
   processColor,
-  StyleSheet,
 } from 'react-native';
 import { cleanup, render, waitFor } from '@testing-library/react-native';
 import {
   ADD_PLATE_OFFSET,
   BarbellSleeve,
   BUMPER_PLATE_HEIGHT,
+  BUMPER_PLATE_WIDTH,
   COMPACT_PLATE_HEIGHT,
+  COMPACT_PLATE_CORNER_RADIUS,
+  COMPACT_PLATE_WIDTH,
+  OPEN_SLEEVE_PROTRUSION,
   PLATE_CORNER_RADIUS,
+  PLATE_GAP,
   PLATE_IDENTITIES,
   PLATE_OUTLINE_WIDTH,
   PLATE_SETTLE_DURATION_MS,
@@ -22,11 +26,13 @@ import {
   REMOVE_PLATE_OFFSET,
   computePlateHeight,
   computePlateWidth,
+  getPlateCornerRadius,
   getPlateIdentity,
+  getPlateLabelFontSize,
 } from '../components/BarbellSleeve';
 import { solvePlateLoading } from '../solver/plateSolver';
 import { ThemeProvider } from '../theme/ThemeProvider';
-import { fontFamilies, typography } from '../theme/tokens';
+import { fontFamilies } from '../theme/tokens';
 
 async function renderSleeve(
   plan: ReturnType<typeof solvePlateLoading>,
@@ -45,6 +51,24 @@ function resolvedColor(value: unknown): unknown {
     return (value as { payload: unknown }).payload;
   }
   return value;
+}
+
+function brushRef(value: unknown): unknown {
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'brushRef' in value
+  ) {
+    return (value as { brushRef: unknown }).brushRef;
+  }
+  return value;
+}
+
+function firstNumber(value: unknown): number {
+  if (Array.isArray(value)) {
+    return Number(value[0]);
+  }
+  return Number(value);
 }
 
 function numericValue(value: unknown): number {
@@ -120,11 +144,12 @@ describe('BarbellSleeve', () => {
     expect(textContent(getByTestId('plate-arrow-remove-1'))).toBe('→');
   });
 
-  it('renders two-tier bumper and compact plate sizing with crisp corners', async () => {
+  it('renders exact two-tier bumper and compact plate dimensions and spacing', async () => {
     const plan = solvePlateLoading({ targetWeightKg: 115 });
-    const { getByTestId } = await renderSleeve(plan, 'light', {
+    const screen = await renderSleeve(plan, 'light', {
       reduceMotion: true,
     });
+    const { getByTestId } = screen;
 
     // 47.5 kg per side solves to 20 + 20 + 5 + 2.5 kg.
     const bumper20A = getByTestId('plate-rect-add-0');
@@ -132,36 +157,54 @@ describe('BarbellSleeve', () => {
     const compact5 = getByTestId('plate-rect-add-2');
     const compact2_5 = getByTestId('plate-rect-add-3');
 
-    expect([25, 20, 15, 10].map(computePlateWidth)).toEqual([27, 27, 27, 27]);
+    expect([25, 20, 15, 10].map(computePlateWidth)).toEqual(
+      [25, 20, 15, 10].map(() => BUMPER_PLATE_WIDTH)
+    );
+    expect([5, 2.5, 1.25].map(computePlateWidth)).toEqual(
+      [5, 2.5, 1.25].map(() => COMPACT_PLATE_WIDTH)
+    );
     expect([25, 20, 15, 10].map(computePlateHeight)).toEqual(
       [25, 20, 15, 10].map(() => BUMPER_PLATE_HEIGHT)
     );
     expect([5, 2.5, 1.25].map(computePlateHeight)).toEqual(
       [5, 2.5, 1.25].map(() => COMPACT_PLATE_HEIGHT)
     );
-    expect(BUMPER_PLATE_HEIGHT).toBeGreaterThanOrEqual(56);
-    expect(BUMPER_PLATE_HEIGHT).toBeLessThanOrEqual(60);
-    expect(COMPACT_PLATE_HEIGHT).toBeGreaterThanOrEqual(36);
-    expect(COMPACT_PLATE_HEIGHT).toBeLessThanOrEqual(38);
+    expect(BUMPER_PLATE_WIDTH).toBe(26);
+    expect(BUMPER_PLATE_HEIGHT).toBe(92);
+    expect(COMPACT_PLATE_WIDTH).toBe(24);
+    expect(COMPACT_PLATE_HEIGHT).toBe(50);
+    expect(PLATE_GAP).toBe(1.5);
+    expect(OPEN_SLEEVE_PROTRUSION).toBe(20);
 
-    expect(Number(bumper20A.props.height)).toBe(BUMPER_PLATE_HEIGHT);
-    expect(Number(bumper20B.props.height)).toBe(BUMPER_PLATE_HEIGHT);
-    expect(Number(compact5.props.height)).toBe(COMPACT_PLATE_HEIGHT);
-    expect(Number(compact2_5.props.height)).toBe(COMPACT_PLATE_HEIGHT);
-    expect(Number(bumper20A.props.width)).toBeGreaterThanOrEqual(26);
-    expect(Number(bumper20A.props.width)).toBeLessThanOrEqual(28);
-    expect(computePlateWidth(1.25)).toBeGreaterThanOrEqual(26);
+    expect(Number(bumper20A.props.width)).toBe(26);
+    expect(Number(bumper20A.props.height)).toBe(92);
+    expect(Number(bumper20A.props.y)).toBe(14);
+    expect(Number(bumper20A.props.rx)).toBe(3);
+    expect(Number(compact5.props.width)).toBe(24);
+    expect(Number(compact5.props.height)).toBe(50);
+    expect(Number(compact5.props.y)).toBe(35);
+    expect(Number(compact5.props.rx)).toBe(2.5);
+    expect(Number(getPlateCornerRadius(20))).toBe(PLATE_CORNER_RADIUS);
+    expect(Number(getPlateCornerRadius(2.5))).toBe(
+      COMPACT_PLATE_CORNER_RADIUS
+    );
 
-    for (const plate of [bumper20A, bumper20B, compact5, compact2_5]) {
-      expect(Number(plate.props.rx)).toBeGreaterThanOrEqual(2);
-      expect(Number(plate.props.rx)).toBeLessThanOrEqual(3);
-      expect(Number(plate.props.y) + Number(plate.props.height) / 2).toBe(44);
-    }
-    expect(PLATE_CORNER_RADIUS).toBeGreaterThanOrEqual(2);
-    expect(PLATE_CORNER_RADIUS).toBeLessThanOrEqual(3);
+    // Consistent 1.5px gap between adjacent plates.
+    expect(
+      numericValue(bumper20B.props.x) -
+        (numericValue(bumper20A.props.x) + Number(bumper20A.props.width))
+    ).toBeCloseTo(1.5, 3);
+    expect(
+      numericValue(compact5.props.x) -
+        (numericValue(bumper20B.props.x) + Number(bumper20B.props.width))
+    ).toBeCloseTo(1.5, 3);
+    expect(
+      numericValue(compact2_5.props.x) -
+        (numericValue(compact5.props.x) + Number(compact5.props.width))
+    ).toBeCloseTo(1.5, 3);
   });
 
-  it('uses bold 10-11px tabular labels that fit compact plates', async () => {
+  it('renders Figtree bold tabular labels at 11 / 9.5 / 8.5px centered at y=60', async () => {
     const plan = solvePlateLoading({
       targetWeightKg: 62.5,
       currentPlatesPerSideKg: [],
@@ -171,42 +214,45 @@ describe('BarbellSleeve', () => {
     });
 
     // 21.25 kg per side solves to 20 + 1.25 kg.
-    const compactLabel = getByTestId('plate-label-add-1');
-    expect(compactLabel).toHaveTextContent('1.25');
-    expect(compactLabel.props.numberOfLines).toBe(1);
-    const compactStyle = StyleSheet.flatten(compactLabel.props.style);
-    expect(compactStyle.fontFamily).toBe(fontFamilies.bold);
-    expect(compactStyle.fontWeight).toBe('700');
-    expect(compactStyle.fontSize).toBeGreaterThanOrEqual(10);
-    expect(compactStyle.fontSize).toBeLessThanOrEqual(11);
-    expect(compactStyle.fontVariant).toEqual(['tabular-nums']);
-
     const bumperLabel = getByTestId('plate-label-add-0');
-    expect(bumperLabel).toHaveTextContent('20');
-    const bumperStyle = StyleSheet.flatten(bumperLabel.props.style);
-    expect(bumperStyle.fontFamily).toBe(fontFamilies.bold);
-    expect(bumperStyle.fontSize).toBe(typography.caption.fontSize);
-    expect(bumperStyle.fontVariant).toEqual(['tabular-nums']);
+    const compactLabel = getByTestId('plate-label-add-1');
+    expect(textContent(bumperLabel)).toBe('20');
+    expect(textContent(compactLabel)).toBe('1.25');
+
+    for (const label of [bumperLabel, compactLabel]) {
+      expect(label.props.font.fontFamily).toBe(fontFamilies.bold);
+      expect(label.props.font.fontWeight).toBe('700');
+      expect(label.props.font.textAnchor).toBe('middle');
+      expect(label.props.alignmentBaseline).toBe('central');
+      expect(firstNumber(label.props.y)).toBe(60);
+      expect(label.props.font.fontFeatureSettings).toContain('tnum');
+    }
+    expect(Number(bumperLabel.props.font.fontSize)).toBe(11);
+    expect(Number(compactLabel.props.font.fontSize)).toBe(8.5);
+    expect(getPlateLabelFontSize(25)).toBe(11);
+    expect(getPlateLabelFontSize(5)).toBe(11);
+    expect(getPlateLabelFontSize(2.5)).toBe(9.5);
+    expect(getPlateLabelFontSize(1.25)).toBe(8.5);
   });
 
   it.each([
-    ['light', '25', '#C53B3B', '#FFFFFF', '#7F1D1D', 1],
-    ['light', '20', '#2563EB', '#FFFFFF', '#1E40AF', 1],
-    ['light', '15', '#EAB308', '#12161A', '#A16207', 1],
-    ['light', '10', '#2E7D5A', '#FFFFFF', '#1B5139', 1],
-    ['light', '5', '#F4F6F8', '#12161A', '#64748B', 1.5],
-    ['light', '2.5', '#334155', '#F8FAFC', '#1E293B', 1],
-    ['light', '1.25', '#CBD5E1', '#12161A', '#64748B', 1],
-    ['dark', '25', '#C53B3B', '#FFFFFF', '#E06C6C', 1.5],
-    ['dark', '20', '#2563EB', '#FFFFFF', '#93C5FD', 1.5],
-    ['dark', '15', '#EAB308', '#12161A', '#FDE047', 1],
-    ['dark', '10', '#2E7D5A', '#FFFFFF', '#52A681', 1.5],
-    ['dark', '5', '#F4F6F8', '#12161A', '#CBD5E1', 1],
-    ['dark', '2.5', '#334155', '#F8FAFC', '#94A3B8', 1.5],
-    ['dark', '1.25', '#CBD5E1', '#12161A', '#94A3B8', 1],
+    ['light', '25', '#C53B3B', '#FFFFFF', '#7F1D1D'],
+    ['light', '20', '#2563EB', '#FFFFFF', '#1E40AF'],
+    ['light', '15', '#EAB308', '#12161A', '#A16207'],
+    ['light', '10', '#2E7D5A', '#FFFFFF', '#1B5139'],
+    ['light', '5', '#F4F6F8', '#12161A', '#94A3B8'],
+    ['light', '2.5', '#334155', '#F8FAFC', '#1E293B'],
+    ['light', '1.25', '#CBD5E1', '#12161A', '#64748B'],
+    ['dark', '25', '#C53B3B', '#FFFFFF', '#E06C6C'],
+    ['dark', '20', '#2563EB', '#FFFFFF', '#93C5FD'],
+    ['dark', '15', '#EAB308', '#12161A', '#FDE047'],
+    ['dark', '10', '#2E7D5A', '#FFFFFF', '#52A681'],
+    ['dark', '5', '#F4F6F8', '#12161A', '#CBD5E1'],
+    ['dark', '2.5', '#334155', '#F8FAFC', '#94A3B8'],
+    ['dark', '1.25', '#CBD5E1', '#12161A', '#94A3B8'],
   ] as const)(
-    'renders %s theme %s kg plate with fixed identity fill, ink, and stroke',
-    async (theme, weight, fill, text, stroke, strokeWidth) => {
+    'renders %s theme %s kg plate with fixed identity fill, ink, and 1px stroke',
+    async (theme, weight, fill, text, stroke) => {
       const weightKg = Number(weight);
       const plan = solvePlateLoading({
         targetWeightKg: 20 + weightKg * 2,
@@ -218,12 +264,46 @@ describe('BarbellSleeve', () => {
 
       expect(resolvedColor(plate.props.fill)).toBe(processColor(fill));
       expect(resolvedColor(plate.props.stroke)).toBe(processColor(stroke));
-      expect(Number(plate.props.strokeWidth)).toBe(strokeWidth);
-      expect(StyleSheet.flatten(label.props.style).color).toBe(text);
+      expect(Number(plate.props.strokeWidth)).toBe(1);
+      expect(resolvedColor(label.props.fill)).toBe(processColor(text));
       expect(getPlateIdentity(weightKg)).toBe(PLATE_IDENTITIES[weight]);
       expect(PLATE_OUTLINE_WIDTH).toBe(1);
     }
   );
+
+  it('overlays cylindrical sheen and top/left highlights on every plate', async () => {
+    const plan = solvePlateLoading({
+      targetWeightKg: 70,
+      currentPlatesPerSideKg: [20],
+    });
+    const { getByTestId } = await renderSleeve(plan, 'light', {
+      reduceMotion: true,
+    });
+
+    for (const id of [
+      'plate-sheen-keep-0',
+      'plate-highlight-top-keep-0',
+      'plate-highlight-left-keep-0',
+      'plate-sheen-add-1',
+      'plate-highlight-top-add-1',
+      'plate-highlight-left-add-1',
+    ]) {
+      expect(getByTestId(id)).toBeTruthy();
+    }
+    expect(brushRef(getByTestId('plate-sheen-keep-0').props.fill)).toBe(
+      'plateSheen'
+    );
+    expect(Number(getByTestId('plate-highlight-top-keep-0').props.strokeWidth)).toBe(
+      0.75
+    );
+    expect(
+      resolvedColor(getByTestId('plate-highlight-top-keep-0').props.stroke)
+    ).toBe(processColor('#FFFFFF'));
+    expect(
+      Number(getByTestId('plate-highlight-top-keep-0').props.strokeOpacity)
+    ).toBe(0.2);
+    expect(getByTestId('plate-group').props.filter).toBe('plateShadow');
+  });
 
   it('decouples delta states from weight fill colors', async () => {
     const plan = solvePlateLoading({
@@ -280,13 +360,11 @@ describe('BarbellSleeve', () => {
       reduceMotion: true,
     });
 
-    // The 20 kg kept plate sits flush against the flange, while the incoming
-    // 5 kg plate is shifted right by the addition offset.
     const kept = getByTestId('plate-rect-keep-0');
     const added = getByTestId('plate-rect-add-1');
     const keptEnd = Number(kept.props.x) + Number(kept.props.width);
     expect(numericValue(added.props.x)).toBeCloseTo(
-      keptEnd + ADD_PLATE_OFFSET,
+      keptEnd + PLATE_GAP + ADD_PLATE_OFFSET,
       2
     );
 
@@ -303,12 +381,12 @@ describe('BarbellSleeve', () => {
     const seatedRemovedX =
       Number(kept20.props.x) + Number(kept20.props.width);
     expect(numericValue(removed10.props.x)).toBeCloseTo(
-      seatedRemovedX + REMOVE_PLATE_OFFSET,
+      seatedRemovedX + PLATE_GAP + REMOVE_PLATE_OFFSET,
       2
     );
   });
 
-  it('removes the collar and seats kept plates flush against flange and each other', async () => {
+  it('removes the collar and seats plates 1px from the flange with 1.5px gaps', async () => {
     const plan = solvePlateLoading({
       targetWeightKg: 90,
       currentPlatesPerSideKg: [20, 15],
@@ -316,37 +394,19 @@ describe('BarbellSleeve', () => {
     const screen = await renderSleeve(plan, 'light', { reduceMotion: true });
 
     expect(screen.queryByTestId('barbell-collar')).toBeNull();
-    const shaft = screen.getByTestId('barbell-shaft');
     const flange = screen.getByTestId('barbell-flange');
-    const sleeve = screen.getByTestId('barbell-sleeve');
+    const flangeRight = Number(flange.props.x) + Number(flange.props.width);
     const innerPlate = screen.getByTestId('plate-rect-keep-0');
     const outerPlate = screen.getByTestId('plate-rect-keep-1');
 
-    expect(Number(shaft.props.rx)).toBe(0);
-    const flangeWidth = Number(flange.props.width);
-    const flangeHeight = Number(flange.props.height);
-    const sleeveHeight = Number(sleeve.props.height);
-    const sleeveHeightRatio =
-      sleeveHeight / Number(shaft.props.height);
-    expect(flangeWidth).toBeGreaterThanOrEqual(8);
-    expect(flangeWidth).toBeLessThanOrEqual(10);
-    expect(flangeHeight).toBeGreaterThan(sleeveHeight);
-    expect(flangeHeight).toBeLessThan(COMPACT_PLATE_HEIGHT);
-    expect(Number(flange.props.rx)).toBeGreaterThanOrEqual(1);
-    expect(Number(flange.props.rx)).toBeLessThanOrEqual(2);
-    expect(Number(sleeve.props.rx)).toBeLessThanOrEqual(1);
-    expect(sleeveHeightRatio).toBeLessThan(2);
-
-    const flangeRight = Number(flange.props.x) + flangeWidth;
-    expect(Number(sleeve.props.x)).toBeCloseTo(flangeRight, 3);
-    expect(Number(innerPlate.props.x)).toBeCloseTo(flangeRight, 3);
+    expect(Number(innerPlate.props.x)).toBeCloseTo(flangeRight + 1, 3);
     expect(
       Number(outerPlate.props.x) -
         (Number(innerPlate.props.x) + Number(innerPlate.props.width))
-    ).toBeLessThanOrEqual(1);
+    ).toBeCloseTo(1.5, 3);
   });
 
-  it('leaves 12-18px of open sleeve past the outermost plate and scales wider stacks', async () => {
+  it('leaves exactly 20px of open sleeve past the outermost plate with a fixed 320x120 viewBox', async () => {
     const fourPlatePlan = solvePlateLoading({
       targetWeightKg: 160,
       currentPlatesPerSideKg: [25, 20, 15, 10],
@@ -361,10 +421,9 @@ describe('BarbellSleeve', () => {
     const outermost = four.getByTestId('plate-rect-keep-3');
     const outermostEnd =
       numericValue(outermost.props.x) + Number(outermost.props.width);
-    const stub = sleeveEnd - outermostEnd;
-    expect(stub).toBeGreaterThanOrEqual(12);
-    expect(stub).toBeLessThanOrEqual(18);
-    expect(Number(sleeve.props.width)).toBeGreaterThanOrEqual(124);
+    expect(sleeveEnd - outermostEnd).toBeCloseTo(20, 3);
+    expect(four.getByTestId('barbell-svg').props.vbWidth).toBe(320);
+    expect(four.getByTestId('barbell-svg').props.vbHeight).toBe(120);
 
     await cleanup();
 
@@ -384,13 +443,27 @@ describe('BarbellSleeve', () => {
     const wideOutermostEnd =
       numericValue(wideOutermost.props.x) +
       Number(wideOutermost.props.width);
+    // Sleeve grows with the stack, but the viewBox scale stays fixed at 320x120.
     expect(Number(wideSleeve.props.width)).toBeGreaterThan(
       Number(sleeve.props.width)
     );
-    expect(wideOutermostEnd).toBeLessThanOrEqual(wideSleeveEnd - 12);
-    // Plate world widths stay full-size; the viewBox scales the whole diagram.
-    expect(Number(five.getByTestId('plate-rect-keep-0').props.width)).toBe(27);
-    expect(Number(five.getByTestId('plate-rect-keep-4').props.width)).toBe(26);
+    expect(wideSleeveEnd - wideOutermostEnd).toBeCloseTo(20, 3);
+    expect(five.getByTestId('barbell-svg').props.vbWidth).toBe(320);
+    expect(five.getByTestId('barbell-svg').props.vbHeight).toBe(120);
+    expect(Number(five.getByTestId('plate-rect-keep-0').props.width)).toBe(26);
+    expect(Number(five.getByTestId('plate-rect-keep-4').props.width)).toBe(24);
+  });
+
+  it('does not shrink or scale up the viewBox for lighter loads', async () => {
+    const lightPlan = solvePlateLoading({ targetWeightKg: 70 });
+    const light = await renderSleeve(lightPlan, 'dark', {
+      reduceMotion: true,
+    });
+    expect(light.getByTestId('barbell-svg').props.vbWidth).toBe(320);
+    expect(light.getByTestId('barbell-svg').props.vbHeight).toBe(120);
+    expect(
+      Number(light.getByTestId('plate-rect-add-0').props.width)
+    ).toBe(26);
   });
 
   it('renders the nearest-achievable rounding note', async () => {

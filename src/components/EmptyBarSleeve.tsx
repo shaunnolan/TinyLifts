@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import {
+  computeSleeveSvgHeight,
   EMPTY_BAR_SLEEVE_GEOMETRY,
   RIGHT_SLEEVE_COLORS,
   RightSleeveBase,
@@ -13,8 +14,7 @@ export function EmptyBarSleeve({ weightKg = 20 }: { weightKg?: number }) {
   const [containerWidth, setContainerWidth] = useState(
     EMPTY_BAR_SLEEVE_GEOMETRY.viewBoxWidth
   );
-  const uiScale = containerWidth / EMPTY_BAR_SLEEVE_GEOMETRY.viewBoxWidth;
-  const svgHeight = EMPTY_BAR_SLEEVE_GEOMETRY.viewBoxHeight * uiScale;
+  const svgHeight = computeSleeveSvgHeight(containerWidth);
 
   return (
     <View style={styles.container}>
