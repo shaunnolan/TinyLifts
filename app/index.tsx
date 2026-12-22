@@ -199,7 +199,6 @@ function ActiveSetScreen() {
             <BarbellSleeve
               testID="active-barbell-sleeve"
               plan={platePlan}
-              reduceMotion
             />
           ) : (
             <EmptyBarSleeve weightKg={currentWeightKg} />

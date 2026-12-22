@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { cleanup, render, waitFor } from '@testing-library/react-native';
 import {
-  ADD_PLATE_OFFSET,
+  ADD_PLATE_SLIDE_DISTANCE,
   BarbellSleeve,
   BUMPER_PLATE_HEIGHT,
   BUMPER_PLATE_WIDTH,
@@ -20,10 +20,12 @@ import {
   PLATE_OUTLINE_WIDTH,
   PLATE_SETTLE_DURATION_MS,
   PLATE_SETTLE_EASING,
+  PLATE_SETTLE_OVERSHOOT,
   PLATE_SLIDE_DURATION_MS,
   PLATE_SLIDE_EASE_BEZIER,
   PLATE_SLIDE_EASING,
   REMOVE_PLATE_OFFSET,
+  buildDeltaSubline,
   computePlateHeight,
   computePlateWidth,
   getPlateCornerRadius,
@@ -100,29 +102,49 @@ function textContent(node: { props?: Record<string, any> }): string {
   return '';
 }
 
+function groupTranslateX(node: { props?: Record<string, any> }): number {
+  const matrix = node.props?.matrix;
+  if (Array.isArray(matrix) && matrix.length >= 6) {
+    return Number(matrix[4]);
+  }
+  return 0;
+}
+
 describe('BarbellSleeve', () => {
   afterEach(async () => {
     await cleanup();
     jest.restoreAllMocks();
   });
 
-  it('renders explicit per-side delta instruction and redundant badges', async () => {
+  it('shows one delta pill, one subtle add arrow, and no duplicate instruction text', async () => {
     const plan = solvePlateLoading({
       targetWeightKg: 70,
       currentPlatesPerSideKg: [20],
     });
-    const { getByTestId } = await renderSleeve(plan, 'light', {
-      reduceMotion: true,
-    });
+    const { getByTestId, getAllByText, getAllByTestId, queryByTestId } =
+      await renderSleeve(plan, 'light', {
+        reduceMotion: true,
+      });
 
     expect(getByTestId('sleeve-instruction')).toHaveTextContent(
-      '+ 5 kg per side (keep the 20 kg on the bar)'
+      'Keep the 20 kg on the bar'
     );
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
       '+ 5 kg per side'
     );
-    expect(textContent(getByTestId('plate-badge-add-1'))).toBe('+ 5');
-    expect(textContent(getByTestId('plate-arrow-add-1'))).toBe('←');
+    expect(getAllByText('+ 5 kg per side')).toHaveLength(1);
+    expect(queryByTestId('plate-badge-add-1')).toBeNull();
+    expect(queryByTestId('plate-arrow-add-1')).toBeNull();
+    expect(queryByTestId('plate-halo-add-1')).toBeNull();
+    expect(queryByTestId('plate-outline-add-1')).toBeNull();
+
+    const arrow = getByTestId('delta-add-arrow');
+    expect(textContent(arrow)).toBe('←');
+    expect(resolvedColor(arrow.props.fill)).toBe(processColor('#10B981'));
+    expect(Number(arrow.props.font.fontSize)).toBe(11);
+    expect(getAllByTestId('delta-add-arrow')).toHaveLength(1);
+    expect(groupTranslateX(getByTestId('delta-add-cue'))).toBe(0);
+    expect(numericValue(getByTestId('delta-add-cue').props.opacity)).toBe(1);
   });
 
   it('renders removal instruction with minus indicators', async () => {
@@ -130,18 +152,19 @@ describe('BarbellSleeve', () => {
       targetWeightKg: 60,
       currentPlatesPerSideKg: [20, 10],
     });
-    const { getByTestId } = await renderSleeve(plan, 'light', {
+    const { getByTestId, queryByTestId } = await renderSleeve(plan, 'light', {
       reduceMotion: true,
     });
 
     expect(getByTestId('sleeve-instruction')).toHaveTextContent(
-      '- 10 kg per side'
+      'Keep the 20 kg on the bar · Slide off 10 kg (outermost first)'
     );
     expect(getByTestId('delta-badge-remove')).toHaveTextContent(
       '- 10 kg per side'
     );
     expect(textContent(getByTestId('plate-badge-remove-1'))).toBe('− 10');
     expect(textContent(getByTestId('plate-arrow-remove-1'))).toBe('→');
+    expect(queryByTestId('plate-halo-add-1')).toBeNull();
   });
 
   it('renders exact two-tier bumper and compact plate dimensions and spacing', async () => {
@@ -226,6 +249,7 @@ describe('BarbellSleeve', () => {
       expect(label.props.alignmentBaseline).toBe('central');
       expect(firstNumber(label.props.y)).toBe(60);
       expect(label.props.font.fontFeatureSettings).toContain('tnum');
+      expect(numericValue(label.props.opacity)).toBe(1);
     }
     expect(Number(bumperLabel.props.font.fontSize)).toBe(13.5);
     expect(Number(compactLabel.props.font.fontSize)).toBe(9);
@@ -233,6 +257,27 @@ describe('BarbellSleeve', () => {
     expect(getPlateLabelFontSize(5)).toBe(13.5);
     expect(getPlateLabelFontSize(2.5)).toBe(10.5);
     expect(getPlateLabelFontSize(1.25)).toBe(9);
+
+    // Each plate's rect, sheen, highlights, and label live in one moving group,
+    // with the numeric label painted after the rect and sheen overlay.
+    for (const index of [0, 1]) {
+      const group = getByTestId(`plate-group-add-${index}`);
+      const label = getByTestId(`plate-label-add-${index}`);
+      const rect = getByTestId(`plate-rect-add-${index}`);
+      const sheen = getByTestId(`plate-sheen-add-${index}`);
+      expect(label.parent).toBe(group);
+      expect(rect.parent).toBe(group);
+      expect(sheen.parent).toBe(group);
+      const childIds = group.children.map((child) =>
+        typeof child === 'string' ? child : child.props.testID
+      );
+      expect(childIds.indexOf(`plate-label-add-${index}`)).toBeGreaterThan(
+        childIds.indexOf(`plate-rect-add-${index}`)
+      );
+      expect(childIds.indexOf(`plate-label-add-${index}`)).toBeGreaterThan(
+        childIds.indexOf(`plate-sheen-add-${index}`)
+      );
+    }
   });
 
   it.each([
@@ -310,9 +355,10 @@ describe('BarbellSleeve', () => {
       targetWeightKg: 75,
       currentPlatesPerSideKg: [20, 10, 5],
     });
-    const { getByTestId } = await renderSleeve(plan, 'light', {
-      reduceMotion: true,
-    });
+    const { getByTestId, getAllByTestId, getAllByText, queryByTestId } =
+      await renderSleeve(plan, 'light', {
+        reduceMotion: true,
+      });
 
     // Kept 20 kg remains blue, removed 10 kg remains green, added 5 kg remains white.
     expect(resolvedColor(getByTestId('plate-rect-keep-0').props.fill)).toBe(
@@ -339,10 +385,40 @@ describe('BarbellSleeve', () => {
       numericValue(getByTestId('plate-rect-remove-1').props.opacity)
     ).toBeCloseTo(0.55, 1);
 
-    const halo = getByTestId('plate-halo-add-1');
-    expect([null, 'none']).toContain(halo.props.fill);
-    expect(resolvedColor(halo.props.stroke)).toBe(processColor('#10B981'));
-    expect(Number(halo.props.strokeWidth)).toBe(2);
+    // Added plates keep their crisp 1px hue-matched identity stroke; no green
+    // per-plate halo or per-plate badge/underline is drawn.
+    for (const [index, stroke] of [
+      [1, '#94A3B8'],
+      [2, '#1E293B'],
+    ] as const) {
+      const plate = getByTestId(`plate-rect-add-${index}`);
+      expect(Number(plate.props.strokeWidth)).toBe(1);
+      expect(resolvedColor(plate.props.stroke)).toBe(processColor(stroke));
+      expect(queryByTestId(`plate-halo-add-${index}`)).toBeNull();
+      expect(queryByTestId(`plate-badge-add-${index}`)).toBeNull();
+      expect(queryByTestId(`plate-badge-bg-add-${index}`)).toBeNull();
+      expect(queryByTestId(`plate-arrow-add-${index}`)).toBeNull();
+      expect(numericValue(getByTestId(`plate-label-add-${index}`).props.opacity)).toBe(
+        1
+      );
+    }
+    expect(getByTestId('delta-badge-add')).toHaveTextContent(
+      '+ 7.5 kg per side'
+    );
+    expect(getAllByText('+ 7.5 kg per side')).toHaveLength(1);
+    expect(getAllByText('- 15 kg per side')).toHaveLength(1);
+
+    const arrow = getByTestId('delta-add-arrow');
+    expect(textContent(arrow)).toBe('←');
+    expect(resolvedColor(arrow.props.fill)).toBe(processColor('#10B981'));
+    expect(getAllByTestId('delta-add-arrow')).toHaveLength(1);
+    const outermostAdded = getByTestId('plate-rect-add-2');
+    const addedEnd =
+      Number(outermostAdded.props.x) + Number(outermostAdded.props.width);
+    const sleeve = getByTestId('barbell-sleeve');
+    const sleeveEnd = Number(sleeve.props.x) + Number(sleeve.props.width);
+    expect(Number(arrow.props.x)).toBeGreaterThan(addedEnd);
+    expect(Number(arrow.props.x)).toBeLessThan(sleeveEnd);
 
     const dashed = getByTestId('plate-outline-remove-1');
     expect([null, 'none']).toContain(dashed.props.fill);
@@ -351,7 +427,7 @@ describe('BarbellSleeve', () => {
     expect(dashed.props.strokeDasharray).toBeTruthy();
   });
 
-  it('offsets added and removed plates slightly right of their seated positions', async () => {
+  it('seats added plates flush and shifts removed plates right of their seated positions', async () => {
     const plan = solvePlateLoading({
       targetWeightKg: 70,
       currentPlatesPerSideKg: [20],
@@ -363,10 +439,8 @@ describe('BarbellSleeve', () => {
     const kept = getByTestId('plate-rect-keep-0');
     const added = getByTestId('plate-rect-add-1');
     const keptEnd = Number(kept.props.x) + Number(kept.props.width);
-    expect(numericValue(added.props.x)).toBeCloseTo(
-      keptEnd + PLATE_GAP + ADD_PLATE_OFFSET,
-      2
-    );
+    expect(numericValue(added.props.x)).toBeCloseTo(keptEnd + PLATE_GAP, 2);
+    expect(groupTranslateX(getByTestId('plate-group-add-1'))).toBe(0);
 
     const removePlan = solvePlateLoading({
       targetWeightKg: 60,
@@ -381,9 +455,12 @@ describe('BarbellSleeve', () => {
     const seatedRemovedX =
       Number(kept20.props.x) + Number(kept20.props.width);
     expect(numericValue(removed10.props.x)).toBeCloseTo(
-      seatedRemovedX + PLATE_GAP + REMOVE_PLATE_OFFSET,
+      seatedRemovedX + PLATE_GAP,
       2
     );
+    expect(
+      groupTranslateX(removal.getByTestId('plate-group-remove-1'))
+    ).toBeCloseTo(REMOVE_PLATE_OFFSET, 3);
   });
 
   it('removes the collar and seats plates 1px from the flange with 1.5px gaps', async () => {
@@ -518,6 +595,59 @@ describe('BarbellSleeve', () => {
     );
   });
 
+  it('deduplicates the emerald add pill on the warm-up 35 kg delta', async () => {
+    const plan = solvePlateLoading({
+      targetWeightKg: 35,
+      currentPlatesPerSideKg: [],
+      mode: 'warmup',
+    });
+    const { getByTestId, getAllByText, queryByTestId, queryAllByTestId } =
+      await renderSleeve(plan, 'light', { reduceMotion: true });
+
+    expect(getByTestId('delta-badge-add')).toHaveTextContent(
+      '+ 7.5 kg per side'
+    );
+    expect(getAllByText('+ 7.5 kg per side')).toHaveLength(1);
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
+    expect(queryAllByTestId(/^plate-badge-add-/)).toHaveLength(0);
+    expect(queryAllByTestId(/^plate-halo-add-/)).toHaveLength(0);
+
+    const label5 = getByTestId('plate-label-add-0');
+    const label2_5 = getByTestId('plate-label-add-1');
+    expect(textContent(label5)).toBe('5');
+    expect(textContent(label2_5)).toBe('2.5');
+    expect(numericValue(label5.props.opacity)).toBe(1);
+    expect(numericValue(label2_5.props.opacity)).toBe(1);
+  });
+
+  it('shows a quiet secondary line only when it adds new information', async () => {
+    const partialAdd = solvePlateLoading({
+      targetWeightKg: 70,
+      currentPlatesPerSideKg: [20],
+    });
+    expect(buildDeltaSubline(partialAdd)).toBe('Keep the 20 kg on the bar');
+
+    const swap = solvePlateLoading({
+      targetWeightKg: 75,
+      currentPlatesPerSideKg: [20, 10, 5],
+    });
+    expect(buildDeltaSubline(swap)).toBe(
+      'Keep the 20 kg on the bar · Slide off 5 kg, then 10 kg (outermost first)'
+    );
+
+    const emptyUnchanged = solvePlateLoading({
+      targetWeightKg: 20,
+      currentPlatesPerSideKg: [],
+    });
+    expect(buildDeltaSubline(emptyUnchanged)).toBeNull();
+    const screen = await renderSleeve(emptyUnchanged, 'light', {
+      reduceMotion: true,
+    });
+    expect(screen.queryByTestId('delta-badge-add')).toBeNull();
+    expect(screen.queryByTestId('delta-badge-remove')).toBeNull();
+    expect(screen.queryByTestId('sleeve-instruction')).toBeNull();
+  });
+
   it('animates plate slides for 320ms easeOutExpo then an 80ms spring settle', async () => {
     const plan = solvePlateLoading({
       targetWeightKg: 75,
@@ -559,13 +689,60 @@ describe('BarbellSleeve', () => {
     });
   });
 
+  it('slides added plate groups together from the right while labels stay visible', async () => {
+    jest.spyOn(Animated, 'timing').mockImplementation(() => {
+      return {
+        start: () => {},
+        stop: jest.fn(),
+        reset: jest.fn(),
+      } as unknown as Animated.CompositeAnimation;
+    });
+    const plan = solvePlateLoading({
+      targetWeightKg: 35,
+      currentPlatesPerSideKg: [],
+      mode: 'warmup',
+    });
+    const screen = await renderSleeve(plan, 'light', { reduceMotion: false });
+
+    const slideOffset =
+      groupTranslateX(screen.getByTestId('plate-group-add-0'));
+    expect(slideOffset).toBeGreaterThanOrEqual(28);
+    expect(slideOffset).toBeLessThanOrEqual(36);
+    expect(slideOffset).toBe(ADD_PLATE_SLIDE_DISTANCE + PLATE_SETTLE_OVERSHOOT);
+    expect(groupTranslateX(screen.getByTestId('plate-group-add-1'))).toBe(
+      slideOffset
+    );
+
+    // Seated geometry is fixed in the group; only the shared slide animation
+    // moves the plate, sheen, highlights, and label together.
+    const added = screen.getByTestId('plate-rect-add-0');
+    const label5 = screen.getByTestId('plate-label-add-0');
+    const label2_5 = screen.getByTestId('plate-label-add-1');
+    expect(textContent(label5)).toBe('5');
+    expect(textContent(label2_5)).toBe('2.5');
+    expect(numericValue(label5.props.opacity)).toBe(1);
+    expect(numericValue(label2_5.props.opacity)).toBe(1);
+    expect(Number(added.props.x)).toBeLessThan(200);
+    expect(numericValue(screen.getByTestId('delta-add-cue').props.opacity)).toBe(
+      0
+    );
+  });
+
   it('skips animations when reduced motion is requested by prop', async () => {
     const plan = solvePlateLoading({ targetWeightKg: 70 });
     const timingSpy = jest.spyOn(Animated, 'timing');
 
-    await renderSleeve(plan, 'light', { reduceMotion: true });
+    const screen = await renderSleeve(plan, 'light', { reduceMotion: true });
 
     expect(timingSpy).not.toHaveBeenCalled();
+    expect(groupTranslateX(screen.getByTestId('plate-group-add-0'))).toBe(0);
+    expect(textContent(screen.getByTestId('plate-label-add-0'))).toBe('20');
+    expect(numericValue(screen.getByTestId('plate-label-add-0').props.opacity)).toBe(
+      1
+    );
+    expect(numericValue(screen.getByTestId('delta-add-cue').props.opacity)).toBe(
+      1
+    );
   });
 
   it('respects the system reduce-motion preference', async () => {

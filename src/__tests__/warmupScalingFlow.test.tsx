@@ -46,6 +46,20 @@ async function skipBreather() {
   });
 }
 
+function textContent(node: { props?: Record<string, any> }): string {
+  const children = node.props?.children;
+  if (typeof children === 'string' || typeof children === 'number') {
+    return String(children);
+  }
+  if (Array.isArray(children)) {
+    return children.join('');
+  }
+  if (children && typeof children === 'object' && 'props' in children) {
+    return textContent(children as { props?: Record<string, any> });
+  }
+  return '';
+}
+
 describe('Low Battery warm-up flow', () => {
   beforeEach(() => {
     resetStore();
@@ -72,7 +86,15 @@ describe('Low Battery warm-up flow', () => {
     expect(getByText('Squat • Warm-up • Set 2 of 4')).toBeTruthy();
     expect(getByText('5 reps × 35 kg')).toBeTruthy();
     expect(getByText('Warm-up • Target: 5 clean reps')).toBeTruthy();
-    expect(getByTestId('sleeve-instruction').props.children).toMatch(/^\+ /);
+    expect(getByTestId('delta-badge-add')).toHaveTextContent(
+      '+ 7.5 kg per side'
+    );
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
+    expect(queryByTestId('plate-halo-add-0')).toBeNull();
+    expect(getByTestId('plate-label-add-0')).toBeTruthy();
+    expect(textContent(getByTestId('plate-label-add-0'))).toBe('5');
+    expect(textContent(getByTestId('plate-label-add-1'))).toBe('2.5');
+    expect(getByTestId('delta-add-arrow')).toBeTruthy();
     expect(queryByTestId('hit-fewer-reps-button')).toBeNull();
     expect(getByTestId('bank-today-button')).toBeTruthy();
 
@@ -82,7 +104,10 @@ describe('Low Battery warm-up flow', () => {
     expect(getByText('Squat • Warm-up • Set 3 of 4')).toBeTruthy();
     expect(getByText('3 reps × 50 kg')).toBeTruthy();
     expect(getByText('Warm-up • Target: 3 clean reps')).toBeTruthy();
-    expect(getByTestId('sleeve-instruction').props.children).toMatch(/^\+ /);
+    expect(getByTestId('delta-badge-add')).toHaveTextContent(
+      '+ 7.5 kg per side'
+    );
+    expect(getByTestId('sleeve-instruction')).toHaveTextContent(/^Keep the /);
     expect(getByTestId('bank-today-button')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
@@ -91,7 +116,10 @@ describe('Low Battery warm-up flow', () => {
     expect(getByText('Squat • Warm-up • Set 4 of 4')).toBeTruthy();
     expect(getByText('2 reps × 60 kg')).toBeTruthy();
     expect(getByText('Warm-up • Target: 2 clean reps')).toBeTruthy();
-    expect(getByTestId('sleeve-instruction').props.children).toMatch(/^\+ /);
+    expect(getByTestId('delta-badge-add')).toHaveTextContent(
+      '+ 5 kg per side'
+    );
+    expect(getByTestId('sleeve-instruction')).toHaveTextContent(/^Keep the /);
     expect(getByTestId('bank-today-button')).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
