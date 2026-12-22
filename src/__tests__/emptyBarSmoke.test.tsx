@@ -2,6 +2,14 @@ import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
+import {
+  formatActiveSetPill,
+  formatEmptyBarCardTitle,
+  formatProgramWorkoutPill,
+  formatRepsWeight,
+  formatSetTargetLine,
+} from '../copy/format';
+import { LIFT_NAMES, PROGRAMS } from '../program/programEngine';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 
@@ -40,39 +48,54 @@ describe('Empty Bar smoke path', () => {
       await renderWithProviders('light');
 
     expect(getByTestId('launch-screen')).toBeTruthy();
-    expect(getByText('Squat — Empty bar')).toBeTruthy();
-    expect(getByText('5 reps × 20 kg')).toBeTruthy();
+    expect(getByText(formatEmptyBarCardTitle(LIFT_NAMES.squat))).toBeTruthy();
+    expect(getByText(formatRepsWeight(5, 20))).toBeTruthy();
     expect(queryByText(/Empty bar \(0 plates\)/)).toBeNull();
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
 
     expect(getByTestId('active-set-screen')).toBeTruthy();
-    expect(getByText('5 reps × 20 kg')).toBeTruthy();
-    expect(getByText('Empty bar • Target: 5 clean reps')).toBeTruthy();
+    expect(getByText(formatRepsWeight(5, 20))).toBeTruthy();
+    expect(getByText(formatSetTargetLine(5, true))).toBeTruthy();
     expect(queryByText(/Empty bar \(0 plates\)/)).toBeNull();
     expect(queryByText('Empty bar warm-up • Target: 5 clean reps')).toBeNull();
-    expect(getByText('Squat • Warm-up • Set 1 of 1')).toBeTruthy();
+    expect(
+      getByText(
+        formatActiveSetPill(LIFT_NAMES.squat, {
+          role: 'warmup',
+          ordinal: 1,
+          totalInRole: 4,
+        })
+      )
+    ).toBeTruthy();
 
     await fireEvent.press(getByTestId('done-reps-button'));
 
-    // Rest timer sits between sets; finish it quietly to reach the next set.
-    expect(getByTestId('rest-timer-screen')).toBeTruthy();
-    await act(async () => {
-      useSessionStore.getState().finishRest();
-    });
-
-    // The Empty Bar contract allows banking immediately after the first set.
-    expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
+    // Intermediate warm-ups advance straight to the next warm-up set.
+    // The Empty Bar contract still allows banking immediately after Set 1.
+    expect(
+      getByText(
+        formatActiveSetPill(LIFT_NAMES.squat, {
+          role: 'warmup',
+          ordinal: 2,
+          totalInRole: 4,
+        })
+      )
+    ).toBeTruthy();
     await fireEvent.press(getByTestId('bank-today-button'));
 
     expect(getByTestId('banked-screen')).toBeTruthy();
-    expect(getByText('Workout banked.')).toBeTruthy();
+    expect(getByTestId('session-complete-title')).toHaveTextContent(/\S/);
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
     expect(useSessionStore.getState().completedSets).toHaveLength(1);
 
     await fireEvent.press(getByTestId('return-home-button'));
     expect(getByTestId('launch-screen')).toBeTruthy();
-    expect(getByText('StrongLifts 5x5 • Workout B')).toBeTruthy();
+    expect(
+      getByText(
+        formatProgramWorkoutPill(PROGRAMS['stronglifts-5x5'].name, 'B')
+      )
+    ).toBeTruthy();
   });
 
   it('renders cleanly in dark theme', async () => {

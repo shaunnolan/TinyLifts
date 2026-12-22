@@ -1,9 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import {
-  CUE_MODE_META,
-  nextCueMode,
-} from '../rest/restCueConfig';
+import { formatMuteToggleLabel } from '../copy/format';
+import { CUE_MODE_META } from '../copy/restCopy';
+import { nextCueMode } from '../rest/restCueConfig';
 import { usePreferencesStore } from '../store/preferencesStore';
 import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
@@ -37,9 +36,7 @@ export function CueModeToggle() {
     setCueMode(nextMuted ? 'off' : 'sound-and-haptics');
   };
 
-  const muteLabel = feedbackMuted
-    ? 'Turn sound and haptics on'
-    : 'Mute sound and haptics';
+  const muteLabel = formatMuteToggleLabel(feedbackMuted);
 
   return (
     <View

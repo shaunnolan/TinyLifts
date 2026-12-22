@@ -4,6 +4,7 @@ import {
   allNotificationCopy,
   findBannedNotificationTerms,
   INACTIVITY_REENGAGEMENT_SECONDS,
+  REENGAGEMENT_NOTIFICATION_TITLE,
   REENGAGEMENT_NUDGE_COPY,
   TRANSITION_ANCHORS,
 } from '../notifications/notificationCopy';
@@ -90,7 +91,9 @@ describe('Notification scheduler', () => {
     expect(mockedSchedule).toHaveBeenCalledTimes(1);
     const request = mockedSchedule.mock.calls[0][0];
     expect(request.identifier).toBe(NOTIFICATION_IDENTIFIERS['heading-home']);
-    expect(request.content.title).toBe('Heading home?');
+    expect(request.content.title).toBe(
+      TRANSITION_ANCHORS['heading-home'].label
+    );
     expect(request.content.body).toBe(
       TRANSITION_ANCHORS['heading-home'].copyPool[0]
     );
@@ -110,7 +113,7 @@ describe('Notification scheduler', () => {
 
     const request = mockedSchedule.mock.calls[0][0];
     expect(request.identifier).toBe(NOTIFICATION_IDENTIFIERS.reengagement);
-    expect(request.content.title).toBe('Tiny Lifts');
+    expect(request.content.title).toBe(REENGAGEMENT_NOTIFICATION_TITLE);
     expect(REENGAGEMENT_NUDGE_COPY).toContain(request.content.body);
     expect(request.content.sound).toBe(false);
     expect(request.trigger).toEqual({

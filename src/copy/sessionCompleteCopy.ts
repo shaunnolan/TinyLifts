@@ -1,0 +1,44 @@
+import { CHECKMARK } from './launchCopy';
+
+export const SESSION_COMPLETE_COPY = {
+  checkmark: CHECKMARK,
+  title: 'Workout banked.',
+  subtitle: 'Every single rep counted today.',
+  cta: 'Bank workout & close',
+  vaultLockedBadge: `${CHECKMARK} Vault locked`,
+  volumeToday: 'Volume today',
+  nextSessionCaption: 'Next session',
+  forwardMomentumSubtext: 'Your spot is saved.',
+  effortQuestion: 'How did it feel today?',
+  noteInputAccessibilityLabel: 'Quick note (optional)',
+  noteInputPlaceholder: 'Quick note (optional)...',
+  legacy: {
+    dopamineSnack: '💡 Dopamine snack',
+    depositedIntoLedger: 'Deposited into Lifetime Bank Ledger',
+    vaultLockEngaged: 'VAULT LOCK ENGAGED',
+    addedToLifetimeBank: 'added to your lifetime bank',
+    spotSaved: '· Spot saved',
+    uppercaseCta: 'BANK WORKOUT & CLOSE',
+    carriedForward: 'Carried forward',
+  },
+} as const;
+
+export const GOVERNOR_COPY = {
+  lockGlyph: '🔒',
+  title: '1 safe bonus exercise (3 min max)',
+  toggleLabel: 'Add 1 set of curls / hang',
+  activeNote: '1 bonus active • 3 min cap',
+  explanation:
+    'You killed it today. Saving that extra 10% of energy is how you protect next session.',
+} as const;
+
+export const SESSION_COMPLETE_POLICY = {
+  bannedShameTerms: [
+    'streak',
+    'missed',
+    'overdue',
+    'calendar',
+    'broken',
+    'failed',
+  ],
+} as const;

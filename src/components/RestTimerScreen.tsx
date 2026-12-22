@@ -1,5 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
+import {
+  formatCueDeliveryLine,
+  formatRestSnackLine,
+  formatRestStatusLabel,
+} from '../copy/format';
+import {
+  CUE_MODE_META,
+  DELTA_PREVIEW_CAPTION,
+  REST_REASSURANCE_COPY,
+  SINGLE_CUE_ACCESSIBILITY_LABEL,
+  SINGLE_CUE_BODY,
+  SINGLE_CUE_HEADLINE,
+  SINGLE_CUE_SUBTEXT,
+} from '../copy/restCopy';
 import { buildDeltaPreview } from '../rest/deltaPreview';
 import {
   canExtendRest,
@@ -11,11 +25,7 @@ import {
   getRestStage,
   isRestSnackVisible,
   isSingleCueDue,
-  SINGLE_CUE_BODY,
-  SINGLE_CUE_HEADLINE,
-  SINGLE_CUE_SUBTEXT,
 } from '../rest/restTimer';
-import { CUE_MODE_META } from '../rest/restCueConfig';
 import { triggerSingleCue } from '../rest/restCueFeedback';
 import { getCurrentPlannedSet } from '../program/programEngine';
 import {
@@ -24,6 +34,7 @@ import {
 } from '../program/progression';
 import {
   selectSessionPlan,
+  selectSetWeightKg,
   useSessionStore,
 } from '../store/sessionStore';
 import { usePreferencesStore } from '../store/preferencesStore';
@@ -43,7 +54,9 @@ export function RestTimerScreen() {
     workoutId,
     battery,
     targetWeightKg,
+    liftWeights,
     completedSets,
+    loadedPlatesPerSideKg,
     restEndsAt,
     restDurationMs,
     restCuePlayed,
@@ -61,8 +74,8 @@ export function RestTimerScreen() {
     [programId, workoutId, battery]
   );
   const upcomingSet = useMemo(
-    () => getCurrentPlannedSet(plan, completedSets),
-    [plan, completedSets]
+    () => getCurrentPlannedSet(plan, completedSets, liftWeights),
+    [plan, completedSets, liftWeights]
   );
 
   useEffect(() => {
@@ -99,13 +112,24 @@ export function RestTimerScreen() {
     if (!upcomingSet) {
       return null;
     }
+    const lastCompleted = completedSets[completedSets.length - 1];
+    const currentWeightKg =
+      lastCompleted?.targetWeightKg ?? targetWeightKg;
+    const nextWeightKg = selectSetWeightKg({ liftWeights }, upcomingSet);
     return buildDeltaPreview({
       upcomingSet,
       setNumber: completedSets.length + 1,
-      currentWeightKg: targetWeightKg,
-      nextWeightKg: targetWeightKg,
+      currentWeightKg,
+      nextWeightKg,
+      currentPlatesPerSideKg: loadedPlatesPerSideKg,
     });
-  }, [upcomingSet, completedSets.length, targetWeightKg]);
+  }, [
+    upcomingSet,
+    completedSets,
+    targetWeightKg,
+    liftWeights,
+    loadedPlatesPerSideKg,
+  ]);
 
   useEffect(() => {
     if (phase !== 'rest' || !restEndsAt) {
@@ -142,7 +166,7 @@ export function RestTimerScreen() {
     <ScreenContainer testID="rest-timer-screen">
       <View style={styles.topRow}>
         <StatusPill
-          label={`Rest • Next: ${upcomingSet.liftName}`}
+          label={formatRestStatusLabel(upcomingSet.liftName)}
           accent
         />
         <CueModeToggle />
@@ -183,7 +207,7 @@ export function RestTimerScreen() {
               color="primary"
               style={styles.snackText}
             >
-              {`💡 ${snack}`}
+              {formatRestSnackLine(snack)}
             </AppText>
           </SurfaceCard>
         </View>
@@ -223,7 +247,7 @@ export function RestTimerScreen() {
             />
           </View>
           <AppText variant="body-sm" color="secondary">
-            Rest and reset. No rush.
+            {REST_REASSURANCE_COPY}
           </AppText>
         </View>
       </SurfaceCard>
@@ -232,7 +256,7 @@ export function RestTimerScreen() {
         <SurfaceCard>
           <View style={styles.stack}>
             <AppText variant="caption" color="secondary">
-              Delta preview
+              {DELTA_PREVIEW_CAPTION}
             </AppText>
             <AppText variant="body-lg" color="primary">
               {deltaPreview.title}
@@ -259,7 +283,7 @@ export function RestTimerScreen() {
           <SurfaceCard selected style={styles.cueCard}>
             <View
               accessible
-              accessibilityLabel={`${SINGLE_CUE_HEADLINE}. ${SINGLE_CUE_BODY}`}
+              accessibilityLabel={SINGLE_CUE_ACCESSIBILITY_LABEL}
               style={styles.stack}
             >
               <AppText variant="h2" color="primary">
@@ -272,11 +296,7 @@ export function RestTimerScreen() {
                 {SINGLE_CUE_SUBTEXT}
               </AppText>
               <AppText variant="caption" color="accent">
-                {`${CUE_MODE_META[cueMode].label} · ${
-                  cueMode === 'off'
-                    ? 'silent cue'
-                    : 'single cue sent'
-                }`}
+                {formatCueDeliveryLine(CUE_MODE_META[cueMode].label, cueMode)}
               </AppText>
             </View>
           </SurfaceCard>

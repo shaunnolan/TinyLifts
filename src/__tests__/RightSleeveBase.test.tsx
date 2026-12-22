@@ -1,7 +1,15 @@
 import React from 'react';
 import { Animated, processColor } from 'react-native';
 import { cleanup, render } from '@testing-library/react-native';
-import { BarbellSleeve } from '../components/BarbellSleeve';
+import {
+  formatBarbellSleeveAccessibilityLabel,
+  formatEmptyBarSleeveAccessibilityLabel,
+} from '../copy/format';
+import {
+  BarbellSleeve,
+  PLATE_GAP,
+  REMOVE_PLATE_OFFSET,
+} from '../components/BarbellSleeve';
 import { EmptyBarSleeve } from '../components/EmptyBarSleeve';
 import {
   EMPTY_BAR_SLEEVE_GEOMETRY,
@@ -99,6 +107,14 @@ function animatedX(node: { props: Record<string, any> }): number {
   return Number(x);
 }
 
+function groupTranslateX(node: { props: Record<string, any> }): number {
+  const matrix = node.props.matrix;
+  if (Array.isArray(matrix) && matrix.length >= 6) {
+    return Number(matrix[4]);
+  }
+  return 0;
+}
+
 describe('Right-sleeve barbell base', () => {
   afterEach(async () => {
     await cleanup();
@@ -113,7 +129,10 @@ describe('Right-sleeve barbell base', () => {
       screen.getByTestId('barbell-svg')
     );
     expect(screen.queryByTestId('barbell-collar')).toBeNull();
-    expect(screen.queryByText(/Empty bar \(0 plates\)/)).toBeNull();
+    expect(screen.queryAllByText(/./)).toHaveLength(0);
+    expect(screen.getByTestId('barbell-svg').props.accessibilityLabel).toBe(
+      formatEmptyBarSleeveAccessibilityLabel(20)
+    );
     expect(EMPTY_BAR_SLEEVE_GEOMETRY.viewBoxWidth).toBe(320);
     expect(EMPTY_BAR_SLEEVE_GEOMETRY.viewBoxHeight).toBe(120);
   });
@@ -133,6 +152,12 @@ describe('Right-sleeve barbell base', () => {
       screen.getByTestId('barbell-svg')
     );
     expect(screen.queryByTestId('barbell-collar')).toBeNull();
+    expect(screen.getByTestId('barbell-svg').props.accessibilityLabel).toBe(
+      formatBarbellSleeveAccessibilityLabel(
+        plan.instruction,
+        plan.achievedWeightKg
+      )
+    );
 
     const flange = screen.getByTestId('barbell-flange');
     const flangeRight = Number(flange.props.x) + Number(flange.props.width);
@@ -144,7 +169,8 @@ describe('Right-sleeve barbell base', () => {
     const addedPlate = screen.getByTestId('plate-rect-add-1');
     const firstPlateEnd =
       animatedX(firstPlate) + Number(firstPlate.props.width);
-    expect(animatedX(addedPlate) - firstPlateEnd).toBeCloseTo(1.5 + 8, 3);
+    expect(animatedX(addedPlate) - firstPlateEnd).toBeCloseTo(PLATE_GAP, 3);
+    expect(groupTranslateX(screen.getByTestId('plate-group-add-1'))).toBe(0);
   });
 
   it('keeps the same hardware dimensions and crisp corners for empty and loaded sleeves', async () => {
@@ -262,19 +288,26 @@ describe('Right-sleeve barbell base', () => {
       } as unknown as Animated.CompositeAnimation;
     });
 
-    // Addition: at progress 0 the plate starts to the right of its resting x.
+    // Addition: at progress 0 the plate group starts to the right of its seat.
     const addPlan = solvePlateLoading({ targetWeightKg: 25 });
     const addStart = await renderThemed(
       <BarbellSleeve plan={addPlan} reduceMotion={false} />
     );
-    const addSlideStartX = animatedX(addStart.getByTestId('plate-rect-add-0'));
+    const addSlideStartX = groupTranslateX(
+      addStart.getByTestId('plate-group-add-0')
+    );
     await cleanup();
 
     const addRest = await renderThemed(
       <BarbellSleeve plan={addPlan} reduceMotion />
     );
-    const addRestX = animatedX(addRest.getByTestId('plate-rect-add-0'));
+    const addRestX = groupTranslateX(
+      addRest.getByTestId('plate-group-add-0')
+    );
     expect(addSlideStartX).toBeGreaterThan(addRestX);
+    expect(addRestX).toBe(0);
+    expect(addSlideStartX).toBeGreaterThanOrEqual(28);
+    expect(addSlideStartX).toBeLessThanOrEqual(36);
     await cleanup();
 
     // Removal: at progress 0 the plate rests, then slides right to exit.
@@ -285,15 +318,18 @@ describe('Right-sleeve barbell base', () => {
     const removeStart = await renderThemed(
       <BarbellSleeve plan={removePlan} reduceMotion={false} />
     );
-    const removeRestX = animatedX(
-      removeStart.getByTestId('plate-rect-remove-0')
+    const removeRestX = groupTranslateX(
+      removeStart.getByTestId('plate-group-remove-0')
     );
     await cleanup();
 
     const removeEnd = await renderThemed(
       <BarbellSleeve plan={removePlan} reduceMotion />
     );
-    const removeEndX = animatedX(removeEnd.getByTestId('plate-rect-remove-0'));
+    const removeEndX = groupTranslateX(
+      removeEnd.getByTestId('plate-group-remove-0')
+    );
     expect(removeEndX).toBeGreaterThan(removeRestX);
+    expect(removeEndX).toBeCloseTo(REMOVE_PLATE_OFFSET, 3);
   });
 });

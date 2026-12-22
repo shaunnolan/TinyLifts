@@ -1,5 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
+import { formatMuteToggleLabel } from '../copy/format';
+import { CUE_MODE_META } from '../copy/restCopy';
 import { usePreferencesStore } from '../store/preferencesStore';
 import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
@@ -12,9 +14,7 @@ export function FeedbackMuteToggle() {
   const setFeedbackMuted = useSessionStore((state) => state.setFeedbackMuted);
   const setCueMode = usePreferencesStore((state) => state.setCueMode);
 
-  const label = feedbackMuted
-    ? 'Turn sound and haptics on'
-    : 'Mute sound and haptics';
+  const label = formatMuteToggleLabel(feedbackMuted);
 
   const handlePress = () => {
     const nextMuted = !feedbackMuted;
@@ -39,7 +39,7 @@ export function FeedbackMuteToggle() {
       ]}
     >
       <AppText variant="body-md" color="secondary" accessibilityElementsHidden>
-        {feedbackMuted ? '🔇' : '🔈'}
+        {CUE_MODE_META[feedbackMuted ? 'off' : 'sound-and-haptics'].icon}
       </AppText>
     </Pressable>
   );

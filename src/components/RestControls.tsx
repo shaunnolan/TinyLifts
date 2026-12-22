@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { REST_EXTEND_LABEL, REST_SKIP_LABEL } from '../copy/restCopy';
 import { useTheme } from '../theme/ThemeProvider';
 import { radii, spacing, touchTargets } from '../theme/tokens';
 import { AppText } from './ui';
@@ -27,7 +28,7 @@ export function RestControls({
       <Pressable
         testID="rest-extend-button"
         accessibilityRole="button"
-        accessibilityLabel="+30s"
+        accessibilityLabel={REST_EXTEND_LABEL}
         accessibilityState={{ disabled: extendDisabled }}
         disabled={extendDisabled}
         cancelable={false}
@@ -46,14 +47,14 @@ export function RestControls({
           color={extendDisabled ? 'muted' : 'secondary'}
           tabular
         >
-          +30s
+          {REST_EXTEND_LABEL}
         </AppText>
       </Pressable>
 
       <Pressable
         testID="rest-skip-button"
         accessibilityRole="button"
-        accessibilityLabel="Skip rest"
+        accessibilityLabel={REST_SKIP_LABEL}
         cancelable={false}
         onPress={onSkip}
         style={({ pressed }) => [
@@ -66,7 +67,7 @@ export function RestControls({
         ]}
       >
         <AppText variant="body-md" color="secondary">
-          Skip rest
+          {REST_SKIP_LABEL}
         </AppText>
       </Pressable>
     </View>

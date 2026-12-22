@@ -1,5 +1,12 @@
 const fs = require('fs');
 const path = require('path');
+const widgetCopy = require(path.join(
+  __dirname,
+  '..',
+  'src',
+  'copy',
+  'widgetCopy.json'
+));
 const {
   AndroidConfig,
   createRunOncePlugin,
@@ -12,6 +19,33 @@ const TEMPLATE_ROOT = path.join(__dirname, 'tiny-lifts-widget');
 const PACKAGE_TOKEN = '__PACKAGE__';
 const RECEIVER_NAME_SUFFIX = '.widget.TinyLiftsWidgetProvider';
 const PROVIDER_TEMPLATE = 'TinyLiftsWidgetProvider.kt';
+
+const WIDGET_COPY_TOKENS = {
+  __WIDGET_APP_LABEL__: widgetCopy.appLabel,
+  __WIDGET_DESCRIPTION__: widgetCopy.description,
+  __WIDGET_BRAND__: widgetCopy.brand,
+  __WIDGET_DEFAULT_NEXT_LABEL__: widgetCopy.defaultNextLabel,
+  __WIDGET_START_LABEL__: widgetCopy.startLabel,
+  __WIDGET_START_URL__: widgetCopy.startUrl,
+};
+
+function escapeKotlinString(value) {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
+function escapeXmlText(value) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function replaceWidgetCopyTokens(contents, escape) {
+  return Object.entries(WIDGET_COPY_TOKENS).reduce(
+    (result, [token, value]) => result.split(token).join(escape(value)),
+    contents
+  );
+}
 
 function resolvePackageName(config) {
   const configuredPackage =
@@ -36,7 +70,10 @@ function widgetTemplateEntries(packageName) {
         'TinyLiftsWidgetProvider.kt'
       ),
       transform: (contents) =>
-        contents.split(PACKAGE_TOKEN).join(packageName),
+        replaceWidgetCopyTokens(
+          contents.split(PACKAGE_TOKEN).join(packageName),
+          escapeKotlinString
+        ),
     },
     {
       template: path.join('res', 'layout', 'tinylifts_widget.xml'),
@@ -122,6 +159,7 @@ function widgetTemplateEntries(packageName) {
         'values',
         'tinylifts_widget_strings.xml'
       ),
+      transform: (contents) => replaceWidgetCopyTokens(contents, escapeXmlText),
     },
     {
       template: path.join('res', 'xml', 'tinylifts_widget_info.xml'),

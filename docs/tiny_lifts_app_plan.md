@@ -54,10 +54,10 @@
 * **Inventory Registration:** User inputs available plate pairs (e.g., 20, 15, 10, 5, 2.5, 1.25 kg) and bar weight.
 * **Delta Display:** Shows exact, differential physical actions:
   - `+ 5 kg per side (keep the 20 kg on the bar)`
-  - `- 10 kg per side`
+  - `− 10 kg per side`
 * **Barbell Sleeve Diagram:** Inner-to-outer open-ended plate graphic with distinct weight-color identity, clear outlines, prominent directional add/remove indicators, and physical labels (no collar rendered; visual tokens governed by the style guide).
 * **Hybrid Solver Rules:**
-  - *Warm-up Sets:* Prioritize add-only progression so the user rarely strips plates during warm-ups. Rounds automatically to available inventory.
+  - *Warm-up Sets:* Default to four warm-up sets (empty bar plus three loaded sets) whenever enough distinct lighter loads exist, with a light plate-churn bias toward clean, even ramp steps. Prioritize add-only progression so the user rarely strips plates during warm-ups. Rounds automatically to available inventory.
   - *Work Sets:* Anchored clean loading (heaviest plates inside, orderly progression).
   - *Fallback:* If the exact target weight is mathematically impossible with inventory, recommend the nearest achievable barbell load (e.g., "Load 72.5 kg instead of 73 kg").
 
@@ -182,8 +182,8 @@
    - Subtext: `Target: 5 clean reps` (omit `Warm-up •` / `Work set •` since the top context pill already identifies the set type; use `{reps}` dynamically on warm-up sets with fewer than 5 reps)
 3. **Delta Loading Card:**
    - Header: `Barbell sleeve (per side): 25 kg`
-   - Visual: Horizontal open-ended barbell sleeve with existing 20 kg plate and `+ 5 kg` plate sliding on from the right to seat flush, paired with a single prominent inward `←` arrow above the bare sleeve stub (no per-plate green outline, no bottom underline, no collar; exact dimensions in the style guide).
-   - Explicit instruction: Show **one** compact `+ X kg per side` or `− X kg per side` pill beneath the barbell SVG. Add a quiet plain-text line beneath the pill **only** when it adds new information (e.g., `Keep the 20 kg on the bar` on partial adds, or LIFO unload order on strips/swaps)—never repeat the pill string verbatim. Hide both the pill and subline entirely on empty unchanged bars (`0 → 0`).
+   - Visual: Horizontal open-ended barbell sleeve showing the target stack. Added plates slide on from the right with a single prominent inward `←` arrow above the bare sleeve stub; swaps never draw ghost outgoing plates over incoming plates; pure removals shift outgoing plates right with a dashed red outline, legible labels, and one outward `→` arrow over the bare stub (no per-plate green/red borders, capsule badges, bottom underlines, or collar; exact dimensions in the style guide).
+   - Explicit instruction: Use a true minus sign (`−`, U+2212) and show the red `− X kg per side` pill before the emerald `+ X kg per side` pill on swaps. Add a quiet plain-text line beneath the pills **only** when it adds new information: with one plate removed (swap or pure removal), omit `Slide off` and show only `Keep the {kept} kg on the bar` when kept plates remain, otherwise hide the line; with two or more plates removed, show the LIFO unload order such as `Slide off 2.5 kg, then 5 kg (outermost first)`, appended with ` · keep the ... on the bar` only when kept plates remain; pure additions show only `Keep the ... on the bar` when kept plates remain, otherwise hide—never repeat a pill string verbatim. Hide pills and subline entirely on empty unchanged bars (`0 → 0`).
 4. **Equipment Safety Note:**
    - `Rack setup: J-cups #12 · safeties #7`
 5. **Actions (Pinned Stable Footer):**
@@ -287,6 +287,7 @@
 
 ### Inventory Boundaries
 * The user registers available inventory: bar weight (default 20 kg) and plate pairs (e.g., [20, 15, 10, 5, 2.5, 1.25]).
+* **Interim default cap (until GymProfile inventory editing is wired up):** one pair each of `15`, `10`, `5`, `2.5`, and `1.25 kg`, with multiple `20 kg` pairs as needed.
 * Solver calculates weights per single side: `(Target Weight - Bar Weight) / 2`.
 
 ### Loading Order (LIFO)
@@ -295,7 +296,7 @@
 * Shared prefix remains untouched: outer plates only slide off (`toRemove`) and new outer plates slide on (`toAdd`).
 
 ### Hybrid Rules
-* **Warm-up Progression:** Prioritize additive, low-friction steps so users avoid stripping plates during warm-up sets. Generate the warm-up ramp solely from bar weight, target working weight, and available inventory—never filter or truncate it based on battery level.
+* **Warm-up Progression:** Default to 4 warm-up sets (empty bar as Set 1 plus 3 loaded sets) whenever enough distinct lighter loads exist between `barWeight` and `workingWeight`. Every warm-up must be strictly increasing and strictly lighter than the working weight; gracefully reduce to fewer sets only when the working weight is too close to the bar to fit 4 distinct steps, and generate 0 warm-ups when `workingWeight === barWeight`. Target the loaded steps at ~50%, 70%, and 85% of the working weight (clamped to an even near-bar floor when needed), then snap each to a plate-friendly achievable finite-inventory clean load strictly inside `(prevWeight, workingWeight)` within `± max(5, 0.10 × workingWeight)` kg. Keep a light plate-churn bias: prefer weights near the target that need fewer plates (avoiding tiny change-plate detours), then break close ties by fewest LIFO plate changes, fewest plates, closest weight, and heavier weight. Use realistic plate-friendly loads (e.g., 70 kg: `20 [] -> 40 [10] -> 50 [15] -> 60 [20] -> work 70 [20, 5]`). If an add-only step would exceed available pairs, fall back to a clean descending load with the real LIFO removal/swap delta. Never pass battery level into the warm-up generator and never filter/truncate warm-ups by battery. Ramp-up optimization will be revisited after real-world testing across varying working weights.
 * **Work Set Progression:** Anchor to standard, clean plate setups.
 * **Rounding Fallback:** If exact target cannot be met by available inventory, round to the closest achievable increment and notify: *"Loading 72.5 kg instead of 73 kg (nearest available)"*.
 

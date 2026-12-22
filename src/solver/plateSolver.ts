@@ -1,5 +1,29 @@
+import {
+  formatRoundedWeightNote,
+  formatSolverInstruction,
+} from '../copy/format';
+import {
+  roundPlateWeight,
+  WEIGHT_PRECISION,
+} from '../copy/weight';
+
+export { formatWeightKg, roundPlateWeight } from '../copy/weight';
+
 export const DEFAULT_BAR_WEIGHT_KG = 20;
 export const DEFAULT_AVAILABLE_PLATES_KG = [20, 15, 10, 5, 2.5, 1.25] as const;
+/**
+ * Interim default plate inventory per side until a dynamic GymProfile is
+ * wired up: one pair each of 15/10/5/2.5/1.25 kg, with as many 20 kg pairs as
+ * a target needs.
+ */
+export const DEFAULT_PLATE_PAIR_LIMITS: Readonly<Record<number, number>> = {
+  20: Number.POSITIVE_INFINITY,
+  15: 1,
+  10: 1,
+  5: 1,
+  2.5: 1,
+  1.25: 1,
+};
 
 export type PlateLoadingMode = 'warmup' | 'workset';
 
@@ -51,19 +75,8 @@ export interface PlateLoadPlan extends PlateStackDelta {
   instruction: string;
 }
 
-const WEIGHT_PRECISION = 1000;
 const EPSILON = 1e-9;
 const INFINITE_COINS = 1_000_000_000;
-
-/** Round plate weights to avoid floating-point noise in arithmetic. */
-export function roundPlateWeight(value: number): number {
-  return Math.round(value * WEIGHT_PRECISION) / WEIGHT_PRECISION;
-}
-
-/** Format a weight compactly for labels and instructions (`20`, `72.5`, `1.25`). */
-export function formatWeightKg(value: number): string {
-  return String(roundPlateWeight(value));
-}
 
 function sanitizePlateList(plates: readonly number[] | undefined): number[] {
   if (!plates) {
@@ -198,6 +211,160 @@ function findNearestPlateCombination(
   };
 }
 
+interface BoundedCandidate {
+  units: number;
+  platesKg: number[];
+}
+
+function isBetterBoundedCandidate(
+  candidate: BoundedCandidate,
+  best: BoundedCandidate,
+  targetUnits: number
+): boolean {
+  const distance = Math.abs(candidate.units - targetUnits);
+  const bestDistance = Math.abs(best.units - targetUnits);
+  if (distance !== bestDistance) {
+    return distance < bestDistance;
+  }
+  if (candidate.units !== best.units) {
+    return candidate.units < best.units;
+  }
+  if (candidate.platesKg.length !== best.platesKg.length) {
+    return candidate.platesKg.length < best.platesKg.length;
+  }
+  for (let index = 0; index < candidate.platesKg.length; index += 1) {
+    if (candidate.platesKg[index] !== best.platesKg[index]) {
+      return candidate.platesKg[index] > best.platesKg[index];
+    }
+  }
+  return false;
+}
+
+/**
+ * Bounded coin change for the default finite plate inventory. The 20 kg
+ * denomination is unlimited; every other available denomination respects its
+ * pair limit (one pair by default). Ties follow the same rules as the
+ * unbounded clean solver: nearest total, then lower total, fewer plates, and
+ * heavier plates closer to the bar.
+ */
+function findNearestBoundedPlateCombination(
+  desiredKg: number,
+  availablePlatesKg: readonly number[],
+  limits: Readonly<Record<number, number>>
+): CoinChangeResult {
+  const clampedDesired = Math.max(0, desiredKg);
+  const coins = availablePlatesKg
+    .map((weightKg) => {
+      const weight = roundPlateWeight(weightKg);
+      return {
+        weightKg: weight,
+        units: toUnits(weight),
+        limit: limits[weight] ?? 1,
+      };
+    })
+    .filter((coin) => coin.units > 0)
+    .sort((a, b) => b.units - a.units);
+
+  if (coins.length === 0) {
+    return { platesKg: [], sumKg: 0 };
+  }
+
+  const targetUnits = toUnits(clampedDesired);
+  const maxSumUnits = targetUnits + coins[0].units;
+  const unlimitedCoins = coins.filter((coin) => !Number.isFinite(coin.limit));
+  const limitedItems: { weightKg: number; units: number }[] = [];
+  for (const coin of coins) {
+    if (Number.isFinite(coin.limit)) {
+      const count = Math.max(0, Math.floor(coin.limit));
+      for (let index = 0; index < count; index += 1) {
+        limitedItems.push({ weightKg: coin.weightKg, units: coin.units });
+      }
+    }
+  }
+
+  const limitedCombos: { units: number; platesKg: number[] }[] = [];
+  const walkLimited = (
+    index: number,
+    units: number,
+    platesKg: number[]
+  ) => {
+    if (index >= limitedItems.length) {
+      limitedCombos.push({ units, platesKg });
+      return;
+    }
+    walkLimited(index + 1, units, platesKg);
+    const item = limitedItems[index];
+    if (units + item.units <= maxSumUnits) {
+      walkLimited(index + 1, units + item.units, [...platesKg, item.weightKg]);
+    }
+  };
+  walkLimited(0, 0, []);
+
+  let best: BoundedCandidate = { units: 0, platesKg: [] };
+  const consider = (units: number, platesKg: number[]) => {
+    if (units < 0 || units > maxSumUnits) {
+      return;
+    }
+    const candidate: BoundedCandidate = {
+      units,
+      platesKg: [...platesKg].sort((a, b) => b - a),
+    };
+    if (isBetterBoundedCandidate(candidate, best, targetUnits)) {
+      best = candidate;
+    }
+  };
+
+  // Default inventory has a single unlimited denomination (20 kg). Support
+  // multiple unlimited denominations by taking the unbounded clean solution
+  // for any remaining amount is unnecessary here; handle one unlimited coin
+  // directly and fall back to no-unlimited for other custom layouts.
+  const unlimitedCoin = unlimitedCoins[0];
+  for (const combo of limitedCombos) {
+    if (!unlimitedCoin) {
+      consider(combo.units, combo.platesKg);
+      continue;
+    }
+    const remaining = targetUnits - combo.units;
+    const baseCount =
+      remaining >= 0 ? Math.floor(remaining / unlimitedCoin.units) : 0;
+    for (const count of new Set([baseCount, baseCount + 1])) {
+      const safeCount = Math.max(0, count);
+      consider(
+        combo.units + safeCount * unlimitedCoin.units,
+        [
+          ...Array.from(
+            { length: safeCount },
+            () => unlimitedCoin.weightKg
+          ),
+          ...combo.platesKg,
+        ]
+      );
+    }
+  }
+
+  return {
+    platesKg: best.platesKg,
+    sumKg: roundPlateWeight(best.units / WEIGHT_PRECISION),
+  };
+}
+
+function stackRespectsPlateLimits(
+  plates: readonly number[],
+  limits: Readonly<Record<number, number>>
+): boolean {
+  const counts = new Map<number, number>();
+  for (const plate of plates) {
+    counts.set(plate, (counts.get(plate) ?? 0) + 1);
+  }
+  for (const [weight, count] of counts) {
+    const limit = limits[weight];
+    if (limit !== undefined && count > limit) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Longest-shared-prefix diff between two inside -> outside stacks. Removal
  * happens LIFO (outermost first) and additions load inside -> outside.
@@ -225,36 +392,6 @@ export function diffPlateStacks(
   };
 }
 
-function describeSharedPlates(sharedPrefix: readonly number[]): string {
-  return sharedPrefix.map((plate) => formatWeightKg(plate)).join(' + ');
-}
-
-function buildInstruction(delta: PlateStackDelta, addKg: number, removeKg: number): string {
-  const keptPlates =
-    delta.sharedPrefix.length > 0
-      ? `(keep the ${describeSharedPlates(delta.sharedPrefix)} kg on the bar)`
-      : '';
-
-  if (delta.toAdd.length === 0 && delta.toRemove.length === 0) {
-    return delta.sharedPrefix.length > 0
-      ? `No changes per side ${keptPlates}`
-      : 'No changes per side';
-  }
-
-  if (delta.toAdd.length > 0 && delta.toRemove.length === 0) {
-    return keptPlates
-      ? `+ ${formatWeightKg(addKg)} kg per side ${keptPlates}`
-      : `+ ${formatWeightKg(addKg)} kg per side`;
-  }
-
-  if (delta.toRemove.length > 0 && delta.toAdd.length === 0) {
-    return `- ${formatWeightKg(removeKg)} kg per side`;
-  }
-
-  const base = `- ${formatWeightKg(removeKg)} kg, + ${formatWeightKg(addKg)} kg per side`;
-  return keptPlates ? `${base} ${keptPlates}` : base;
-}
-
 /**
  * Solve a zero-math LIFO plate-loading plan for one side of the barbell.
  * Warm-up plans try to keep the existing stack and only add plates; work-set
@@ -271,16 +408,29 @@ export function solvePlateLoading(request: PlateLoadRequest): PlateLoadPlan {
   );
   const mode: PlateLoadingMode = request.mode ?? 'workset';
   const available = normalizeAvailablePlates(request.availablePlatesKg);
-  const currentStack = normalizeStack(request.currentPlatesPerSideKg).sort(
-    (a, b) => b - a
-  );
+  const plateLimits =
+    request.availablePlatesKg === undefined
+      ? DEFAULT_PLATE_PAIR_LIMITS
+      : null;
+  const findCombination = (desiredKg: number) =>
+    plateLimits
+      ? findNearestBoundedPlateCombination(
+          desiredKg,
+          available,
+          plateLimits
+        )
+      : findNearestPlateCombination(desiredKg, available);
+  // Preserve the exact physical inner -> outer order already on the bar.
+  // Descending (heaviest-inside) ordering only comes from a clean load or an
+  // explicit workset rebuild, never from re-sorting kept plates.
+  const currentStack = normalizeStack(request.currentPlatesPerSideKg);
 
   const requestedSideWeight = Math.max(
     0,
     roundPlateWeight((requestedWeightKg - barWeightKg) / 2)
   );
 
-  const clean = findNearestPlateCombination(requestedSideWeight, available);
+  const clean = findCombination(requestedSideWeight);
   let targetStack = clean.platesKg;
   let targetSideWeight = clean.sumKg;
 
@@ -290,7 +440,7 @@ export function solvePlateLoading(request: PlateLoadRequest): PlateLoadPlan {
       0,
       roundPlateWeight(requestedSideWeight - currentSideWeight)
     );
-    const additive = findNearestPlateCombination(desiredAddition, available);
+    const additive = findCombination(desiredAddition);
     const additiveStack = [...currentStack, ...additive.platesKg];
     const additiveSideWeight = roundPlateWeight(
       currentSideWeight + additive.sumKg
@@ -299,7 +449,18 @@ export function solvePlateLoading(request: PlateLoadRequest): PlateLoadPlan {
     const additiveDistance = Math.abs(additiveSideWeight - requestedSideWeight);
     const cleanDistance = Math.abs(clean.sumKg - requestedSideWeight);
 
-    if (additiveDistance <= cleanDistance + EPSILON) {
+    const withinDefaultLimits =
+      plateLimits === null ||
+      stackRespectsPlateLimits(additiveStack, plateLimits);
+    const noMorePlatesThanClean =
+      plateLimits === null ||
+      additiveStack.length <= clean.platesKg.length;
+
+    if (
+      withinDefaultLimits &&
+      noMorePlatesThanClean &&
+      additiveDistance <= cleanDistance + EPSILON
+    ) {
       targetStack = additiveStack;
       targetSideWeight = additiveSideWeight;
     }
@@ -308,16 +469,18 @@ export function solvePlateLoading(request: PlateLoadRequest): PlateLoadPlan {
   const achievedWeightKg = roundPlateWeight(barWeightKg + targetSideWeight * 2);
   const rounded = Math.abs(achievedWeightKg - requestedWeightKg) > EPSILON;
   const note = rounded
-    ? `Loading ${formatWeightKg(achievedWeightKg)} kg instead of ${formatWeightKg(
-        requestedWeightKg
-      )} kg (nearest available)`
+    ? formatRoundedWeightNote(achievedWeightKg, requestedWeightKg)
     : null;
 
   const delta = diffPlateStacks(currentStack, targetStack);
   const addPerSideKg = sumPlates(delta.toAdd);
   const removePerSideKg = sumPlates(delta.toRemove);
   const netPerSideKg = roundPlateWeight(addPerSideKg - removePerSideKg);
-  const instruction = buildInstruction(delta, addPerSideKg, removePerSideKg);
+  const instruction = formatSolverInstruction(
+    delta,
+    addPerSideKg,
+    removePerSideKg
+  );
 
   return {
     requestedWeightKg,

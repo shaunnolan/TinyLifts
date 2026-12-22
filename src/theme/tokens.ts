@@ -13,6 +13,9 @@ export interface ColorPalette {
   selectedTint: string;
   selectedBorder: string;
   warning: string;
+  warningTint: string;
+  warningBorder: string;
+  warningInk: string;
   accentBlue: string;
   destructive: string;
 }
@@ -30,6 +33,9 @@ export const lightPalette: ColorPalette = {
   selectedTint: '#ECFDF5',
   selectedBorder: '#059669',
   warning: '#F59E0B',
+  warningTint: '#FFF8E1',
+  warningBorder: '#F2C14E',
+  warningInk: '#8A5A00',
   accentBlue: '#2563EB',
   destructive: '#EF4444',
 };
@@ -47,6 +53,9 @@ export const darkPalette: ColorPalette = {
   selectedTint: '#064E3B',
   selectedBorder: '#34D399',
   warning: '#F59E0B',
+  warningTint: '#2A2113',
+  warningBorder: '#B7791F',
+  warningInk: '#FDE68A',
   accentBlue: '#3B82F6',
   destructive: '#EF4444',
 };

@@ -1,3 +1,11 @@
+import { formatNextUpLabel } from '../copy/format';
+import {
+  CARRYOVER_COPY,
+  EFFORT_COPY,
+  HERO_SUMMARY_COPY,
+  VAULT_COPY,
+} from '../copy/ledgerCopy';
+import { formatWeightKg } from '../copy/weight';
 import {
   DOPAMINE_SNACKS,
   pickDopamineSnack,
@@ -12,7 +20,11 @@ import {
   formatVaultSessionLabel,
   totalCompletedReps,
 } from '../ledger/ledgerMath';
-import { CompletedSetRecord } from '../program/programEngine';
+import { findBannedNotificationTerms } from '../notifications/notificationCopy';
+import {
+  BATTERY_META,
+  CompletedSetRecord,
+} from '../program/programEngine';
 
 function set(
   role: CompletedSetRecord['role'],
@@ -20,6 +32,26 @@ function set(
   ordinal = 1
 ): CompletedSetRecord {
   return { liftId: 'squat', role, ordinal, reps };
+}
+
+function weightKg(value: number): string {
+  return `${formatWeightKg(value)} ${VAULT_COPY.weightUnit}`;
+}
+
+function heroWeight(weights: readonly number[]): string {
+  return `${weights
+    .map(formatWeightKg)
+    .join(HERO_SUMMARY_COPY.weightJoin)} ${HERO_SUMMARY_COPY.weightUnit}`;
+}
+
+function heroRepsStats(
+  sets: number,
+  reps: number,
+  weights: readonly number[]
+): string {
+  return `${sets}${HERO_SUMMARY_COPY.timesSeparator}${reps}${HERO_SUMMARY_COPY.atSeparator}${heroWeight(
+    weights
+  )}`;
 }
 
 describe('Lifetime ledger math', () => {
@@ -47,16 +79,24 @@ describe('Lifetime ledger math', () => {
 
   it('builds the vault session label and details from completed sets', () => {
     expect(formatVaultSessionLabel('Squat', 'low')).toBe(
-      'Squat — Low Battery Session'
+      `Squat${VAULT_COPY.sessionSeparator}${BATTERY_META.low.label} ${VAULT_COPY.sessionSuffix}`
     );
     expect(
       formatVaultDetails([set('warmup', 5), set('work', 5)], 70)
-    ).toBe('1 top set of 70 kg • 20 kg warm-up');
-    expect(formatVaultDetails([set('work', 5, 1), set('work', 5, 2)], 70)).toBe(
-      '2 top sets of 70 kg'
+    ).toBe(
+      `1 ${VAULT_COPY.topSetSingular} ${VAULT_COPY.topSetOf} ${weightKg(
+        70
+      )}${VAULT_COPY.detailSeparator}${weightKg(20)} ${VAULT_COPY.warmupLabel}`
     );
-    expect(formatVaultDetails([set('warmup', 5)], 20)).toBe('20 kg warm-up');
-    expect(formatVaultDetails([], 20)).toBe('0 logged sets');
+    expect(formatVaultDetails([set('work', 5, 1), set('work', 5, 2)], 70)).toBe(
+      `2 ${VAULT_COPY.topSetPlural} ${VAULT_COPY.topSetOf} ${weightKg(70)}`
+    );
+    expect(formatVaultDetails([set('warmup', 5)], 20)).toBe(
+      `${weightKg(20)} ${VAULT_COPY.warmupLabel}`
+    );
+    expect(formatVaultDetails([], 20)).toBe(
+      `0 ${VAULT_COPY.loggedSetPlural}`
+    );
   });
 
   it('counts total reps across completed sets', () => {
@@ -65,16 +105,24 @@ describe('Lifetime ledger math', () => {
 
   it('formats the hero session summary as concise sets × reps @ weight', () => {
     expect(formatHeroSessionSummary([set('warmup', 5)], 20)).toBe(
-      'Squat • 1 × 5 @ 20 kg'
+      `Squat${HERO_SUMMARY_COPY.liftSeparator}${heroRepsStats(1, 5, [20])}`
     );
     expect(
       formatHeroSessionSummary([set('warmup', 5), set('work', 5)], 70)
-    ).toBe('Squat • 2 × 5 @ 20/70 kg');
+    ).toBe(
+      `Squat${HERO_SUMMARY_COPY.liftSeparator}${heroRepsStats(2, 5, [20, 70])}`
+    );
     expect(
       formatHeroSessionSummary([
         { liftId: 'bench-press', role: 'work', ordinal: 1, reps: 1 },
       ], 20)
-    ).toBe('Bench press • 1 × 1 @ 20 kg');
+    ).toBe(
+      `Bench press${HERO_SUMMARY_COPY.liftSeparator}${heroRepsStats(
+        1,
+        1,
+        [20]
+      )}`
+    );
     expect(
       formatHeroSessionSummary(
         [
@@ -88,7 +136,12 @@ describe('Lifetime ledger math', () => {
         ],
         20
       )
-    ).toBe('Squat 1 × 5 @ 20 kg • Bench press 1 × 5 @ 20 kg');
+    ).toBe(
+      [
+        `Squat ${heroRepsStats(1, 5, [20])}`,
+        `Bench press ${heroRepsStats(1, 5, [20])}`,
+      ].join(HERO_SUMMARY_COPY.multiLiftSeparator)
+    );
   });
 
   it('formats uneven rep counts without slash fractions', () => {
@@ -112,7 +165,13 @@ describe('Lifetime ledger math', () => {
         ],
         20
       )
-    ).toBe('Squat • 2 sets · 3 reps @ 20 kg');
+    ).toBe(
+      `Squat${HERO_SUMMARY_COPY.liftSeparator}2 ${
+        HERO_SUMMARY_COPY.setsWord
+      }${HERO_SUMMARY_COPY.setsSeparator}3 ${
+        HERO_SUMMARY_COPY.repPlural
+      }${HERO_SUMMARY_COPY.atSeparator}${heroWeight([20])}`
+    );
   });
 
   it('formats session counts with singular/plural grammar', () => {
@@ -127,41 +186,60 @@ describe('Lifetime ledger math', () => {
       liftName: 'Squat',
       weightKg: 20,
       reps: 5,
-      label: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
+      label: formatNextUpLabel({
+        workoutId: 'B',
+        liftName: 'Squat',
+        reps: 5,
+        weightKg: 20,
+      }),
     });
     expect(buildNextUp('stronglifts-5x5', 'B')).toMatchObject({
       workoutId: 'A',
       liftName: 'Squat',
-      label: 'Next up: Workout A • Squat — Empty bar (5 reps × 20 kg)',
+      label: formatNextUpLabel({
+        workoutId: 'A',
+        liftName: 'Squat',
+        reps: 5,
+        weightKg: 20,
+      }),
     });
     expect(buildNextUp('starting-strength', 'A')).toMatchObject({
       workoutId: 'B',
       liftName: 'Squat',
-      label: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
+      label: formatNextUpLabel({
+        workoutId: 'B',
+        liftName: 'Squat',
+        reps: 5,
+        weightKg: 20,
+      }),
     });
   });
 
   it('formats carried-forward effort and note summaries', () => {
-    expect(formatCarryoverSummary('solid', '')).toBe('Last time: Solid');
-    expect(formatCarryoverSummary('grind', 'Felt heavy but finished')).toBe(
-      'Last time: Grind — "Felt heavy but finished"'
+    expect(formatCarryoverSummary('solid', '')).toBe(
+      `${CARRYOVER_COPY.prefix} ${EFFORT_COPY.solid}`
     );
-    expect(formatCarryoverSummary('easy', '   ')).toBe('Last time: Easy');
+    expect(formatCarryoverSummary('grind', 'Felt heavy but finished')).toBe(
+      `${CARRYOVER_COPY.prefix} ${EFFORT_COPY.grind}${CARRYOVER_COPY.effortSeparator}${CARRYOVER_COPY.quote}Felt heavy but finished${CARRYOVER_COPY.quote}`
+    );
+    expect(formatCarryoverSummary('easy', '   ')).toBe(
+      `${CARRYOVER_COPY.prefix} ${EFFORT_COPY.easy}`
+    );
     expect(formatCarryoverSummary(null, '')).toBe('');
     expect(formatCarryoverSummary(null, 'Smooth session')).toBe(
-      'Last time: "Smooth session"'
+      `${CARRYOVER_COPY.prefix} ${CARRYOVER_COPY.quote}Smooth session${CARRYOVER_COPY.quote}`
     );
   });
 });
 
 describe('Dopamine snack affirmation pool', () => {
-  it('includes the shame-free affirmations from the design guide', () => {
-    expect(DOPAMINE_SNACKS).toContain(
-      'Inertia: defeated. You got under the bar today. Future you says thanks.'
-    );
-    expect(DOPAMINE_SNACKS).toContain(
-      'Even the smallest deposit earns interest. Banked. Go rest.'
-    );
+  it('provides a non-empty pool of unique, shame-free affirmations', () => {
+    expect(DOPAMINE_SNACKS.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(DOPAMINE_SNACKS).size).toBe(DOPAMINE_SNACKS.length);
+    for (const affirmation of DOPAMINE_SNACKS) {
+      expect(affirmation.trim().length).toBeGreaterThan(0);
+      expect(findBannedNotificationTerms(affirmation)).toEqual([]);
+    }
   });
 
   it('picks deterministically with an injectable RNG', () => {

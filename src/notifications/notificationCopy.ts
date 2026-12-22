@@ -1,3 +1,5 @@
+import { allNotificationUiCopy } from '../copy/notificationsCopy';
+
 export type TransitionAnchorId = 'heading-home' | 'sneakers-on';
 
 export const TRANSITION_ANCHOR_IDS: readonly TransitionAnchorId[] = [
@@ -94,8 +96,8 @@ const BANNED_TERM_PATTERN = new RegExp(
   'i'
 );
 
-const MISSED_WORKOUT_COUNT_PATTERN =
-  /\b\d+\s+(?:missed|skipped|overdue|failed)\b|\b(?:missed|skipped|overdue|failed)\s+\d+\b/i;
+export const MISSED_WORKOUT_COUNT_PATTERN =
+  /\b\d+\s+(?:(?:workouts?|sessions?|days?)\s+)?(?:missed|skipped|overdue|failed)\b|\b(?:missed|skipped|overdue|failed)\s+\d+\b/i;
 
 export function findBannedNotificationTerms(text: string): string[] {
   const match = text.match(BANNED_TERM_PATTERN);
@@ -116,6 +118,7 @@ export function allNotificationCopy(): string[] {
     ...anchors,
     REENGAGEMENT_NOTIFICATION_TITLE,
     ...REENGAGEMENT_NUDGE_COPY,
+    ...allNotificationUiCopy(),
   ];
 }
 

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  buildNextUp,
   DEFAULT_EFFORT_LEVEL,
   EMPTY_LIFETIME_LEDGER,
   LifetimeBankLedger,
@@ -56,7 +57,7 @@ const sampleLedger: LifetimeBankLedger = {
     note: 'Heavy but done',
     safeBonus: false,
     nextUpWorkoutId: 'B',
-    nextUpLabel: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
+    nextUpLabel: buildNextUp('stronglifts-5x5', 'A').label,
     bankedAt: '2026-01-01T10:00:00.000Z',
   },
   sessionHistory: [],
@@ -152,7 +153,7 @@ describe('Session store ledger + session log persistence', () => {
       effort: 'grind',
       note: 'Last rep was a grind',
       nextUpWorkoutId: 'B',
-      nextUpLabel: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
+      nextUpLabel: buildNextUp('stronglifts-5x5', 'A').label,
       completedSets: [
         { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
       ],
@@ -169,7 +170,9 @@ describe('Session store ledger + session log persistence', () => {
     expect(hydrated.sessionsBanked).toBe(1);
     expect(hydrated.lastSession?.effort).toBe('grind');
     expect(hydrated.lastSession?.note).toBe('Last rep was a grind');
-    expect(hydrated.lastSession?.nextUpLabel).toContain('Next up:');
+    expect(hydrated.lastSession?.nextUpLabel).toBe(
+      buildNextUp('stronglifts-5x5', 'A').label
+    );
     expect(hydrated.lastSession?.completedSets).toHaveLength(1);
     expect(hydrated.sessionHistory).toHaveLength(1);
   });
@@ -197,7 +200,7 @@ describe('Session store ledger + session log persistence', () => {
     expect(state.lastSession?.workoutId).toBe('B');
     expect(state.lastSession?.nextUpWorkoutId).toBe('A');
     expect(state.lastSession?.nextUpLabel).toBe(
-      'Next up: Workout A • Squat — Empty bar (5 reps × 20 kg)'
+      buildNextUp('stronglifts-5x5', 'B').label
     );
 
     resetStore();
@@ -208,12 +211,18 @@ describe('Session store ledger + session log persistence', () => {
   });
 
   it('persists when all scheduled lifts are finished without an early bank tap', async () => {
-    // Low Battery has a warm-up and one work set, so two taps finish it.
+    // Low Battery uses the full warm-up ramp plus one top work set.
     useSessionStore.setState({ battery: 'low' });
     useSessionStore.getState().startEmptyBar();
-    useSessionStore.getState().completeCurrentSet();
-    expect(useSessionStore.getState().phase).toBe('rest');
-    useSessionStore.getState().finishRest();
+    for (let ordinal = 0; ordinal < 4; ordinal += 1) {
+      useSessionStore.getState().completeCurrentSet();
+      if (useSessionStore.getState().phase === 'breather') {
+        useSessionStore.getState().skipBreather();
+      }
+      if (useSessionStore.getState().phase === 'rest') {
+        useSessionStore.getState().finishRest();
+      }
+    }
     expect(useSessionStore.getState().phase).toBe('active');
     useSessionStore.getState().completeCurrentSet();
     await flushLedgerPersistence();
@@ -221,11 +230,11 @@ describe('Session store ledger + session log persistence', () => {
     const state = useSessionStore.getState();
     expect(state.phase).toBe('banked');
     expect(state.sessionsBanked).toBe(1);
-    expect(state.lifetimeBankKg).toBe(200);
-    expect(state.lastSession?.completedSets).toHaveLength(2);
-    expect(state.lastSession?.addedKg).toBe(200);
+    expect(state.lifetimeBankKg).toBe(400);
+    expect(state.lastSession?.completedSets).toHaveLength(5);
+    expect(state.lastSession?.addedKg).toBe(400);
     expect(await loadLifetimeLedger()).toMatchObject({
-      lifetimeBankKg: 200,
+      lifetimeBankKg: 400,
       sessionsBanked: 1,
     });
   });

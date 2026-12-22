@@ -1,11 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { formatHeroSessionSummary } from '../../ledger/ledgerMath';
 import {
-  formatHeroSessionSummary,
-  formatSessionCount,
-} from '../../ledger/ledgerMath';
-import { formatWeightKg } from '../../solver/plateSolver';
+  formatLifetimeSessionsLabel,
+  formatVolumeDeltaKg,
+  formatWeightKgLabel,
+} from '../../copy/format';
+import { SESSION_COMPLETE_COPY } from '../../copy/sessionCompleteCopy';
 import { useTheme } from '../../theme/ThemeProvider';
 import {
   fontFamilies,
@@ -73,7 +75,7 @@ export function BankedHeroCard({
   });
 
   const summary = formatHeroSessionSummary(completedSets, targetWeightKg);
-  const lifetimeCount = formatSessionCount(sessionsBanked);
+  const lifetimeLabel = formatLifetimeSessionsLabel(sessionsBanked);
 
   return (
     <Animated.View
@@ -104,7 +106,7 @@ export function BankedHeroCard({
             color="primary"
             style={styles.lockBadgeText}
           >
-            ✓ Vault locked
+            {SESSION_COMPLETE_COPY.vaultLockedBadge}
           </AppText>
         </View>
         <AppText
@@ -125,10 +127,10 @@ export function BankedHeroCard({
             color="primary"
             tabular
           >
-            {`+${formatWeightKg(addedKg)} kg`}
+            {formatVolumeDeltaKg(addedKg)}
           </AppText>
           <AppText variant="body-sm" color="secondary">
-            Volume today
+            {SESSION_COMPLETE_COPY.volumeToday}
           </AppText>
         </View>
 
@@ -144,10 +146,10 @@ export function BankedHeroCard({
             color="primary"
             tabular
           >
-            {`${formatWeightKg(lifetimeBankKg)} kg`}
+            {formatWeightKgLabel(lifetimeBankKg)}
           </AppText>
           <AppText variant="body-sm" color="secondary" tabular>
-            {`Lifetime · ${lifetimeCount}`}
+            {lifetimeLabel}
           </AppText>
         </View>
       </View>

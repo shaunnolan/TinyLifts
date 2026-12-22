@@ -3,7 +3,19 @@ import { StyleSheet } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
-import { BATTERY_META, BATTERY_ORDER } from '../program/programEngine';
+import { ACTIVE_SET_COPY } from '../copy/activeSetCopy';
+import {
+  BATTERY_SEGMENT_COUNT,
+  formatActiveSetPill,
+  formatBatteryOptionAccessibilityLabel,
+  formatEmptyBarCardTitle,
+  formatRepsWeight,
+} from '../copy/format';
+import {
+  BATTERY_META,
+  BATTERY_ORDER,
+  LIFT_NAMES,
+} from '../program/programEngine';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { typography } from '../theme/tokens';
@@ -48,9 +60,24 @@ describe('Battery Level triage', () => {
     const half = getByTestId('battery-option-half');
     const full = getByTestId('battery-option-full');
 
-    expect(low.props.accessibilityLabel).toContain('1 of 4 segments');
-    expect(half.props.accessibilityLabel).toContain('2 of 4 segments');
-    expect(full.props.accessibilityLabel).toContain('4 of 4 segments');
+    expect(low.props.accessibilityLabel).toBe(
+      formatBatteryOptionAccessibilityLabel(BATTERY_META.low)
+    );
+    expect(low.props.accessibilityLabel).toContain(
+      `${BATTERY_META.low.segments} of ${BATTERY_SEGMENT_COUNT} segments`
+    );
+    expect(half.props.accessibilityLabel).toBe(
+      formatBatteryOptionAccessibilityLabel(BATTERY_META.half)
+    );
+    expect(half.props.accessibilityLabel).toContain(
+      `${BATTERY_META.half.segments} of ${BATTERY_SEGMENT_COUNT} segments`
+    );
+    expect(full.props.accessibilityLabel).toBe(
+      formatBatteryOptionAccessibilityLabel(BATTERY_META.full)
+    );
+    expect(full.props.accessibilityLabel).toContain(
+      `${BATTERY_META.full.segments} of ${BATTERY_SEGMENT_COUNT} segments`
+    );
 
     expect(low.props.accessibilityState).toMatchObject({ selected: false });
     expect(half.props.accessibilityState).toMatchObject({ selected: false });
@@ -61,16 +88,12 @@ describe('Battery Level triage', () => {
     expect(() => getByTestId('battery-check-half')).toThrow();
 
     expect(getByTestId('battery-detail-strip')).toBeTruthy();
-    expect(
-      getByText('Full Battery: Full program, standard volume.')
-    ).toBeTruthy();
+    expect(getByText(BATTERY_META.full.detail)).toBeTruthy();
 
     // Empty Bar contract card stays present alongside the battery selector.
-    expect(getByText('Squat — Empty bar')).toBeTruthy();
-    expect(getByText('5 reps × 20 kg')).toBeTruthy();
-    expect(
-      getByText(/Warm up and hit just this first set/)
-    ).toBeTruthy();
+    expect(getByText(formatEmptyBarCardTitle(LIFT_NAMES.squat))).toBeTruthy();
+    expect(getByText(formatRepsWeight(5, 20))).toBeTruthy();
+    expect(getByText(ACTIVE_SET_COPY.emptyBarContract)).toBeTruthy();
     expect(getByTestId('start-empty-bar-button')).toBeTruthy();
   });
 
@@ -86,15 +109,11 @@ describe('Battery Level triage', () => {
       getByTestId('battery-option-full').props.accessibilityState
     ).toMatchObject({ selected: false });
     expect(getByTestId('battery-check-low')).toBeTruthy();
-    expect(
-      getByText('Low Battery: 1 top work set, guilt-free.')
-    ).toBeTruthy();
+    expect(getByText(BATTERY_META.low.detail)).toBeTruthy();
     expect(useSessionStore.getState().battery).toBe('low');
 
     await fireEvent.press(getByTestId('battery-option-half'));
-    expect(
-      getByText('Half Battery: Reduced volume, half the fatigue.')
-    ).toBeTruthy();
+    expect(getByText(BATTERY_META.half.detail)).toBeTruthy();
     expect(getByTestId('battery-check-half')).toBeTruthy();
     expect(useSessionStore.getState().battery).toBe('half');
   });
@@ -151,11 +170,12 @@ describe('Battery Level triage', () => {
     expect(queryByText(/battery level/i)).toBeNull();
 
     await fireEvent.press(getByTestId('done-reps-button'));
-    expect(getByTestId('rest-timer-screen')).toBeTruthy();
-    await act(async () => {
-      useSessionStore.getState().finishRest();
+    const expectedWarmupPill = formatActiveSetPill(LIFT_NAMES.squat, {
+      role: 'warmup',
+      ordinal: 2,
+      totalInRole: 4,
     });
-    expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
+    expect(getByText(expectedWarmupPill)).toBeTruthy();
 
     // Even a programmatic battery change mid-session is ignored.
     act(() => {
@@ -163,7 +183,7 @@ describe('Battery Level triage', () => {
     });
     expect(useSessionStore.getState().battery).toBe('full');
     expect(useSessionStore.getState().completedSets).toHaveLength(1);
-    expect(getByText('Squat • Work set 1 of 5')).toBeTruthy();
+    expect(getByText(expectedWarmupPill)).toBeTruthy();
 
     // Stopping early uses the Screen 2 escape hatch and preserves progress.
     await fireEvent.press(getByTestId('bank-today-button'));

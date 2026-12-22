@@ -8,19 +8,23 @@ import {
   getWorkingWeightKg,
   WorkingWeightsKg,
 } from './liftWeights';
+import {
+  DELOAD_MESSAGE,
+  PROGRESSION_COPY,
+} from '../copy/progressionCopy';
 
+export {
+  DELOAD_MESSAGE,
+  PROGRESSION_COPY,
+  PROGRESSION_POLICY,
+  REST_MISSED_REP_HEADLINE,
+  SHORT_SET_MESSAGE,
+} from '../copy/progressionCopy';
 
 export const STALL_THRESHOLD = 3;
 export const DELOAD_FACTOR = 0.9;
 export const DELOAD_INCREMENT_KG = 2.5;
 export const MIN_WORKING_WEIGHT_KG = 20;
-
-export const SHORT_SET_MESSAGE =
-  "Gravity won that rep today — set logged. Rest up, we'll hit it again next time.";
-export const REST_MISSED_REP_HEADLINE =
-  'Gravity won that rep — set logged. Rest up for the next one.';
-export const DELOAD_MESSAGE =
-  'Building speed: dropping weight 10% to move the bar fast today.';
 
 export type LiftSessionOutcome = 'met' | 'under-target';
 
@@ -91,14 +95,20 @@ export function formatRestMissedRepDetail(
   set: Pick<CompletedSetRecord, 'reps' | 'targetReps'>
 ): string {
   const targetReps = set.targetReps ?? set.reps;
-  return `${set.reps} of ${targetReps} reps logged. Same weight next time.`;
+  return PROGRESSION_COPY.formatRestMissedRepDetail(
+    set.reps,
+    targetReps
+  );
 }
 
 export function formatVaultMissedRepAffirmation(
   set: Pick<CompletedSetRecord, 'reps' | 'targetReps'>
 ): string {
   const targetReps = set.targetReps ?? set.reps;
-  return `Gravity won a rep today — ${set.reps} of ${targetReps} logged. Same weight next time; bank it and recover.`;
+  return PROGRESSION_COPY.formatVaultMissedRepAffirmation(
+    set.reps,
+    targetReps
+  );
 }
 
 function roundWeight(value: number): number {

@@ -6,6 +6,7 @@ import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
 import { NotificationPreferencesCard } from '../src/components/NotificationPreferencesCard';
+import { PreworkBreatherScreen } from '../src/components/PreworkBreatherScreen';
 import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
 import { SessionCompleteScreen } from '../src/components/SessionCompleteScreen';
@@ -19,6 +20,16 @@ import {
 } from '../src/components/ui';
 import { useNotificationLifecycle } from '../src/hooks/useNotificationLifecycle';
 import { useWidgetIntegration } from '../src/hooks/useWidgetIntegration';
+import { ACTIVE_SET_COPY } from '../src/copy/activeSetCopy';
+import {
+  formatActiveSetPill,
+  formatDoneButtonLabel,
+  formatEmptyBarCardTitle,
+  formatHitFewerRepsLabel,
+  formatProgramWorkoutPill,
+  formatRepsWeight,
+  formatSetTargetLine,
+} from '../src/copy/format';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { radii } from '../src/theme/tokens';
 import { formatCarryoverSummary } from '../src/ledger/ledgerMath';
@@ -53,8 +64,8 @@ function ActiveSetScreen() {
     [programId, workoutId, battery]
   );
   const currentSet = useMemo(
-    () => getCurrentPlannedSet(plan, completedSets),
-    [plan, completedSets]
+    () => getCurrentPlannedSet(plan, completedSets, liftWeights),
+    [plan, completedSets, liftWeights]
   );
 
   useEffect(() => {
@@ -94,20 +105,21 @@ function ActiveSetScreen() {
           <View style={styles.actions}>
             <PrimaryButton
               testID="bank-workout-button"
-              label="Bank workout"
+              label={ACTIVE_SET_COPY.bankWorkout}
               onPress={bankSession}
             />
           </View>
         }
       >
-        <StatusPill label={`${plan.programName} • Workout ${workoutId}`} />
+        <StatusPill
+          label={formatProgramWorkoutPill(plan.programName, workoutId)}
+        />
 
         <SurfaceCard selected>
           <View style={styles.cardStack}>
-            <AppText variant="h2">Session ready to bank.</AppText>
+            <AppText variant="h2">{ACTIVE_SET_COPY.readyTitle}</AppText>
             <AppText variant="body-md" color="secondary">
-              Your completed sets are logged. Bank it whenever you&apos;re
-              ready.
+              {ACTIVE_SET_COPY.readyBody}
             </AppText>
           </View>
         </SurfaceCard>
@@ -115,11 +127,8 @@ function ActiveSetScreen() {
     );
   }
 
-  const roleLabel =
-    currentSet.role === 'warmup'
-      ? `Warm-up • Set ${currentSet.ordinal} of ${currentSet.totalInRole}`
-      : `Work set ${currentSet.ordinal} of ${currentSet.totalInRole}`;
   const isWarmupSet = currentSet.role === 'warmup';
+  const isEmptyBarTarget = isWarmupSet && currentWeightKg <= 20;
 
   return (
     <ScreenContainer
@@ -128,7 +137,7 @@ function ActiveSetScreen() {
         <View style={styles.actions}>
           <PrimaryButton
             testID="done-reps-button"
-            label={isWarmupSet ? 'Done' : `Done — ${currentSet.reps} reps`}
+            label={formatDoneButtonLabel(currentSet.reps, isWarmupSet)}
             onPress={() => handleCompleteSet()}
           />
           {!isWarmupSet ? (
@@ -153,7 +162,7 @@ function ActiveSetScreen() {
                 ]}
               >
                 <AppText variant="body-md" color="secondary">
-                  {`Hit fewer than ${currentSet.reps} reps`}
+                  {formatHitFewerRepsLabel(currentSet.reps)}
                 </AppText>
               </Pressable>
             ) : null
@@ -169,34 +178,36 @@ function ActiveSetScreen() {
             ]}
           >
             <AppText variant="body-md" color="secondary">
-              Bank today & head home
+              {ACTIVE_SET_COPY.bankToday}
             </AppText>
           </Pressable>
         </View>
       }
     >
       <View style={styles.topRow}>
-        <StatusPill label={`${plan.programName} • Workout ${workoutId}`} />
+        <StatusPill
+          label={formatProgramWorkoutPill(plan.programName, workoutId)}
+        />
         <CueModeToggle />
       </View>
 
       <SurfaceCard>
         <View style={styles.cardStack}>
-          <StatusPill label={`${currentSet.liftName} • ${roleLabel}`} accent />
+          <StatusPill
+            label={formatActiveSetPill(currentSet.liftName, currentSet)}
+            accent
+          />
           <AppText variant="h2">{currentSet.liftName}</AppText>
           <AppText variant="display-1" tabular>
-            {`${currentSet.reps} reps × ${currentWeightKg} kg`}
+            {formatRepsWeight(currentSet.reps, currentWeightKg)}
           </AppText>
           <AppText variant="body-md" color="secondary">
-            {currentSet.role === 'warmup'
-              ? `Empty bar • Target: ${currentSet.reps} clean reps`
-              : `Work set • Target: ${currentSet.reps} clean reps`}
+            {formatSetTargetLine(currentSet.reps, isEmptyBarTarget)}
           </AppText>
           {loadedPlatesPerSideKg.length > 0 || currentWeightKg > 20 ? (
             <BarbellSleeve
               testID="active-barbell-sleeve"
               plan={platePlan}
-              reduceMotion
             />
           ) : (
             <EmptyBarSleeve weightKg={currentWeightKg} />
@@ -229,6 +240,10 @@ export default function EmptyBarSmokeScreen() {
     return <ActiveSetScreen />;
   }
 
+  if (phase === 'breather') {
+    return <PreworkBreatherScreen />;
+  }
+
   if (phase === 'rest') {
     return <RestTimerScreen />;
   }
@@ -252,12 +267,14 @@ export default function EmptyBarSmokeScreen() {
     <ScreenContainer testID="launch-screen">
       <View style={styles.header}>
         <View style={styles.topRow}>
-          <StatusPill label={`${plan.programName} • Workout ${workoutId}`} />
+          <StatusPill
+            label={formatProgramWorkoutPill(plan.programName, workoutId)}
+          />
           <CueModeToggle />
         </View>
-        <AppText variant="h1">Tiny Lifts</AppText>
+        <AppText variant="h1">{ACTIVE_SET_COPY.appName}</AppText>
         <AppText variant="body-md" color="secondary">
-          Welcome back. Zero pressure today.
+          {ACTIVE_SET_COPY.launchSubtitle}
         </AppText>
       </View>
 
@@ -265,7 +282,7 @@ export default function EmptyBarSmokeScreen() {
         <SurfaceCard compact>
           <View testID="last-session-carryover" style={styles.cardStack}>
             <AppText variant="caption" color="secondary">
-              Last session banked
+              {ACTIVE_SET_COPY.lastSessionBanked}
             </AppText>
             <AppText variant="body-sm" color="primary">
               {carryoverSummary}
@@ -280,14 +297,15 @@ export default function EmptyBarSmokeScreen() {
 
       <SurfaceCard>
         <View style={styles.cardStack}>
-          <AppText variant="h2">{`${emptyBarExercise.name} — Empty bar`}</AppText>
+          <AppText variant="h2">
+            {formatEmptyBarCardTitle(emptyBarExercise.name)}
+          </AppText>
           <AppText variant="display-1" tabular>
-            {`${emptyBarReps} reps × ${targetWeightKg} kg`}
+            {formatRepsWeight(emptyBarReps, targetWeightKg)}
           </AppText>
           <EmptyBarSleeve weightKg={targetWeightKg} />
           <AppText variant="body-md" color="secondary">
-            Warm up and hit just this first set. If you choose to stop right
-            after, you bank the workout. No guilt.
+            {ACTIVE_SET_COPY.emptyBarContract}
           </AppText>
         </View>
       </SurfaceCard>
@@ -295,7 +313,7 @@ export default function EmptyBarSmokeScreen() {
       <View style={styles.actions}>
         <PrimaryButton
           testID="start-empty-bar-button"
-          label="Start empty bar"
+          label={ACTIVE_SET_COPY.startEmptyBar}
           onPress={startEmptyBar}
         />
       </View>

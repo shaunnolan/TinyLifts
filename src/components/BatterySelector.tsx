@@ -5,6 +5,8 @@ import {
   BATTERY_ORDER,
   BatteryLevel,
 } from '../program/programEngine';
+import { formatBatteryOptionAccessibilityLabel } from '../copy/format';
+import { CHECKMARK } from '../copy/launchCopy';
 import { useTheme } from '../theme/ThemeProvider';
 import {
   fontFamilies,
@@ -73,7 +75,7 @@ export function BatterySelector({
               key={level}
               testID={`battery-option-${level}`}
               accessibilityRole="button"
-              accessibilityLabel={`${meta.label}, ${meta.segments} of 4 segments, ${meta.caption}`}
+              accessibilityLabel={formatBatteryOptionAccessibilityLabel(meta)}
               accessibilityState={{ selected }}
               onPress={() => onChange(level)}
               style={({ pressed }) => [
@@ -106,7 +108,7 @@ export function BatterySelector({
                     ]}
                   >
                     <AppText variant="caption" color="onAccent">
-                      ✓
+                      {CHECKMARK}
                     </AppText>
                   </View>
                 ) : (
@@ -147,7 +149,7 @@ export function BatterySelector({
           ]}
         >
           <AppText variant="body-sm" color="accent" style={styles.detailCheck}>
-            ✓
+            {CHECKMARK}
           </AppText>
           <AppText variant="body-sm" color="primary" style={styles.detailText}>
             {activeMeta.detail}

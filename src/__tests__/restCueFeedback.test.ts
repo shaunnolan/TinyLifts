@@ -43,7 +43,7 @@ describe('Single-cue feedback', () => {
     vibrateSpy.mockClear();
     playSingleCueHaptics('haptics-only');
     expect(vibrateSpy).toHaveBeenCalledTimes(1);
-    expect(vibrateSpy).toHaveBeenCalledWith([0, 70, 50, 70]);
+    expect(vibrateSpy).toHaveBeenCalledWith([...SINGLE_CUE_HAPTIC_PATTERN_MS]);
 
     vibrateSpy.mockClear();
     playSingleCueHaptics('off');
@@ -97,7 +97,7 @@ describe('Single-cue feedback', () => {
   it('tactile-only mode pulses without playing the chime', async () => {
     await triggerSingleCue('haptics-only');
 
-    expect(vibrateSpy).toHaveBeenCalledWith([0, 70, 50, 70]);
+    expect(vibrateSpy).toHaveBeenCalledWith([...SINGLE_CUE_HAPTIC_PATTERN_MS]);
     expect(createAudioPlayerMock).not.toHaveBeenCalled();
     expect(setAudioModeAsyncMock).not.toHaveBeenCalled();
   });

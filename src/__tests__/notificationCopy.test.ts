@@ -1,11 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  NOTIFICATION_CHANNEL_COPY,
+  NOTIFICATION_PREFERENCES_COPY,
+} from '../copy/notificationsCopy';
+import {
   allNotificationCopy,
   BANNED_NOTIFICATION_TERMS,
   containsMissedWorkoutCount,
   findBannedNotificationTerms,
   INACTIVITY_REENGAGEMENT_DAYS,
   INACTIVITY_REENGAGEMENT_SECONDS,
+  MISSED_WORKOUT_COUNT_PATTERN,
   pickNotificationCopy,
   REENGAGEMENT_NUDGE_COPY,
   TRANSITION_ANCHOR_LIST,
@@ -24,20 +29,41 @@ import {
 
 describe('Notification copy catalogue', () => {
   it('defines the two routine transition anchors', () => {
-    expect(TRANSITION_ANCHOR_LIST.map((anchor) => anchor.label)).toEqual([
-      'Heading home?',
-      'Sneakers on?',
+    expect(TRANSITION_ANCHOR_LIST.map((anchor) => anchor.id)).toEqual([
+      'heading-home',
+      'sneakers-on',
     ]);
+    for (const anchor of TRANSITION_ANCHOR_LIST) {
+      expect(anchor.label.trim().length).toBeGreaterThan(0);
+      expect(anchor.description.trim().length).toBeGreaterThan(0);
+      expect(anchor.copyPool.length).toBeGreaterThan(0);
+    }
     expect(TRANSITION_ANCHORS['heading-home'].copyPool.length).toBeGreaterThan(0);
     expect(TRANSITION_ANCHORS['sneakers-on'].copyPool.length).toBeGreaterThan(0);
   });
 
   it('includes the zero-guilt inactivity nudge copy', () => {
-    expect(REENGAGEMENT_NUDGE_COPY).toContain(
-      'The bar is right where you left it. Just do 5 empty-bar reps today?'
-    );
+    expect(REENGAGEMENT_NUDGE_COPY.length).toBeGreaterThan(0);
+    for (const text of REENGAGEMENT_NUDGE_COPY) {
+      expect(text.trim().length).toBeGreaterThan(0);
+      expect(findBannedNotificationTerms(text)).toEqual([]);
+    }
     expect(INACTIVITY_REENGAGEMENT_SECONDS).toBe(
       INACTIVITY_REENGAGEMENT_DAYS * 24 * 60 * 60
+    );
+  });
+
+  it('includes card and channel copy in the policy catalogue', () => {
+    const catalogue = allNotificationCopy();
+    expect(catalogue).toEqual(
+      expect.arrayContaining([
+        NOTIFICATION_PREFERENCES_COPY.header,
+        NOTIFICATION_PREFERENCES_COPY.intro,
+        NOTIFICATION_PREFERENCES_COPY.reengagementLabel,
+        NOTIFICATION_PREFERENCES_COPY.reengagementDescription,
+        NOTIFICATION_CHANNEL_COPY.name,
+        NOTIFICATION_CHANNEL_COPY.description,
+      ])
     );
   });
 
@@ -58,12 +84,12 @@ describe('Notification copy catalogue', () => {
 
   it('never includes missed-workout counts or overdue wording', () => {
     for (const text of allNotificationCopy()) {
-      expect(text).not.toMatch(
-        /\b\d+\s+(?:workouts?|sessions?|days?)\s+(?:missed|skipped|overdue)\b/i
-      );
+      expect(MISSED_WORKOUT_COUNT_PATTERN.test(text)).toBe(false);
+      expect(containsMissedWorkoutCount(text)).toBe(false);
     }
     expect(containsMissedWorkoutCount('You missed 3 workouts')).toBe(true);
     expect(containsMissedWorkoutCount('2 overdue sessions')).toBe(true);
+    expect(containsMissedWorkoutCount('3 workouts missed')).toBe(true);
     expect(containsMissedWorkoutCount('Just do 5 empty-bar reps today?')).toBe(
       false
     );

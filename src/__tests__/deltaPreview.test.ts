@@ -1,3 +1,9 @@
+import {
+  formatDeltaInstruction,
+  formatDeltaPreviewAccessibilityLabel,
+  formatDeltaPreviewTitle,
+  formatRoundedWeightNote,
+} from '../copy/format';
 import { buildDeltaPreview } from '../rest/deltaPreview';
 
 const upcomingSet = {
@@ -17,12 +23,13 @@ describe('Delta Preview', () => {
     });
 
     expect(preview.change).toBe('keep');
-    expect(preview.title).toBe('Up next: Squat • Work set 1 of 5');
+    expect(preview.title).toBe(formatDeltaPreviewTitle('Squat', upcomingSet));
     expect(preview.instruction).toBe(
-      'Keep current weight on bar for Set 2'
+      formatDeltaInstruction({ change: 'keep', setNumber: 2 })
     );
+    expect(preview.roundedNote).toBeNull();
     expect(preview.accessibilityLabel).toBe(
-      'Keep current weight on bar for Set 2'
+      formatDeltaPreviewAccessibilityLabel(preview.instruction, null)
     );
   });
 
@@ -35,7 +42,9 @@ describe('Delta Preview', () => {
     });
 
     expect(preview.change).toBe('increase');
-    expect(preview.instruction).toBe('Next change: + 2.5 kg per side');
+    expect(preview.instruction).toBe(
+      formatDeltaInstruction({ change: 'increase', addPerSideKg: 2.5 })
+    );
     expect(preview.addPerSideKg).toBe(2.5);
     expect(preview.removePerSideKg).toBe(0);
     expect(preview.targetWeightKg).toBe(25);
@@ -50,7 +59,9 @@ describe('Delta Preview', () => {
     });
 
     expect(preview.change).toBe('decrease');
-    expect(preview.instruction).toBe('Next change: - 10 kg per side');
+    expect(preview.instruction).toBe(
+      formatDeltaInstruction({ change: 'decrease', removePerSideKg: 10 })
+    );
     expect(preview.removePerSideKg).toBe(10);
   });
 
@@ -64,8 +75,14 @@ describe('Delta Preview', () => {
 
     expect(preview.change).toBe('swap');
     expect(preview.instruction).toBe(
-      'Next change: - 20 kg, + 10 kg per side'
+      formatDeltaInstruction({
+        change: 'swap',
+        removePerSideKg: 20,
+        addPerSideKg: 10,
+      })
     );
+    expect(preview.removePerSideKg).toBe(20);
+    expect(preview.addPerSideKg).toBe(10);
   });
 
   it('surfaces the nearest-achievable rounding note', () => {
@@ -76,9 +93,14 @@ describe('Delta Preview', () => {
     });
 
     expect(preview.targetWeightKg).toBe(72.5);
-    expect(preview.roundedNote).toBe(
-      'Loading 72.5 kg instead of 73 kg (nearest available)'
-    );
+    expect(preview.roundedNote).toBe(formatRoundedWeightNote(72.5, 73));
+    expect(preview.roundedNote).not.toBeNull();
     expect(preview.accessibilityLabel).toContain(preview.roundedNote);
+    expect(preview.accessibilityLabel).toBe(
+      formatDeltaPreviewAccessibilityLabel(
+        preview.instruction,
+        preview.roundedNote
+      )
+    );
   });
 });

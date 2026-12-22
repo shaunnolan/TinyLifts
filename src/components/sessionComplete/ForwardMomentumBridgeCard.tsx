@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { SESSION_COMPLETE_COPY } from '../../copy/sessionCompleteCopy';
 import { useTheme } from '../../theme/ThemeProvider';
 import {
   fontFamilies,
@@ -49,7 +50,7 @@ export function ForwardMomentumBridgeCard({
             variant="body-sm"
             color="secondary"
           >
-            Your spot is saved.
+            {SESSION_COMPLETE_COPY.forwardMomentumSubtext}
           </AppText>
         </View>
       </View>

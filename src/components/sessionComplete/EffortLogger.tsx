@@ -4,6 +4,8 @@ import {
   EFFORT_OPTIONS,
   EffortLevel,
 } from '../../ledger/ledgerMath';
+import { formatEffortAccessibilityLabel } from '../../copy/format';
+import { SESSION_COMPLETE_COPY } from '../../copy/sessionCompleteCopy';
 import { useTheme } from '../../theme/ThemeProvider';
 import {
   fontFamilies,
@@ -35,7 +37,7 @@ export function EffortLogger({
         color="primary"
         style={styles.questionLabel}
       >
-        How did it feel today?
+        {SESSION_COMPLETE_COPY.effortQuestion}
       </AppText>
 
       <View style={styles.chipRow}>
@@ -46,7 +48,9 @@ export function EffortLogger({
               key={option.id}
               testID={`effort-chip-${option.id}`}
               accessibilityRole="button"
-              accessibilityLabel={`${option.label} effort`}
+              accessibilityLabel={formatEffortAccessibilityLabel(
+                option.label
+              )}
               accessibilityState={{ selected }}
               onPress={() =>
                 onSelectEffort(selected ? null : option.id)
@@ -74,7 +78,7 @@ export function EffortLogger({
               </AppText>
               {selected ? (
                 <AppText variant="caption" color="accent">
-                  ✓
+                  {SESSION_COMPLETE_COPY.checkmark}
                 </AppText>
               ) : null}
             </Pressable>
@@ -84,8 +88,10 @@ export function EffortLogger({
 
       <TextInput
         testID="session-note-input"
-        accessibilityLabel="Quick note (optional)"
-        placeholder="Quick note (optional)..."
+        accessibilityLabel={
+          SESSION_COMPLETE_COPY.noteInputAccessibilityLabel
+        }
+        placeholder={SESSION_COMPLETE_COPY.noteInputPlaceholder}
         placeholderTextColor={colors.inkMuted}
         value={note}
         onChangeText={onChangeNote}

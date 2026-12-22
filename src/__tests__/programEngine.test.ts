@@ -2,7 +2,9 @@ import {
   expandPlanSets,
   generateSessionPlan,
   getCurrentPlannedSet,
+  LIFT_NAMES,
   nextWorkoutId,
+  PROGRAMS,
   summarizePlan,
 } from '../program/programEngine';
 
@@ -11,18 +13,18 @@ describe('Program engine', () => {
     it('generates Full Battery Workout A with 5x5 across Squat, Bench Press, and Barbell Row', () => {
       const plan = generateSessionPlan('stronglifts-5x5', 'A', 'full');
 
-      expect(plan.programName).toBe('StrongLifts 5x5');
+      expect(plan.programName).toBe(PROGRAMS['stronglifts-5x5'].name);
       expect(plan.battery).toBe('full');
       expect(plan.estimatedMinutes).toBe(50);
       expect(
         plan.exercises.map((e) => [e.name, e.workSets, e.reps])
       ).toEqual([
-        ['Squat', 5, 5],
-        ['Bench Press', 5, 5],
-        ['Barbell Row', 5, 5],
+        [LIFT_NAMES.squat, 5, 5],
+        [LIFT_NAMES['bench-press'], 5, 5],
+        [LIFT_NAMES['barbell-row'], 5, 5],
       ]);
       expect(plan.exercises[0]).toMatchObject({
-        warmUpSets: 1,
+        warmUpSets: 4,
         warmUpReps: 5,
       });
     });
@@ -33,9 +35,9 @@ describe('Program engine', () => {
       expect(
         plan.exercises.map((e) => [e.name, e.workSets, e.reps])
       ).toEqual([
-        ['Squat', 5, 5],
-        ['Overhead Press', 5, 5],
-        ['Deadlift', 1, 5],
+        [LIFT_NAMES.squat, 5, 5],
+        [LIFT_NAMES['overhead-press'], 5, 5],
+        [LIFT_NAMES.deadlift, 1, 5],
       ]);
     });
 
@@ -47,16 +49,16 @@ describe('Program engine', () => {
       expect(
         planA.exercises.map((e) => [e.name, e.workSets, e.reps])
       ).toEqual([
-        ['Squat', 3, 5],
-        ['Bench Press', 3, 5],
-        ['Barbell Row', 3, 5],
+        [LIFT_NAMES.squat, 3, 5],
+        [LIFT_NAMES['bench-press'], 3, 5],
+        [LIFT_NAMES['barbell-row'], 3, 5],
       ]);
       expect(
         planB.exercises.map((e) => [e.name, e.workSets, e.reps])
       ).toEqual([
-        ['Squat', 3, 5],
-        ['Overhead Press', 3, 5],
-        ['Deadlift', 1, 5],
+        [LIFT_NAMES.squat, 3, 5],
+        [LIFT_NAMES['overhead-press'], 3, 5],
+        [LIFT_NAMES.deadlift, 1, 5],
       ]);
     });
 
@@ -71,8 +73,8 @@ describe('Program engine', () => {
         expect(plan.estimatedMinutes).toBe(10);
         expect(plan.exercises).toHaveLength(1);
         expect(plan.exercises[0]).toMatchObject({
-          name: 'Squat',
-          warmUpSets: 1,
+          name: LIFT_NAMES.squat,
+          warmUpSets: 4,
           warmUpReps: 5,
           workSets: 1,
           reps: 5,
@@ -80,9 +82,15 @@ describe('Program engine', () => {
 
         const sets = expandPlanSets(plan);
         expect(sets.map((s) => [s.liftName, s.role, s.ordinal, s.reps])).toEqual([
-          ['Squat', 'warmup', 1, 5],
-          ['Squat', 'work', 1, 5],
+          [LIFT_NAMES.squat, 'warmup', 1, 5],
+          [LIFT_NAMES.squat, 'warmup', 2, 5],
+          [LIFT_NAMES.squat, 'warmup', 3, 3],
+          [LIFT_NAMES.squat, 'warmup', 4, 2],
+          [LIFT_NAMES.squat, 'work', 1, 5],
         ]);
+        expect(
+          sets.filter((s) => s.role === 'warmup').map((s) => s.weightKg)
+        ).toEqual([20, 40, 50, 60]);
       }
     });
   });
@@ -91,14 +99,14 @@ describe('Program engine', () => {
     it('generates Full Battery Workout A with 3x5 Squat, 3x5 Bench Press, and 1x5 Deadlift', () => {
       const plan = generateSessionPlan('starting-strength', 'A', 'full');
 
-      expect(plan.programName).toBe('Starting Strength');
+      expect(plan.programName).toBe(PROGRAMS['starting-strength'].name);
       expect(plan.estimatedMinutes).toBe(50);
       expect(
         plan.exercises.map((e) => [e.name, e.workSets, e.reps])
       ).toEqual([
-        ['Squat', 3, 5],
-        ['Bench Press', 3, 5],
-        ['Deadlift', 1, 5],
+        [LIFT_NAMES.squat, 3, 5],
+        [LIFT_NAMES['bench-press'], 3, 5],
+        [LIFT_NAMES.deadlift, 1, 5],
       ]);
     });
 
@@ -108,9 +116,9 @@ describe('Program engine', () => {
       expect(
         plan.exercises.map((e) => [e.name, e.workSets, e.reps])
       ).toEqual([
-        ['Squat', 3, 5],
-        ['Overhead Press', 3, 5],
-        ['Power Clean', 5, 3],
+        [LIFT_NAMES.squat, 3, 5],
+        [LIFT_NAMES['overhead-press'], 3, 5],
+        [LIFT_NAMES['power-clean'], 5, 3],
       ]);
     });
 
@@ -142,7 +150,7 @@ describe('Program engine', () => {
       expect(plan.exercises).toHaveLength(1);
       expect(plan.exercises[0]).toMatchObject({
         name: 'Squat',
-        warmUpSets: 1,
+        warmUpSets: 4,
         warmUpReps: 5,
         workSets: 1,
         reps: 5,

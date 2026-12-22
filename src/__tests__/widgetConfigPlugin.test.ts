@@ -1,5 +1,13 @@
 import { XML } from '@expo/config-plugins';
 import appConfig from '../../app.json';
+import {
+  DEFAULT_WIDGET_NEXT_LABEL,
+  WIDGET_APP_LABEL,
+  WIDGET_BRAND,
+  WIDGET_DESCRIPTION,
+  WIDGET_START_LABEL,
+  WIDGET_START_URL,
+} from '../copy/launchCopy';
 
 declare const require: (moduleName: string) => any;
 declare const process: { cwd: () => string };
@@ -30,7 +38,9 @@ describe('withTinyLiftsWidget config plugin', () => {
   });
 
   it('is registered in app.json alongside expo-notifications and the Android package', () => {
-    expect(appConfig.expo.android.package).toBe('com.anonymous.tinylifts');
+    expect(appConfig.expo.android.package).toBe(
+      widgetPlugin.DEFAULT_PACKAGE_NAME
+    );
     expect(appConfig.expo.plugins).toContain('expo-notifications');
     expect(appConfig.expo.plugins).toContain(
       './plugins/withTinyLiftsWidget'
@@ -44,10 +54,10 @@ describe('withTinyLiftsWidget config plugin', () => {
       })
     ).toBe('com.example.lifts');
     expect(widgetPlugin.resolvePackageName({ android: {} })).toBe(
-      'com.anonymous.tinylifts'
+      widgetPlugin.DEFAULT_PACKAGE_NAME
     );
     expect(widgetPlugin.resolvePackageName({})).toBe(
-      'com.anonymous.tinylifts'
+      widgetPlugin.DEFAULT_PACKAGE_NAME
     );
   });
 
@@ -93,12 +103,17 @@ describe('withTinyLiftsWidget config plugin', () => {
     expect(provider).toContain('import com.example.tinylifts.R');
     expect(provider).not.toContain('__PACKAGE__');
     expect(provider).toContain('class TinyLiftsWidgetProvider : AppWidgetProvider()');
+    expect(provider).toContain(`const val BRAND = "${WIDGET_BRAND}"`);
     expect(provider).toContain(
-      'const val DEFAULT_NEXT_LABEL = "Next: Squat — Empty Bar (5 reps × 20 kg)"'
+      `const val START_LABEL = "${WIDGET_START_LABEL}"`
     );
     expect(provider).toContain(
-      'const val DEFAULT_DEEP_LINK = "tinylifts://session/start?source=widget"'
+      `const val DEFAULT_NEXT_LABEL = "${DEFAULT_WIDGET_NEXT_LABEL}"`
     );
+    expect(provider).toContain(
+      `const val DEFAULT_DEEP_LINK = "${WIDGET_START_URL}"`
+    );
+    expect(provider).not.toContain('__WIDGET_');
     expect(provider).toContain('Intent.ACTION_VIEW');
     expect(provider).toContain('PendingIntent.FLAG_IMMUTABLE');
     expect(provider).toContain('R.layout.tinylifts_widget_compact');
@@ -192,11 +207,12 @@ describe('withTinyLiftsWidget config plugin', () => {
       'utf8'
     );
     await expect(XML.parseXMLAsync(stringsXml)).resolves.toBeTruthy();
-    expect(stringsXml).toContain('>TINY LIFTS<');
-    expect(stringsXml).toContain(
-      '>Next: Squat — Empty Bar (5 reps × 20 kg)<'
-    );
-    expect(stringsXml).toContain('>Start<');
+    expect(stringsXml).toContain(`>${WIDGET_APP_LABEL}<`);
+    expect(stringsXml).toContain(`>${WIDGET_DESCRIPTION}<`);
+    expect(stringsXml).toContain(`>${WIDGET_BRAND}<`);
+    expect(stringsXml).toContain(`>${DEFAULT_WIDGET_NEXT_LABEL}<`);
+    expect(stringsXml).toContain(`>${WIDGET_START_LABEL}<`);
+    expect(stringsXml).not.toContain('__WIDGET_');
 
     for (const drawable of [
       'app/src/main/res/drawable/tinylifts_widget_background.xml',

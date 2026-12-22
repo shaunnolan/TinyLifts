@@ -7,10 +7,19 @@ import {
   G,
   Line,
   LinearGradient,
+  Path,
   Rect,
   Stop,
   Text as SvgText,
 } from 'react-native-svg';
+import {
+  DELTA_SUBLINE_SEPARATOR,
+  formatAddPerSide,
+  formatBarbellSleeveAccessibilityLabel,
+  formatKeepOnBar,
+  formatRemovePill,
+  formatSlideOff,
+} from '../copy/format';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { formatWeightKg, PlateLoadPlan } from '../solver/plateSolver';
 import { useTheme } from '../theme/ThemeProvider';
@@ -42,17 +51,19 @@ export const PLATE_CORNER_RADIUS = 3;
 export const COMPACT_PLATE_CORNER_RADIUS = 2.5;
 export const PLATE_GAP = 1.5;
 export const OPEN_SLEEVE_PROTRUSION = 20;
-export const ADD_PLATE_OFFSET = 8;
-export const REMOVE_PLATE_OFFSET = 10;
+/** Added plates seat flush against the previous plate (no permanent offset). */
+export const ADD_PLATE_OFFSET = 0;
+export const ADD_PLATE_SLIDE_DISTANCE = 32;
+export const PLATE_SETTLE_OVERSHOOT = 2;
+export const REMOVE_PLATE_OFFSET = 8;
+export const DELTA_ARROW_STROKE_WIDTH = 2.8;
+export const DELTA_ARROW_Y = 40;
+export const DELTA_ARROW_ADD_COLOR = '#10B981';
+export const DELTA_ARROW_REMOVE_COLOR = '#EF4444';
 
-const ADD_HALO_COLOR = '#10B981';
-const REMOVE_OUTLINE_COLOR = '#EF4444';
-const SLIDE_DISTANCE = 24;
-const SETTLE_DISTANCE = 2;
+const REMOVE_OUTLINE_COLOR = DELTA_ARROW_REMOVE_COLOR;
+const REMOVE_PLATE_OPACITY = 0.55;
 const DELTA_OUTLINE_PADDING = 3;
-const BADGE_HEIGHT = 11;
-const ARROW_FONT_SIZE = 13;
-const BADGE_FONT_SIZE = 9.5;
 const FALLBACK_LABEL_FONT_SIZE = 13.5;
 
 const GEOMETRY = EMPTY_BAR_SLEEVE_GEOMETRY;
@@ -189,6 +200,31 @@ export function getPlateLabelFontSize(weightKg: number): number {
   }
 }
 
+/**
+ * Quiet secondary instruction beneath the delta pill. Only returns copy when
+ * it adds new information beyond the per-side pill: LIFO unload order for two
+ * or more removed plates and/or kept plates. Returns null for single-plate
+ * removals or pure additions with no kept plates, and for empty unchanged bars.
+ */
+export function buildDeltaSubline(plan: PlateLoadPlan): string | null {
+  const keptNote =
+    plan.sharedPrefix.length > 0
+      ? formatKeepOnBar(plan.sharedPrefix)
+      : null;
+  if (plan.toRemove.length >= 2) {
+    const slideOff = formatSlideOff(plan.toRemove);
+    if (keptNote) {
+      const lowerKeptNote =
+        keptNote.charAt(0).toLowerCase() + keptNote.slice(1);
+      return `${slideOff}${DELTA_SUBLINE_SEPARATOR}${lowerKeptNote}`;
+    }
+    return slideOff;
+  }
+  // A single removed plate is already stated in the removal pill; only kept
+  // plates add new information to the helper line.
+  return keptNote;
+}
+
 interface PlateVisual {
   weightKg: number;
   indexInStack: number;
@@ -223,9 +259,7 @@ function relativeStack(plates: readonly number[]): PlateVisual[] {
   return layoutStack(plates, SLEEVE_FLANGE_GAP);
 }
 
-const AnimatedRect = Animated.createAnimatedComponent(Rect);
-const AnimatedLine = Animated.createAnimatedComponent(Line);
-const AnimatedSvgText = Animated.createAnimatedComponent(SvgText);
+const AnimatedG = Animated.createAnimatedComponent(G);
 
 export interface BarbellSleeveProps {
   plan: PlateLoadPlan;
@@ -251,20 +285,22 @@ export function BarbellSleeve({
   const settle = useRef(new Animated.Value(1)).current;
 
   const sharedCount = plan.sharedPrefix.length;
+  const isSwap = plan.toRemove.length > 0 && plan.toAdd.length > 0;
 
   const loadedGeometry = useMemo(() => {
     const targetRelative = relativeStack(plan.targetPlatesPerSideKg);
     const currentRelative = relativeStack(plan.currentPlatesPerSideKg);
-    const targetFurthest = targetRelative.reduce((max, plate) => {
-      const offset =
-        plate.indexInStack >= sharedCount ? ADD_PLATE_OFFSET : 0;
-      return Math.max(max, plate.x + plate.width + offset);
-    }, 0);
-    const currentFurthest = currentRelative.reduce((max, plate) => {
-      const offset =
-        plate.indexInStack >= sharedCount ? REMOVE_PLATE_OFFSET : 0;
-      return Math.max(max, plate.x + plate.width + offset);
-    }, 0);
+    const targetFurthest = targetRelative.reduce(
+      (max, plate) => Math.max(max, plate.x + plate.width),
+      0
+    );
+    const currentFurthest = isSwap
+      ? 0
+      : currentRelative.reduce((max, plate) => {
+          const offset =
+            plate.indexInStack >= sharedCount ? REMOVE_PLATE_OFFSET : 0;
+          return Math.max(max, plate.x + plate.width + offset);
+        }, 0);
     const furthestEnd = Math.max(targetFurthest, currentFurthest);
     const sleeveWidth =
       furthestEnd > 0
@@ -282,6 +318,7 @@ export function BarbellSleeve({
     plan.currentPlatesPerSideKg,
     plan.targetPlatesPerSideKg,
     sharedCount,
+    isSwap,
   ]);
 
   const plateStartX =
@@ -302,10 +339,12 @@ export function BarbellSleeve({
   const removedPlates = currentLayout.slice(sharedCount);
   const addedPlates = targetLayout.slice(sharedCount);
   const keptPlates = targetLayout.slice(0, sharedCount);
+  const hasPlateChanges =
+    addedPlates.length > 0 || removedPlates.length > 0;
 
   const svgHeight = computeSleeveSvgHeight(containerWidth);
 
-  const planKey = useMemo(
+  const transitionKey = useMemo(
     () =>
       JSON.stringify({
         current: plan.currentPlatesPerSideKg,
@@ -318,7 +357,7 @@ export function BarbellSleeve({
     if (!motionReady) {
       return;
     }
-    if (effectiveReduceMotion) {
+    if (effectiveReduceMotion || !hasPlateChanges) {
       progress.stopAnimation();
       settle.stopAnimation();
       progress.setValue(1);
@@ -343,34 +382,33 @@ export function BarbellSleeve({
     ]);
     animation.start();
     return () => animation.stop();
-  }, [planKey, motionReady, effectiveReduceMotion, progress, settle]);
+  }, [
+    transitionKey,
+    motionReady,
+    effectiveReduceMotion,
+    hasPlateChanges,
+    progress,
+    settle,
+  ]);
 
-  const addedX = (plate: PlateVisual) => {
-    const finalX = plate.x + ADD_PLATE_OFFSET;
-    const slideX = progress.interpolate({
-      inputRange: [0, 1],
-      outputRange: [finalX + SLIDE_DISTANCE, finalX],
-    });
-    const settleX = settle.interpolate({
-      inputRange: [0, 1],
-      outputRange: [SETTLE_DISTANCE, 0],
-    });
-    return Animated.add(slideX, settleX);
-  };
-
-  const removedX = (plate: PlateVisual) =>
+  const addedTranslateX = Animated.add(
     progress.interpolate({
       inputRange: [0, 1],
-      outputRange: [plate.x, plate.x + REMOVE_PLATE_OFFSET],
-    });
-
-  const addedOpacity = progress.interpolate({
-    inputRange: [0, 0.2, 1],
-    outputRange: [0, 0.75, 1],
-  });
-  const removedOpacity = progress.interpolate({
+      outputRange: [ADD_PLATE_SLIDE_DISTANCE, 0],
+    }),
+    settle.interpolate({
+      inputRange: [0, 1],
+      outputRange: [PLATE_SETTLE_OVERSHOOT, 0],
+    })
+  );
+  const removedTranslateX = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 0.55],
+    outputRange: [0, REMOVE_PLATE_OFFSET],
+  });
+  const addCueOpacity = settle.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
   });
 
   const addPerSide = plan.addPerSideKg;
@@ -378,17 +416,7 @@ export function BarbellSleeve({
   const addBadgeTextColor = mode === 'light' ? '#065F46' : '#A7F3D0';
   const removeBadgeTextColor = mode === 'light' ? '#991B1B' : '#FECACA';
 
-  const animatedPlateX = (kind: 'keep' | 'add' | 'remove', plate: PlateVisual) =>
-    kind === 'add'
-      ? addedX(plate)
-      : kind === 'remove'
-        ? removedX(plate)
-        : plate.x;
-
-  const plateOpacity = (kind: 'keep' | 'add' | 'remove') =>
-    kind === 'add' ? addedOpacity : kind === 'remove' ? removedOpacity : 1;
-
-  const renderPlateBody = (
+  const renderPlateGroup = (
     kind: 'keep' | 'add' | 'remove',
     plate: PlateVisual
   ) => {
@@ -396,239 +424,163 @@ export function BarbellSleeve({
     const stroke =
       mode === 'light' ? identity.lightStroke : identity.darkStroke;
     const rx = getPlateCornerRadius(plate.weightKg);
-    const x = animatedPlateX(kind, plate);
-    const opacity = plateOpacity(kind);
+    const fontSize = getPlateLabelFontSize(plate.weightKg);
+    const visualOpacity = kind === 'remove' ? REMOVE_PLATE_OPACITY : 1;
+    const key = `${transitionKey}-${kind}-${plate.indexInStack}`;
+    const testID = `plate-group-${kind}-${plate.indexInStack}`;
 
-    const fillProps = {
-      testID: `plate-rect-${kind}-${plate.indexInStack}`,
-      y: plate.y,
-      width: plate.width,
-      height: plate.height,
-      rx,
-      fill: identity.fill,
-      stroke,
-      strokeWidth: PLATE_OUTLINE_WIDTH,
-    };
-    const sheenProps = {
-      testID: `plate-sheen-${kind}-${plate.indexInStack}`,
-      y: plate.y,
-      width: plate.width,
-      height: plate.height,
-      rx,
-      fill: 'url(#plateSheen)',
-      stroke: 'none',
-    };
-
-    if (kind === 'keep') {
-      return (
-        <React.Fragment key={`keep-${plate.indexInStack}`}>
-          <Rect x={plate.x} {...fillProps} opacity={1} />
-          <Rect x={plate.x} {...sheenProps} opacity={1} />
-          <Line
-            testID={`plate-highlight-top-keep-${plate.indexInStack}`}
-            x1={plate.x + 1}
-            x2={plate.x + plate.width - 1}
-            y1={plate.y + 1}
-            y2={plate.y + 1}
-            stroke="#FFFFFF"
-            strokeOpacity={0.2}
-            strokeWidth={0.75}
-          />
-          <Line
-            testID={`plate-highlight-left-keep-${plate.indexInStack}`}
-            x1={plate.x + 1}
-            x2={plate.x + 1}
-            y1={plate.y + 1}
-            y2={plate.y + plate.height - 1}
-            stroke="#FFFFFF"
-            strokeOpacity={0.2}
-            strokeWidth={0.75}
-          />
-        </React.Fragment>
-      );
-    }
-
-    const xPlusOne = Animated.add(x, 1);
-    const xEnd = Animated.add(x, plate.width - 1);
-    return (
-      <React.Fragment key={`${kind}-${plate.indexInStack}`}>
-        <AnimatedRect x={x} {...fillProps} opacity={opacity} />
-        <AnimatedRect x={x} {...sheenProps} opacity={opacity} />
-        <AnimatedLine
+    const content = (
+      <>
+        <Rect
+          testID={`plate-rect-${kind}-${plate.indexInStack}`}
+          x={plate.x}
+          y={plate.y}
+          width={plate.width}
+          height={plate.height}
+          rx={rx}
+          fill={identity.fill}
+          stroke={stroke}
+          strokeWidth={PLATE_OUTLINE_WIDTH}
+          opacity={visualOpacity}
+        />
+        <Rect
+          testID={`plate-sheen-${kind}-${plate.indexInStack}`}
+          x={plate.x}
+          y={plate.y}
+          width={plate.width}
+          height={plate.height}
+          rx={rx}
+          fill="url(#plateSheen)"
+          stroke="none"
+          opacity={visualOpacity}
+        />
+        <Line
           testID={`plate-highlight-top-${kind}-${plate.indexInStack}`}
-          x1={xPlusOne}
-          x2={xEnd}
+          x1={plate.x + 1}
+          x2={plate.x + plate.width - 1}
           y1={plate.y + 1}
           y2={plate.y + 1}
           stroke="#FFFFFF"
           strokeOpacity={0.2}
           strokeWidth={0.75}
-          opacity={opacity}
+          opacity={visualOpacity}
         />
-        <AnimatedLine
+        <Line
           testID={`plate-highlight-left-${kind}-${plate.indexInStack}`}
-          x1={xPlusOne}
-          x2={xPlusOne}
+          x1={plate.x + 1}
+          x2={plate.x + 1}
           y1={plate.y + 1}
           y2={plate.y + plate.height - 1}
           stroke="#FFFFFF"
           strokeOpacity={0.2}
           strokeWidth={0.75}
-          opacity={opacity}
+          opacity={visualOpacity}
         />
-      </React.Fragment>
-    );
-  };
-
-  const renderLabel = (
-    kind: 'keep' | 'add' | 'remove',
-    plate: PlateVisual
-  ) => {
-    const identity = getPlateIdentity(plate.weightKg);
-    const fontSize = getPlateLabelFontSize(plate.weightKg);
-    const labelProps = {
-      testID: `plate-label-${kind}-${plate.indexInStack}`,
-      y: CENTER_Y,
-      fontFamily: fontFamilies.bold,
-      fontWeight: '700' as const,
-      fontSize,
-      fontFeatureSettings: "'tnum' 1",
-      fill: identity.text,
-      textAnchor: 'middle' as const,
-      alignmentBaseline: 'central' as const,
-    };
-
-    if (kind === 'keep') {
-      return (
         <SvgText
-          key={`keep-label-${plate.indexInStack}`}
+          testID={`plate-label-${kind}-${plate.indexInStack}`}
           x={plate.x + plate.width / 2}
+          y={CENTER_Y}
+          fontFamily={fontFamilies.bold}
+          fontWeight="700"
+          fontSize={fontSize}
+          fontFeatureSettings="'tnum' 1"
+          fill={identity.text}
+          textAnchor="middle"
+          alignmentBaseline="central"
           opacity={1}
-          {...labelProps}
         >
           {formatWeightKg(plate.weightKg)}
         </SvgText>
-      );
-    }
-    const animatedCenterX = Animated.add(
-      animatedPlateX(kind, plate),
-      plate.width / 2
+      </>
     );
-    return (
-      <AnimatedSvgText
-        key={`${kind}-label-${plate.indexInStack}`}
-        x={animatedCenterX}
-        opacity={plateOpacity(kind)}
-        {...labelProps}
-      >
-        {formatWeightKg(plate.weightKg)}
-      </AnimatedSvgText>
-    );
-  };
-
-  const renderDeltaOutline = (
-    kind: 'add' | 'remove',
-    plate: PlateVisual
-  ) => {
-    const x = animatedPlateX(kind, plate);
-    const outlinePad = DELTA_OUTLINE_PADDING;
-    const outlineX = Animated.add(x, -outlinePad);
-    const outlineY = plate.y - outlinePad;
-    const outlineWidth = plate.width + outlinePad * 2;
-    const outlineHeight = plate.height + outlinePad * 2;
-    const rx = getPlateCornerRadius(plate.weightKg) + 2;
 
     if (kind === 'add') {
       return (
-        <AnimatedRect
-          key={`add-halo-${plate.indexInStack}`}
-          testID={`plate-halo-add-${plate.indexInStack}`}
-          x={outlineX}
-          y={outlineY}
-          width={outlineWidth}
-          height={outlineHeight}
-          rx={rx}
-          fill="none"
-          stroke={ADD_HALO_COLOR}
-          strokeWidth={2}
-          opacity={addedOpacity}
-        />
+        <AnimatedG
+          key={key}
+          testID={testID}
+          translateX={addedTranslateX}
+        >
+          {content}
+        </AnimatedG>
+      );
+    }
+    if (kind === 'remove') {
+      return (
+        <AnimatedG
+          key={key}
+          testID={testID}
+          translateX={removedTranslateX}
+        >
+          {content}
+        </AnimatedG>
       );
     }
     return (
-      <AnimatedRect
-        key={`remove-outline-${plate.indexInStack}`}
-        testID={`plate-outline-remove-${plate.indexInStack}`}
-        x={outlineX}
-        y={outlineY}
-        width={outlineWidth}
-        height={outlineHeight}
-        rx={rx}
-        fill="none"
-        stroke={REMOVE_OUTLINE_COLOR}
-        strokeWidth={1.5}
-        strokeDasharray="4 3"
-      />
+      <G key={key} testID={testID}>
+        {content}
+      </G>
     );
   };
 
-  const renderDeltaIndicators = (
-    kind: 'add' | 'remove',
-    plate: PlateVisual
-  ) => {
-    const x = animatedPlateX(kind, plate);
-    const symbol = kind === 'add' ? '+' : '−';
-    const arrow = kind === 'add' ? '←' : '→';
-    const deltaColor = kind === 'add' ? ADD_HALO_COLOR : REMOVE_OUTLINE_COLOR;
-    const opacity = kind === 'add' ? addedOpacity : 1;
-    const badgeLabel = `${symbol} ${formatWeightKg(plate.weightKg)}`;
-    const badgeWidth = Math.max(22, 10 + badgeLabel.length * 5.4);
-    const badgeY = plate.y + plate.height + 2;
-    const centerX = Animated.add(x, plate.width / 2);
-    const badgeX = Animated.add(centerX, -badgeWidth / 2);
-
+  const renderRemovalOutline = (plate: PlateVisual) => {
+    const outlinePad = DELTA_OUTLINE_PADDING;
+    const rx = getPlateCornerRadius(plate.weightKg) + 2;
     return (
-      <React.Fragment key={`${kind}-indicators-${plate.indexInStack}`}>
-        <AnimatedSvgText
-          testID={`plate-arrow-${kind}-${plate.indexInStack}`}
-          x={centerX}
-          y={plate.y - 3}
-          fontFamily={fontFamilies.bold}
-          fontSize={ARROW_FONT_SIZE}
-          fontWeight="700"
-          textAnchor="middle"
-          fill={deltaColor}
-          opacity={opacity}
-        >
-          {arrow}
-        </AnimatedSvgText>
-
-        <AnimatedRect
-          testID={`plate-badge-bg-${kind}-${plate.indexInStack}`}
-          x={badgeX}
-          y={badgeY}
-          width={badgeWidth}
-          height={BADGE_HEIGHT}
-          rx={BADGE_HEIGHT / 2}
-          fill={deltaColor}
-          opacity={opacity}
+      <AnimatedG
+        key={`${transitionKey}-remove-outline-${plate.indexInStack}`}
+        translateX={removedTranslateX}
+      >
+        <Rect
+          testID={`plate-outline-remove-${plate.indexInStack}`}
+          x={plate.x - outlinePad}
+          y={plate.y - outlinePad}
+          width={plate.width + outlinePad * 2}
+          height={plate.height + outlinePad * 2}
+          rx={rx}
+          fill="none"
+          stroke={REMOVE_OUTLINE_COLOR}
+          strokeWidth={1.5}
+          strokeDasharray="4 3"
         />
-        <AnimatedSvgText
-          testID={`plate-badge-${kind}-${plate.indexInStack}`}
-          x={centerX}
-          y={badgeY + BADGE_HEIGHT - 2.4}
-          fontFamily={fontFamilies.bold}
-          fontSize={BADGE_FONT_SIZE}
-          fontWeight="700"
-          textAnchor="middle"
-          fill={kind === 'add' ? '#052E16' : '#FFFFFF'}
-          opacity={opacity}
-        >
-          {badgeLabel}
-        </AnimatedSvgText>
-      </React.Fragment>
+      </AnimatedG>
     );
   };
+
+  const targetOuterRightX =
+    targetLayout.length > 0
+      ? targetLayout[targetLayout.length - 1].x +
+        targetLayout[targetLayout.length - 1].width
+      : 0;
+  const removedOuterRightX =
+    removedPlates.length > 0
+      ? removedPlates[removedPlates.length - 1].x +
+        removedPlates[removedPlates.length - 1].width +
+        REMOVE_PLATE_OFFSET
+      : 0;
+  const hasAddedPlates = addedPlates.length > 0;
+  const hasRemovedPlates = removedPlates.length > 0;
+  const showDeltaArrow = hasAddedPlates || hasRemovedPlates;
+  const arrowKind: 'add' | 'remove' = hasAddedPlates ? 'add' : 'remove';
+  const arrowOuterRightX =
+    arrowKind === 'add' ? targetOuterRightX : removedOuterRightX;
+  const arrowShaftPath =
+    arrowKind === 'add'
+      ? `M ${arrowOuterRightX + 17} ${DELTA_ARROW_Y} H ${arrowOuterRightX + 3}`
+      : `M ${arrowOuterRightX + 3} ${DELTA_ARROW_Y} H ${arrowOuterRightX + 17}`;
+  const arrowHeadPath =
+    arrowKind === 'add'
+      ? `M ${arrowOuterRightX + 8.5} 34.5 L ${arrowOuterRightX + 3} ${
+          DELTA_ARROW_Y
+        } L ${arrowOuterRightX + 8.5} 45.5`
+      : `M ${arrowOuterRightX + 11.5} 34.5 L ${arrowOuterRightX + 17} ${
+          DELTA_ARROW_Y
+        } L ${arrowOuterRightX + 11.5} 45.5`;
+  const arrowColor =
+    arrowKind === 'add'
+      ? DELTA_ARROW_ADD_COLOR
+      : DELTA_ARROW_REMOVE_COLOR;
+  const deltaSubline = buildDeltaSubline(plan);
 
   return (
     <View style={styles.container} testID={testID}>
@@ -646,9 +598,10 @@ export function BarbellSleeve({
           colors={RIGHT_SLEEVE_COLORS[mode]}
           width="100%"
           height={svgHeight}
-          accessibilityLabel={`Barbell sleeve: ${plan.instruction}. ${formatWeightKg(
+          accessibilityLabel={formatBarbellSleeveAccessibilityLabel(
+            plan.instruction,
             plan.achievedWeightKg
-          )} kg loaded.`}
+          )}
         >
           <Defs>
             <LinearGradient id="plateSheen" x1="0" y1="0" x2="0" y2="1">
@@ -670,29 +623,105 @@ export function BarbellSleeve({
           </Defs>
 
           <G testID="plate-group" filter="url(#plateShadow)">
-            {keptPlates.map((plate) => renderPlateBody('keep', plate))}
-            {removedPlates.map((plate) => renderPlateBody('remove', plate))}
-            {addedPlates.map((plate) => renderPlateBody('add', plate))}
+            {keptPlates.map((plate) => renderPlateGroup('keep', plate))}
+            {!isSwap
+              ? removedPlates.map((plate) =>
+                  renderPlateGroup('remove', plate)
+                )
+              : null}
+            {addedPlates.map((plate) => renderPlateGroup('add', plate))}
           </G>
 
-          {removedPlates.map((plate) =>
-            renderDeltaOutline('remove', plate)
-          )}
-          {addedPlates.map((plate) => renderDeltaOutline('add', plate))}
+          {!isSwap
+            ? removedPlates.map((plate) => renderRemovalOutline(plate))
+            : null}
 
-          {keptPlates.map((plate) => renderLabel('keep', plate))}
-          {removedPlates.map((plate) => renderLabel('remove', plate))}
-          {addedPlates.map((plate) => renderLabel('add', plate))}
-
-          {removedPlates.map((plate) =>
-            renderDeltaIndicators('remove', plate)
-          )}
-          {addedPlates.map((plate) => renderDeltaIndicators('add', plate))}
+          {showDeltaArrow ? (
+            arrowKind === 'add' ? (
+              <AnimatedG testID="delta-add-cue" opacity={addCueOpacity}>
+                <G
+                  testID="delta-add-arrow"
+                  fill="none"
+                  stroke={arrowColor}
+                  strokeWidth={DELTA_ARROW_STROKE_WIDTH}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <Path
+                    testID="delta-add-arrow-shaft"
+                    d={arrowShaftPath}
+                    fill="none"
+                    stroke={arrowColor}
+                    strokeWidth={DELTA_ARROW_STROKE_WIDTH}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <Path
+                    testID="delta-add-arrow-head"
+                    d={arrowHeadPath}
+                    fill="none"
+                    stroke={arrowColor}
+                    strokeWidth={DELTA_ARROW_STROKE_WIDTH}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </G>
+              </AnimatedG>
+            ) : (
+              <G
+                testID="delta-remove-arrow"
+                fill="none"
+                stroke={arrowColor}
+                strokeWidth={DELTA_ARROW_STROKE_WIDTH}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <Path
+                  testID="delta-remove-arrow-shaft"
+                  d={arrowShaftPath}
+                  fill="none"
+                  stroke={arrowColor}
+                  strokeWidth={DELTA_ARROW_STROKE_WIDTH}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <Path
+                  testID="delta-remove-arrow-head"
+                  d={arrowHeadPath}
+                  fill="none"
+                  stroke={arrowColor}
+                  strokeWidth={DELTA_ARROW_STROKE_WIDTH}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </G>
+            )
+          ) : null}
         </RightSleeveBase>
       </View>
 
       {(addPerSide > 0 || removePerSide > 0) && (
-        <View style={styles.deltaBadges}>
+        <View testID="delta-badges" style={styles.deltaBadges}>
+          {removePerSide > 0 && (
+            <View
+              testID="delta-badge-remove"
+              style={[
+                styles.deltaBadge,
+                {
+                  backgroundColor: mode === 'light' ? '#FEE2E2' : '#450A0A',
+                  borderColor: '#EF4444',
+                },
+              ]}
+            >
+              <AppText
+                variant="caption"
+                tabular
+                style={{ color: removeBadgeTextColor }}
+              >
+                {formatRemovePill(removePerSide)}
+              </AppText>
+            </View>
+          )}
           {addPerSide > 0 && (
             <View
               testID="delta-badge-add"
@@ -710,41 +739,24 @@ export function BarbellSleeve({
                 tabular
                 style={{ color: addBadgeTextColor }}
               >
-                {`+ ${formatWeightKg(addPerSide)} kg per side`}
-              </AppText>
-            </View>
-          )}
-          {removePerSide > 0 && (
-            <View
-              testID="delta-badge-remove"
-              style={[
-                styles.deltaBadge,
-                {
-                  backgroundColor: mode === 'light' ? '#FEE2E2' : '#450A0A',
-                  borderColor: '#EF4444',
-                },
-              ]}
-            >
-              <AppText
-                variant="caption"
-                tabular
-                style={{ color: removeBadgeTextColor }}
-              >
-                {`- ${formatWeightKg(removePerSide)} kg per side`}
+                {formatAddPerSide(addPerSide)}
               </AppText>
             </View>
           )}
         </View>
       )}
 
-      <AppText
-        testID="sleeve-instruction"
-        variant="body-md"
-        color="primary"
-        style={styles.instruction}
-      >
-        {plan.instruction}
-      </AppText>
+      {deltaSubline ? (
+        <AppText
+          testID="sleeve-instruction"
+          variant="body-sm"
+          color="secondary"
+          tabular
+          style={styles.instruction}
+        >
+          {deltaSubline}
+        </AppText>
+      ) : null}
 
       {plan.note ? (
         <AppText

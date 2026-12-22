@@ -4,7 +4,12 @@ jest.mock('../widget/widgetNative', () => ({
 
 import { useSessionStore } from '../store/sessionStore';
 import { syncWidgetNextAction } from '../widget/widgetNative';
+import {
+  DEFAULT_WIDGET_NEXT_LABEL,
+  formatWidgetNextAction,
+} from '../widget/widgetNextAction';
 import { subscribeWidgetSync } from '../widget/widgetSync';
+import { WIDGET_START_URL } from '../widget/widgetDeepLink';
 
 const mockedSync = jest.mocked(syncWidgetNextAction);
 
@@ -33,8 +38,8 @@ describe('Widget sync bridge', () => {
     expect(mockedSync).toHaveBeenCalledTimes(1);
     expect(mockedSync).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        nextLabel: 'Next: Squat — Empty Bar (5 reps × 20 kg)',
-        deepLink: 'tinylifts://session/start?source=widget',
+        nextLabel: DEFAULT_WIDGET_NEXT_LABEL,
+        deepLink: WIDGET_START_URL,
       })
     );
 
@@ -42,12 +47,12 @@ describe('Widget sync bridge', () => {
     useSessionStore.getState().startEmptyBar();
     expect(mockedSync).toHaveBeenCalledTimes(1);
 
-    // Completing the warm-up advances to the loaded work set.
+    // Completing the empty-bar set advances to the next ramp-up set.
     useSessionStore.getState().completeCurrentSet();
     expect(mockedSync).toHaveBeenCalledTimes(2);
     expect(mockedSync).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        nextLabel: 'Next: Squat — 70 kg (5 reps)',
+        nextLabel: formatWidgetNextAction('Squat', 5, 40, false),
       })
     );
 

@@ -5,6 +5,11 @@ import {
   TinyLiftsWidgetNativeModule,
 } from '../widget/widgetNative';
 
+const snapshot = {
+  nextLabel: 'Widget next action fixture',
+  deepLink: 'tinylifts://fixture',
+};
+
 describe('TinyLiftsWidget native module bridge', () => {
   beforeEach(() => {
     resetTinyLiftsWidgetNativeModuleCache();
@@ -26,25 +31,15 @@ describe('TinyLiftsWidget native module bridge', () => {
     };
 
     await expect(
-      syncWidgetNextAction(
-        {
-          nextLabel: 'Next: Squat — Empty Bar (5 reps × 20 kg)',
-          deepLink: 'tinylifts://session/start?source=widget',
-        },
-        nativeModule
-      )
+      syncWidgetNextAction(snapshot, nativeModule)
     ).resolves.toBe(true);
     expect(nativeModule.setNextActionAsync).toHaveBeenCalledWith(
-      'Next: Squat — Empty Bar (5 reps × 20 kg)',
-      'tinylifts://session/start?source=widget'
+      snapshot.nextLabel,
+      snapshot.deepLink
     );
   });
 
   it('returns false when the native module is absent or throws', async () => {
-    const snapshot = {
-      nextLabel: 'Next: Squat — Empty Bar (5 reps × 20 kg)',
-      deepLink: 'tinylifts://session/start?source=widget',
-    };
     await expect(syncWidgetNextAction(snapshot, null)).resolves.toBe(false);
 
     const throwingModule: TinyLiftsWidgetNativeModule = {

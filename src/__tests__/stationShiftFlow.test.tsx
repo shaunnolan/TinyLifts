@@ -5,8 +5,24 @@ import { fireEvent, render, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import {
+  formatActiveSetPill,
+  formatEmptyBarReadySubtext,
+  formatRepsWeight,
+  formatStationContextPill,
+  formatStationCtaLabel,
+  formatStationShiftHeader,
+  formatStationStatusLine,
+  sentenceCaseLiftName,
+} from '../copy/format';
+import {
+  STATION_SHIFT_COPY,
+  STATION_SHIFT_POLICY,
+} from '../copy/stationShiftCopy';
+import { describePlatesForUnload } from '../program/stationShift';
+import {
   expandPlanSets,
   generateSessionPlan,
+  LIFT_NAMES,
 } from '../program/programEngine';
 import { STATION_ENVIRONMENT_STORAGE_KEY } from '../storage/stationPreferenceStorage';
 import {
@@ -59,6 +75,26 @@ function flattenedStyle(node: { props: Record<string, any> }) {
   >;
 }
 
+const squatLabel = sentenceCaseLiftName('squat');
+const benchPressLabel = sentenceCaseLiftName('bench-press');
+const overheadPressLabel = sentenceCaseLiftName('overhead-press');
+const barbellRowLabel = sentenceCaseLiftName('barbell-row');
+const lowerFirst = (value: string) =>
+  value.charAt(0).toLowerCase() + value.slice(1);
+
+const bannedStepPhrasePattern = new RegExp(
+  STATION_SHIFT_POLICY.bannedStepPhrases.join('|'),
+  'i'
+);
+const legacyPhrasePattern = new RegExp(
+  STATION_SHIFT_POLICY.legacyPhrases.join('|'),
+  'i'
+);
+const benchMentionPattern = new RegExp(
+  STATION_SHIFT_POLICY.benchMentionTerm,
+  'i'
+);
+
 describe('Station Shift flow', () => {
   beforeEach(async () => {
     await AsyncStorage.clear();
@@ -87,7 +123,15 @@ describe('Station Shift flow', () => {
 
     const screen = await renderScreen();
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
-    expect(screen.getByText('Squat • Work set 3 of 3')).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatActiveSetPill(LIFT_NAMES.squat, {
+          role: 'work',
+          ordinal: 3,
+          totalInRole: 3,
+        })
+      )
+    ).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('done-reps-button'));
 
@@ -96,16 +140,18 @@ describe('Station Shift flow', () => {
 
     // Neutral context pill, title, and sentence case copy.
     const pill = screen.getByTestId('station-context-pill');
-    expect(screen.getByText('Station shift • Squat → Bench press')).toBeTruthy();
+    expect(
+      screen.getByText(formatStationContextPill(squatLabel, benchPressLabel))
+    ).toBeTruthy();
     expect(flattenedStyle(pill).borderColor).toBe(lightPalette.border);
     expect(flattenedStyle(pill).backgroundColor).toBe(lightPalette.card);
     expect(screen.getByTestId('cue-mode-toggle')).toBeTruthy();
-    expect(screen.getByText('Moving from Squat to Bench press')).toBeTruthy();
+    expect(
+      screen.getByText(formatStationShiftHeader(squatLabel, benchPressLabel))
+    ).toBeTruthy();
 
     // Environment toggle stays neutral when unselected; selected uses subtle
     // emerald tint/border/check.
-    expect(screen.getByText('Same rack')).toBeTruthy();
-    expect(screen.getByText('Separate station')).toBeTruthy();
     expect(
       screen.getByTestId('station-env-same-rack').props.accessibilityState
     ).toMatchObject({ selected: true });
@@ -117,7 +163,6 @@ describe('Station Shift flow', () => {
     ).toBe(lightPalette.selectedBorder);
 
     // Transition plan banner is quiet/neutral, not emerald.
-    expect(screen.getByText('Transition plan')).toBeTruthy();
     const banner = screen.getByTestId('transition-plan-banner');
     expect(flattenedStyle(banner).backgroundColor).toBe(lightPalette.card);
     expect(flattenedStyle(banner).borderColor).toBe(lightPalette.border);
@@ -135,31 +180,50 @@ describe('Station Shift flow', () => {
       expect(flattenedStyle(numeral).fontVariant).toContain('tabular-nums');
     }
     expect(screen.getByTestId('station-step-type-1').props.children).toBe(
-      '− Unload'
+      STATION_SHIFT_COPY.stepKindLabels.unload
     );
     expect(screen.getByTestId('station-step-type-2').props.children).toBe(
-      '↕ Adjust'
+      STATION_SHIFT_COPY.stepKindLabels.adjust
     );
     expect(screen.getByTestId('station-step-type-3').props.children).toBe(
-      'Setup'
+      STATION_SHIFT_COPY.stepKindLabels.setup
     );
     expect(screen.queryByTestId('station-step-4')).toBeNull();
-    expect(screen.queryByText('+ Load')).toBeNull();
+    expect(
+      screen.queryByText(STATION_SHIFT_COPY.stepKindLabels.load)
+    ).toBeNull();
 
-    expect(screen.getByText('Roll flat bench into rack')).toBeTruthy();
     expect(
-      screen.getByText('Remove all plates: slide off the 5 kg and 20 kg plates per side · return plates to tree')
+      screen.getByText(STATION_SHIFT_COPY.setup.rollBenchIntoRack)
     ).toBeTruthy();
-    expect(screen.queryByText(/pairs per side/i)).toBeNull();
     expect(
-      screen.getByText('Next: Bench press — Empty bar (5 reps × 20 kg)')
+      screen.getByText(
+        STATION_SHIFT_COPY.steps.weightDropUnloadAll(
+          describePlatesForUnload([20, 5])
+        )
+      )
     ).toBeTruthy();
-    expect(screen.getByText('Bar is empty (20 kg) and ready.')).toBeTruthy();
-    expect(screen.queryByText(/Bar stack synced/i)).toBeNull();
+    expect(screen.queryByText(bannedStepPhrasePattern)).toBeNull();
+    expect(
+      screen.getByText(
+        formatStationStatusLine({
+          liftName: benchPressLabel,
+          reps: 5,
+          weightKg: 20,
+          isEmptyBar: true,
+        })
+      )
+    ).toBeTruthy();
+    expect(screen.getByTestId('station-next-subtext')).toHaveTextContent(
+      formatEmptyBarReadySubtext(20)
+    );
+    expect(screen.queryByText(legacyPhrasePattern)).toBeNull();
     expect(
       screen.getByTestId('continue-station-shift-button')
     ).toBeTruthy();
-    expect(screen.getByText('Continue to Bench press')).toBeTruthy();
+    expect(
+      screen.getByText(formatStationCtaLabel(benchPressLabel))
+    ).toBeTruthy();
     expect(
       flattenedStyle(screen.getByTestId('continue-station-shift-button'))
         .backgroundColor
@@ -171,8 +235,12 @@ describe('Station Shift flow', () => {
       screen.getByTestId('station-env-separate-station').props
         .accessibilityState
     ).toMatchObject({ selected: true });
-    expect(screen.getByText('Move to bench station')).toBeTruthy();
-    expect(screen.queryByText('Roll flat bench into rack')).toBeNull();
+    expect(
+      screen.getByText(STATION_SHIFT_COPY.setup.moveToBenchStation)
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(STATION_SHIFT_COPY.setup.rollBenchIntoRack)
+    ).toBeNull();
     expect(useSessionStore.getState().stationEnvironment).toBe(
       'separate-station'
     );
@@ -188,8 +256,16 @@ describe('Station Shift flow', () => {
     expect(useSessionStore.getState().phase).toBe('active');
     expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([]);
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
-    expect(screen.getByText('Bench Press • Work set 1 of 3')).toBeTruthy();
-    expect(screen.getByText('5 reps × 20 kg')).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatActiveSetPill(LIFT_NAMES['bench-press'], {
+          role: 'work',
+          ordinal: 1,
+          totalInRole: 3,
+        })
+      )
+    ).toBeTruthy();
+    expect(screen.getByText(formatRepsWeight(5, 20))).toBeTruthy();
   });
 
   it('restores the persisted environment preference across restarts', async () => {
@@ -238,16 +314,34 @@ describe('Station Shift flow', () => {
     const screen = await renderScreen();
     expect(screen.getByTestId('station-shift-screen')).toBeTruthy();
     expect(
-      screen.getByText('Keep plates loaded (weight matches next target).')
+      screen.getByText(STATION_SHIFT_COPY.directives.directTransferSame)
     ).toBeTruthy();
-    expect(screen.getByText('Move to barbell row station')).toBeTruthy();
-    expect(screen.getByText('Next: Barbell row — 5 reps × 40 kg')).toBeTruthy();
+    expect(
+      screen.getByText(
+        STATION_SHIFT_COPY.setup.moveToStation(lowerFirst(barbellRowLabel))
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatStationStatusLine({
+          liftName: barbellRowLabel,
+          reps: 5,
+          weightKg: 40,
+          isEmptyBar: false,
+        })
+      )
+    ).toBeTruthy();
     expect(screen.queryByTestId('station-next-subtext')).toBeNull();
-    expect(screen.queryByText(/Keep current plates on/)).toBeNull();
-    expect(screen.queryByText(/Bar stack synced/i)).toBeNull();
-    expect(screen.getByText('Continue to Barbell row')).toBeTruthy();
-    expect(screen.getByText('↕ Adjust')).toBeTruthy();
-    expect(screen.getByText('Setup')).toBeTruthy();
+    expect(screen.queryByText(legacyPhrasePattern)).toBeNull();
+    expect(
+      screen.getByText(formatStationCtaLabel(barbellRowLabel))
+    ).toBeTruthy();
+    expect(
+      screen.getByText(STATION_SHIFT_COPY.stepKindLabels.adjust)
+    ).toBeTruthy();
+    expect(
+      screen.getByText(STATION_SHIFT_COPY.stepKindLabels.setup)
+    ).toBeTruthy();
 
     await fireEvent.press(
       screen.getByTestId('continue-station-shift-button')
@@ -256,8 +350,16 @@ describe('Station Shift flow', () => {
     const state = useSessionStore.getState();
     expect(state.phase).toBe('active');
     expect(state.loadedPlatesPerSideKg).toEqual([10]);
-    expect(screen.getByText('Barbell Row • Work set 1 of 5')).toBeTruthy();
-    expect(screen.getByText('5 reps × 40 kg')).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatActiveSetPill(LIFT_NAMES['barbell-row'], {
+          role: 'work',
+          ordinal: 1,
+          totalInRole: 5,
+        })
+      )
+    ).toBeTruthy();
+    expect(screen.getByText(formatRepsWeight(5, 40))).toBeTruthy();
     expect(screen.getByTestId('active-barbell-sleeve')).toBeTruthy();
 
     // The active sleeve after a station shift reuses the right-facing base
@@ -289,23 +391,57 @@ describe('Station Shift flow', () => {
 
     const screen = await renderScreen();
     expect(
-      screen.getByText('Station shift • Squat → Overhead press')
+      screen.getByText(
+        formatStationContextPill(squatLabel, overheadPressLabel)
+      )
     ).toBeTruthy();
-    expect(screen.getByText('Moving from Squat to Overhead press')).toBeTruthy();
-    expect(screen.getByText('Clear standing space inside rack')).toBeTruthy();
-    expect(screen.queryByText(/bench/i)).toBeNull();
-    expect(screen.queryByText(/Roll flat bench/i)).toBeNull();
-    expect(screen.queryByText(/Clear flat bench/i)).toBeNull();
     expect(
-      screen.getByText('Next: Overhead press — Empty bar (5 reps × 20 kg)')
+      screen.getByText(
+        formatStationShiftHeader(squatLabel, overheadPressLabel)
+      )
     ).toBeTruthy();
-    expect(screen.getByText('Bar is empty (20 kg) and ready.')).toBeTruthy();
-    expect(screen.getByText('Continue to Overhead press')).toBeTruthy();
+    expect(
+      screen.getByText(STATION_SHIFT_COPY.setup.clearStandingSpace)
+    ).toBeTruthy();
+    expect(screen.queryByText(benchMentionPattern)).toBeNull();
+    expect(
+      screen.queryByText(STATION_SHIFT_COPY.setup.rollBenchIntoRack)
+    ).toBeNull();
+    expect(
+      screen.queryByText(STATION_SHIFT_COPY.setup.clearBenchFromRack)
+    ).toBeNull();
+    expect(
+      screen.getByText(
+        formatStationStatusLine({
+          liftName: overheadPressLabel,
+          reps: 5,
+          weightKg: 20,
+          isEmptyBar: true,
+        })
+      )
+    ).toBeTruthy();
+    expect(screen.getByTestId('station-next-subtext')).toHaveTextContent(
+      formatEmptyBarReadySubtext(20)
+    );
+    expect(
+      screen.getByText(formatStationCtaLabel(overheadPressLabel))
+    ).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('station-env-separate-station'));
-    expect(screen.getByText('Move to press station')).toBeTruthy();
-    expect(screen.queryByText(/bench/i)).toBeNull();
-    expect(screen.getByText('Next: Overhead press — Empty bar (5 reps × 20 kg)')).toBeTruthy();
+    expect(
+      screen.getByText(STATION_SHIFT_COPY.setup.moveToPressStation)
+    ).toBeTruthy();
+    expect(screen.queryByText(benchMentionPattern)).toBeNull();
+    expect(
+      screen.getByText(
+        formatStationStatusLine({
+          liftName: overheadPressLabel,
+          reps: 5,
+          weightKg: 20,
+          isEmptyBar: true,
+        })
+      )
+    ).toBeTruthy();
   });
 
   it('uses neutral badges, pill, and banner in dark theme while reserving emerald for CTA and selected toggle', async () => {

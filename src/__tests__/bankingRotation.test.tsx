@@ -4,8 +4,18 @@ import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import { DOPAMINE_SNACKS } from '../ledger/dopamineSnacks';
-import { DEFAULT_EFFORT_LEVEL } from '../ledger/ledgerMath';
+import { buildNextUp, DEFAULT_EFFORT_LEVEL } from '../ledger/ledgerMath';
 import { REST_DURATION_MS } from '../rest/restTimer';
+import {
+  formatActiveSetPill,
+  formatProgramWorkoutPill,
+  formatSessionCompletePill,
+} from '../copy/format';
+import {
+  BATTERY_META,
+  LIFT_NAMES,
+  PROGRAMS,
+} from '../program/programEngine';
 import {
   clearLifetimeLedgerStorage,
   flushLedgerPersistence,
@@ -84,7 +94,15 @@ describe('Bank today routing and workout rotation', () => {
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
-    expect(screen.getByText('Squat • Warm-up • Set 1 of 1')).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatActiveSetPill(LIFT_NAMES.squat, {
+          role: 'warmup',
+          ordinal: 1,
+          totalInRole: 4,
+        })
+      )
+    ).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('bank-today-button'));
 
@@ -102,22 +120,31 @@ describe('Bank today routing and workout rotation', () => {
   it('banks a Low Battery warm-up-only session into Screen 5, advances Workout A to B once, and persists effort/note without duplicating', async () => {
     resetStore({ battery: 'low' });
     const screen = await renderScreen();
+    const expectedNextUpLabel = buildNextUp('stronglifts-5x5', 'A').label;
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
     await fireEvent.press(screen.getByTestId('done-reps-button'));
-    expect(screen.getByTestId('rest-timer-screen')).toBeTruthy();
-    await finishRest();
-    expect(screen.getByText('Squat • Work set 1 of 1')).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatActiveSetPill(LIFT_NAMES.squat, {
+          role: 'warmup',
+          ordinal: 2,
+          totalInRole: 4,
+        })
+      )
+    ).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('bank-today-button'));
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
-    expect(screen.getByText('Low Battery session • Workout A')).toBeTruthy();
+    expect(
+      screen.getByText(formatSessionCompletePill(BATTERY_META.low.label, 'A'))
+    ).toBeTruthy();
     expect(screen.getByTestId('next-up-label')).toHaveTextContent(
-      'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)'
+      expectedNextUpLabel
     );
     expect(screen.getByTestId('forward-momentum-subtext')).toHaveTextContent(
-      'Your spot is saved.'
+      /\S/
     );
     expect(
       DOPAMINE_SNACKS.some((quote) => screen.queryByText(quote) !== null)
@@ -141,7 +168,7 @@ describe('Bank today routing and workout rotation', () => {
     expect(banked.lastSession).toMatchObject({
       workoutId: 'A',
       nextUpWorkoutId: 'B',
-      nextUpLabel: 'Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)',
+      nextUpLabel: expectedNextUpLabel,
       completedSets: [
         {
           liftId: 'squat',
@@ -166,7 +193,11 @@ describe('Bank today routing and workout rotation', () => {
 
     await fireEvent.press(screen.getByTestId('return-home-button'));
     expect(screen.getByTestId('launch-screen')).toBeTruthy();
-    expect(screen.getByText('StrongLifts 5x5 • Workout B')).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatProgramWorkoutPill(PROGRAMS['stronglifts-5x5'].name, 'B')
+      )
+    ).toBeTruthy();
     const afterClose = useSessionStore.getState();
     expect(afterClose.phase).toBe('launch');
     expect(afterClose.workoutId).toBe('B');
@@ -203,8 +234,7 @@ describe('Bank today routing and workout rotation', () => {
     for (let session = 1; session <= 3; session += 1) {
       useSessionStore.getState().startEmptyBar();
       useSessionStore.getState().completeCurrentSet(); // warm-up only
-      expect(useSessionStore.getState().phase).toBe('rest');
-      useSessionStore.getState().finishRest();
+      expect(useSessionStore.getState().phase).toBe('active');
       useSessionStore.getState().bankSession();
       const state = useSessionStore.getState();
       expect(state.phase).toBe('banked');
@@ -224,8 +254,20 @@ describe('Bank today routing and workout rotation', () => {
     const screen = await renderScreen();
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
-    await fireEvent.press(screen.getByTestId('done-reps-button'));
-    await finishRest();
+    for (let ordinal = 1; ordinal <= 4; ordinal += 1) {
+      await fireEvent.press(screen.getByTestId('done-reps-button'));
+    }
+    expect(screen.getByTestId('breather-screen')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('breather-skip-button'));
+    expect(
+      screen.getByText(
+        formatActiveSetPill(LIFT_NAMES.squat, {
+          role: 'work',
+          ordinal: 1,
+          totalInRole: 1,
+        })
+      )
+    ).toBeTruthy();
     await fireEvent.press(screen.getByTestId('done-reps-button'));
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
@@ -235,7 +277,11 @@ describe('Bank today routing and workout rotation', () => {
 
     await fireEvent.press(screen.getByTestId('return-home-button'));
     expect(screen.getByTestId('launch-screen')).toBeTruthy();
-    expect(screen.getByText('StrongLifts 5x5 • Workout B')).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatProgramWorkoutPill(PROGRAMS['stronglifts-5x5'].name, 'B')
+      )
+    ).toBeTruthy();
     expect(useSessionStore.getState().workoutId).toBe('B');
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
   });

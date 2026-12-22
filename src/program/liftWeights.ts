@@ -1,5 +1,6 @@
-import { LiftId, SetRole } from './programEngine';
+import type { LiftId, SetRole } from './programEngine';
 import { DEFAULT_BAR_WEIGHT_KG } from '../solver/plateSolver';
+import { generateWarmupRamp } from './warmup';
 
 /**
  * Default working weights (total bar weight) for each lift. The Empty Bar
@@ -29,11 +30,16 @@ export function getWorkingWeightKg(
 }
 
 export function getSetTargetWeightKg(
-  set: { liftId: LiftId; role: SetRole },
+  set: { liftId: LiftId; role: SetRole; ordinal?: number },
   overrides?: WorkingWeightsKg,
   barWeightKg: number = DEFAULT_BAR_WEIGHT_KG
 ): number {
-  return set.role === 'warmup'
-    ? barWeightKg
-    : getWorkingWeightKg(set.liftId, overrides);
+  if (set.role !== 'warmup') {
+    return getWorkingWeightKg(set.liftId, overrides);
+  }
+
+  const workingWeightKg = getWorkingWeightKg(set.liftId, overrides);
+  const ramp = generateWarmupRamp(workingWeightKg, { barWeightKg });
+  const ordinal = Math.max(1, set.ordinal ?? 1);
+  return ramp[ordinal - 1]?.weightKg ?? barWeightKg;
 }

@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { NOTIFICATION_CHANNEL_COPY } from '../copy/notificationsCopy';
 import { CueMode, isHapticsEnabled, isSoundEnabled } from '../rest/restCueConfig';
 import { lightPalette } from '../theme/tokens';
 import {
@@ -40,8 +41,8 @@ export function buildNotificationChannelConfig(
   cues: NotificationCueSettings
 ): Notifications.NotificationChannelInput {
   return {
-    name: 'Gentle reminders',
-    description: 'Optional routine questions and quiet check-ins.',
+    name: NOTIFICATION_CHANNEL_COPY.name,
+    description: NOTIFICATION_CHANNEL_COPY.description,
     importance: Notifications.AndroidImportance.DEFAULT,
     sound: cues.soundEnabled ? 'default' : null,
     enableVibrate: cues.hapticsEnabled,

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { formatLogRepsAccessibilityLabel } from '../copy/format';
 import { useTheme } from '../theme/ThemeProvider';
 import { radii, touchTargets } from '../theme/tokens';
 import { AppText } from './ui';
@@ -28,7 +29,7 @@ export function NeutralRepGrid({
           key={reps}
           testID={`rep-option-${reps}`}
           accessibilityRole="button"
-          accessibilityLabel={`Log ${reps} ${reps === 1 ? 'rep' : 'reps'}`}
+          accessibilityLabel={formatLogRepsAccessibilityLabel(reps)}
           cancelable={false}
           onPress={() => onSelect(reps)}
           style={({ pressed }) => [

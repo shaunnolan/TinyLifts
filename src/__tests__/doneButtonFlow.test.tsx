@@ -6,10 +6,10 @@ import {
   BatteryLevel,
   expandPlanSets,
   generateSessionPlan,
-  LIFT_NAMES,
   ProgramId,
   WorkoutId,
 } from '../program/programEngine';
+import { formatActiveSetPill } from '../copy/format';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 
@@ -71,14 +71,7 @@ describe('Done button flow', () => {
 
       for (let index = 0; index < sets.length; index += 1) {
         const set = sets[index];
-        const roleLabel =
-          set.role === 'warmup'
-            ? `Warm-up • Set ${set.ordinal} of ${set.totalInRole}`
-            : `Work set ${set.ordinal} of ${set.totalInRole}`;
-
-        expect(
-          getByText(`${LIFT_NAMES[set.liftId]} • ${roleLabel}`)
-        ).toBeTruthy();
+        expect(getByText(formatActiveSetPill(set.liftName, set))).toBeTruthy();
 
         const completedBefore = useSessionStore.getState().completedSets.length;
         await fireEvent.press(getByTestId('done-reps-button'));
@@ -100,6 +93,18 @@ describe('Done button flow', () => {
             await fireEvent.press(
               getByTestId('continue-station-shift-button')
             );
+          } else if (nextSet.role === 'warmup') {
+            // Intermediate warm-up sets advance directly to the next warm-up.
+            expect(useSessionStore.getState().phase).toBe('active');
+            expect(getByTestId('active-set-screen')).toBeTruthy();
+          } else if (
+            set.role === 'warmup' &&
+            nextSet.role === 'work' &&
+            nextSet.ordinal === 1
+          ) {
+            expect(useSessionStore.getState().phase).toBe('breather');
+            expect(getByTestId('breather-screen')).toBeTruthy();
+            await fireEvent.press(getByTestId('breather-skip-button'));
           } else {
             expect(useSessionStore.getState().phase).toBe('rest');
             expect(getByTestId('rest-timer-screen')).toBeTruthy();

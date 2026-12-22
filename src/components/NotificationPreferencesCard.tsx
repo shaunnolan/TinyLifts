@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import {
-  TRANSITION_ANCHORS,
-  TRANSITION_ANCHOR_LIST,
-} from '../notifications/notificationCopy';
+  NOTIFICATION_PREFERENCES_COPY,
+  formatNotificationPreferencesAccessibilityLabel,
+  formatNotificationPreferencesSummary,
+} from '../copy/notificationsCopy';
+import { TRANSITION_ANCHOR_LIST } from '../notifications/notificationCopy';
 import { useNotificationPreferencesStore } from '../store/notificationPreferencesStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { radii, spacing, touchTargets } from '../theme/tokens';
 import { AppText, SurfaceCard } from './ui';
-
-const REENGAGEMENT_LABEL = 'Gentle check-in';
-const REENGAGEMENT_DESCRIPTION =
-  'A quiet hello after a few quiet days. No catch-up needed.';
 
 export function NotificationPreferencesCard() {
   const { colors } = useTheme();
@@ -30,7 +28,7 @@ export function NotificationPreferencesCard() {
   const enabledCount =
     TRANSITION_ANCHOR_LIST.filter((anchor) => anchors[anchor.id]).length +
     (reengagement ? 1 : 0);
-  const summary = enabledCount > 0 ? `${enabledCount} on` : 'Off';
+  const summary = formatNotificationPreferencesSummary(enabledCount);
 
   const chipStyle = (selected: boolean) => [
     styles.option,
@@ -47,7 +45,9 @@ export function NotificationPreferencesCard() {
         <Pressable
           testID="notification-preferences-toggle"
           accessibilityRole="button"
-          accessibilityLabel={`Gentle reminders, ${summary}`}
+          accessibilityLabel={formatNotificationPreferencesAccessibilityLabel(
+            summary
+          )}
           accessibilityState={{ expanded }}
           onPress={() => setExpanded((value) => !value)}
           style={({ pressed }) => [
@@ -60,21 +60,23 @@ export function NotificationPreferencesCard() {
         >
           <View style={styles.headerCopy}>
             <AppText variant="body-sm" color="secondary">
-              Gentle reminders (optional)
+              {NOTIFICATION_PREFERENCES_COPY.header}
             </AppText>
             <AppText variant="caption" color="muted">
               {summary}
             </AppText>
           </View>
           <AppText variant="body-sm" color="muted">
-            {expanded ? '⌃' : '⌄'}
+            {expanded
+              ? NOTIFICATION_PREFERENCES_COPY.expandedGlyph
+              : NOTIFICATION_PREFERENCES_COPY.collapsedGlyph}
           </AppText>
         </Pressable>
 
         {expanded ? (
           <View testID="notification-preferences-body" style={styles.body}>
             <AppText variant="caption" color="muted">
-              Tied to your routine. Zero pressure, no counts.
+              {NOTIFICATION_PREFERENCES_COPY.intro}
             </AppText>
 
             {TRANSITION_ANCHOR_LIST.map((anchor) => {
@@ -84,7 +86,7 @@ export function NotificationPreferencesCard() {
                   key={anchor.id}
                   testID={`notification-anchor-${anchor.id}`}
                   accessibilityRole="checkbox"
-                  accessibilityLabel={TRANSITION_ANCHORS[anchor.id].label}
+                  accessibilityLabel={anchor.label}
                   accessibilityState={{ checked }}
                   onPress={() =>
                     void setTransitionAnchorEnabled(anchor.id, !checked)
@@ -104,7 +106,7 @@ export function NotificationPreferencesCard() {
                   </View>
                   {checked ? (
                     <AppText variant="body-sm" color="accent">
-                      ✓
+                      {NOTIFICATION_PREFERENCES_COPY.checkedGlyph}
                     </AppText>
                   ) : null}
                 </Pressable>
@@ -114,7 +116,9 @@ export function NotificationPreferencesCard() {
             <Pressable
               testID="notification-reengagement-toggle"
               accessibilityRole="checkbox"
-              accessibilityLabel={REENGAGEMENT_LABEL}
+              accessibilityLabel={
+                NOTIFICATION_PREFERENCES_COPY.reengagementLabel
+              }
               accessibilityState={{ checked: reengagement }}
               onPress={() => void setReengagementEnabled(!reengagement)}
               style={({ pressed }) => [
@@ -124,15 +128,15 @@ export function NotificationPreferencesCard() {
             >
               <View style={styles.optionCopy}>
                 <AppText variant="body-md" color="primary">
-                  {REENGAGEMENT_LABEL}
+                  {NOTIFICATION_PREFERENCES_COPY.reengagementLabel}
                 </AppText>
                 <AppText variant="caption" color="secondary">
-                  {REENGAGEMENT_DESCRIPTION}
+                  {NOTIFICATION_PREFERENCES_COPY.reengagementDescription}
                 </AppText>
               </View>
               {reengagement ? (
                 <AppText variant="body-sm" color="accent">
-                  ✓
+                  {NOTIFICATION_PREFERENCES_COPY.checkedGlyph}
                 </AppText>
               ) : null}
             </Pressable>
