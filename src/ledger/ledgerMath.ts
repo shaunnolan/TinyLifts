@@ -340,6 +340,8 @@ export function buildHeroLiftRows(
   }));
 }
 
+export type TopLiftKind = 'personal-record' | 'top-lift' | 'warm-up';
+
 export interface TopLiftSummary {
   liftId: LiftId;
   /** Sentence case, e.g. "Squat", "Overhead press". */
@@ -347,6 +349,16 @@ export interface TopLiftSummary {
   /** Effective weight for display in the medallion. */
   weightKg: number;
   isPersonalRecord: boolean;
+  kind: TopLiftKind;
+}
+
+export interface TodayWorkoutRow extends HeroLiftRow {
+  isPersonalRecord: boolean;
+  workWeightKg: number | null;
+  /** Summary text before the trailing `{weight} kg` portion. */
+  summaryPrefix: string;
+  /** Trailing `{weight} kg` portion, or null for warm-up-only rows. */
+  weightLabel: string | null;
 }
 
 function pickHeaviestSet(
@@ -366,11 +378,77 @@ function pickHeaviestSet(
   return { set: bestSet, weightKg: bestWeightKg };
 }
 
+function groupSetsByLift(
+  completedSets: readonly CompletedSetRecord[]
+): Map<LiftId, CompletedSetRecord[]> {
+  const setsByLift = new Map<LiftId, CompletedSetRecord[]>();
+  for (const set of completedSets) {
+    const existing = setsByLift.get(set.liftId);
+    if (existing) {
+      existing.push(set);
+    } else {
+      setsByLift.set(set.liftId, [set]);
+    }
+  }
+  return setsByLift;
+}
+
+function previousBestWorkWeightKg(
+  liftId: LiftId,
+  targetWeightKg: number,
+  previousSessions: readonly BankedSessionLog[]
+): number | null {
+  let previousBest: number | null = null;
+  for (const session of previousSessions) {
+    for (const previousSet of session.completedSets) {
+      if (previousSet.role !== 'work' || previousSet.liftId !== liftId) {
+        continue;
+      }
+      const previousWeightKg = effectiveSetWeightKg(
+        previousSet,
+        targetWeightKg
+      );
+      if (previousBest === null || previousWeightKg > previousBest) {
+        previousBest = previousWeightKg;
+      }
+    }
+  }
+  return previousBest;
+}
+
+function liftWorkWeightKg(
+  workSets: readonly CompletedSetRecord[],
+  targetWeightKg: number
+): number | null {
+  if (workSets.length === 0) {
+    return null;
+  }
+  return pickHeaviestSet(workSets, targetWeightKg).weightKg;
+}
+
+function isLiftPersonalRecord(
+  liftId: LiftId,
+  liftWorkSets: readonly CompletedSetRecord[],
+  targetWeightKg: number,
+  previousSessions: readonly BankedSessionLog[]
+): boolean {
+  const topWeightKg = liftWorkWeightKg(liftWorkSets, targetWeightKg);
+  if (topWeightKg === null) {
+    return false;
+  }
+  const previousBest = previousBestWorkWeightKg(
+    liftId,
+    targetWeightKg,
+    previousSessions
+  );
+  return previousBest === null || topWeightKg > previousBest + 1e-9;
+}
+
 /**
- * Medallion top-lift summary for the session. Work sets take priority; a
- * warm-up-only early exit falls back to the heaviest logged set without a PR
- * flag. For work-set sessions, PR status compares the top work weight for its
- * lift against the best previous work set for that same lift (warm-ups ignored).
+ * Medallion token summary. If any completed work-set lift is a PR, the coin
+ * celebrates the heaviest PR working weight (even when a non-PR lift is
+ * heavier). Otherwise it shows the heaviest completed work weight, or the
+ * heaviest warm-up load for a warm-up-only exit.
  */
 export function buildTopLiftSummary(
   completedSets: readonly CompletedSetRecord[],
@@ -389,42 +467,94 @@ export function buildTopLiftSummary(
       liftName: sentenceCaseLiftName(topSet.set.liftId),
       weightKg: topSet.weightKg,
       isPersonalRecord: false,
+      kind: 'warm-up',
+    };
+  }
+
+  const workSetsByLift = groupSetsByLift(workSets);
+  let bestPersonalRecord: { liftId: LiftId; weightKg: number } | null = null;
+  for (const [liftId, liftWorkSets] of workSetsByLift) {
+    if (
+      !isLiftPersonalRecord(
+        liftId,
+        liftWorkSets,
+        targetWeightKg,
+        previousSessions
+      )
+    ) {
+      continue;
+    }
+    const topWeightKg = liftWorkWeightKg(liftWorkSets, targetWeightKg);
+    if (
+      topWeightKg !== null &&
+      (bestPersonalRecord === null ||
+        topWeightKg > bestPersonalRecord.weightKg + 1e-9)
+    ) {
+      bestPersonalRecord = { liftId, weightKg: topWeightKg };
+    }
+  }
+
+  if (bestPersonalRecord) {
+    return {
+      liftId: bestPersonalRecord.liftId,
+      liftName: sentenceCaseLiftName(bestPersonalRecord.liftId),
+      weightKg: bestPersonalRecord.weightKg,
+      isPersonalRecord: true,
+      kind: 'personal-record',
     };
   }
 
   const topWorkSet = pickHeaviestSet(workSets, targetWeightKg);
-  let previousBestWeightKg: number | null = null;
-  for (const session of previousSessions) {
-    for (const previousSet of session.completedSets) {
-      if (
-        previousSet.role !== 'work' ||
-        previousSet.liftId !== topWorkSet.set.liftId
-      ) {
-        continue;
-      }
-      const previousWeightKg = effectiveSetWeightKg(
-        previousSet,
-        targetWeightKg
-      );
-      if (
-        previousBestWeightKg === null ||
-        previousWeightKg > previousBestWeightKg
-      ) {
-        previousBestWeightKg = previousWeightKg;
-      }
-    }
-  }
-
-  const isPersonalRecord =
-    previousBestWeightKg === null ||
-    topWorkSet.weightKg > previousBestWeightKg + 1e-9;
-
   return {
     liftId: topWorkSet.set.liftId,
     liftName: sentenceCaseLiftName(topWorkSet.set.liftId),
     weightKg: topWorkSet.weightKg,
-    isPersonalRecord,
+    isPersonalRecord: false,
+    kind: 'top-lift',
   };
+}
+
+/**
+ * Screen 5 lift rows with PR state and split weight suffix so the card can add
+ * inline PR pills or tint the matching TOP LIFT weight without re-parsing copy.
+ */
+export function buildTodayWorkoutRows(
+  completedSets: readonly CompletedSetRecord[],
+  targetWeightKg: number = DEFAULT_BAR_WEIGHT_KG,
+  previousSessions: readonly BankedSessionLog[] = []
+): TodayWorkoutRow[] {
+  const setsByLift = groupSetsByLift(completedSets);
+  return [...setsByLift.entries()].map(([liftId, sets]) => {
+    const liftWorkSets = sets.filter((set) => set.role === 'work');
+    const summary = formatHeroLiftSummary(sets, targetWeightKg);
+    const workWeightKg = liftWorkWeightKg(liftWorkSets, targetWeightKg);
+    const isPersonalRecord = isLiftPersonalRecord(
+      liftId,
+      liftWorkSets,
+      targetWeightKg,
+      previousSessions
+    );
+    let summaryPrefix = summary;
+    let weightLabel: string | null = null;
+    if (workWeightKg !== null) {
+      const suffix = `${formatWeightKg(workWeightKg)} ${
+        HERO_SUMMARY_COPY.weightUnit
+      }`;
+      if (summary.endsWith(suffix)) {
+        summaryPrefix = summary.slice(0, summary.length - suffix.length);
+        weightLabel = suffix;
+      }
+    }
+    return {
+      liftId,
+      liftName: sentenceCaseLiftName(liftId),
+      summary,
+      isPersonalRecord,
+      workWeightKg,
+      summaryPrefix,
+      weightLabel,
+    };
+  });
 }
 
 /**

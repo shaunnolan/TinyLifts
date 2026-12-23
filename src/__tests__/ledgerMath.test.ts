@@ -532,6 +532,7 @@ describe('Top lift medallion summary', () => {
       liftName: sentenceCaseLiftName('squat'),
       weightKg: 70,
       isPersonalRecord: true,
+      kind: 'personal-record',
     });
   });
 
@@ -548,6 +549,7 @@ describe('Top lift medallion summary', () => {
       liftName: 'Overhead press',
       weightKg: 45,
       isPersonalRecord: true,
+      kind: 'personal-record',
     });
   });
 
@@ -565,6 +567,7 @@ describe('Top lift medallion summary', () => {
       liftName: sentenceCaseLiftName('squat'),
       weightKg: 70,
       isPersonalRecord: true,
+      kind: 'personal-record',
     });
   });
 
@@ -581,6 +584,7 @@ describe('Top lift medallion summary', () => {
       liftName: sentenceCaseLiftName('bench-press'),
       weightKg: 60,
       isPersonalRecord: true,
+      kind: 'personal-record',
     });
   });
 
@@ -604,6 +608,57 @@ describe('Top lift medallion summary', () => {
       liftName: sentenceCaseLiftName('squat'),
       weightKg: 40,
       isPersonalRecord: false,
+      kind: 'warm-up',
+    });
+  });
+
+  it('prefers the heaviest PR lift over a heavier non-PR lift', () => {
+    const previousSessions = [
+      bankedSession([set('work', 5, 1, 80, 'squat')], 'previous-squat'),
+    ];
+    expect(
+      buildTopLiftSummary(
+        [
+          set('work', 5, 1, 70, 'squat'),
+          set('work', 5, 1, 50, 'bench-press'),
+        ],
+        20,
+        previousSessions
+      )
+    ).toEqual({
+      liftId: 'bench-press',
+      liftName: 'Bench press',
+      weightKg: 50,
+      isPersonalRecord: true,
+      kind: 'personal-record',
+    });
+  });
+
+  it('marks TOP LIFT when work sets exist but none beat previous bests', () => {
+    const previousSessions = [
+      bankedSession(
+        [
+          set('work', 5, 1, 80, 'squat'),
+          set('work', 5, 1, 60, 'bench-press'),
+        ],
+        'previous'
+      ),
+    ];
+    expect(
+      buildTopLiftSummary(
+        [
+          set('work', 5, 1, 70, 'squat'),
+          set('work', 5, 1, 50, 'bench-press'),
+        ],
+        20,
+        previousSessions
+      )
+    ).toEqual({
+      liftId: 'squat',
+      liftName: 'Squat',
+      weightKg: 70,
+      isPersonalRecord: false,
+      kind: 'top-lift',
     });
   });
 
