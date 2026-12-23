@@ -1,5 +1,5 @@
 import React from 'react';
-import { processColor, StyleSheet } from 'react-native';
+import { Dimensions, processColor, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -30,9 +30,9 @@ import { resetVaultLockFeedbackForTests } from '../feedback/vaultLockFeedback';
 import {
   buildHeroLiftRows,
   buildNextUp,
+  buildTodayWorkoutRows,
   computeBankedKg,
   DEFAULT_EFFORT_LEVEL,
-  sentenceCaseLiftName,
 } from '../ledger/ledgerMath';
 import type { BankedSessionLog, EffortLevel } from '../ledger/ledgerMath';
 import { BATTERY_META } from '../program/programEngine';
@@ -78,17 +78,66 @@ const AFFIRMATION_COLORS = {
 } as const;
 
 const MEDALLION_COLORS = {
-  rim: '#B58D3D',
-  emerald: '#059669',
-  rimFill: '#ECFDF5',
-  collarFill: '#FFFFFF',
-  textFill: '#047857',
+  light: {
+    rim: '#B58D3D',
+    background: '#ECFDF5',
+    collar: '#FFFFFF',
+    ink: '#047857',
+    accent: '#059669',
+  },
+  dark: {
+    rim: '#C9A24E',
+    background: '#0D2820',
+    collar: '#171D24',
+    ink: '#34D399',
+    accent: '#10B981',
+  },
 } as const;
 
 const PR_PILL_BACKGROUND = {
   light: '#059669',
   dark: '#047857',
 } as const;
+
+const ROW_PR_PILL_COLORS = {
+  light: {
+    background: '#ECFDF5',
+    border: '#A7F3D0',
+    text: '#047857',
+  },
+  dark: {
+    background: '#0D2820',
+    border: '#065F46',
+    text: '#34D399',
+  },
+} as const;
+
+const TOP_LIFT_WEIGHT_TINT = {
+  light: '#047857',
+  dark: '#34D399',
+} as const;
+
+const VIEWPORT_CASES = [
+  ['light', 360, 72],
+  ['light', 390, 76],
+  ['dark', 360, 72],
+  ['dark', 390, 76],
+] as const;
+
+const WEIGHT_FONT_CASES = [
+  [100, 15, 38.5],
+  [72.5, 13, 38],
+  [102.5, 13, 38],
+  [1000, 13, 38],
+] as const;
+
+const RESPONSIVE_WEIGHT_CASES = VIEWPORT_CASES.flatMap(
+  ([theme, viewportWidth, tokenSize]) =>
+    WEIGHT_FONT_CASES.map(
+      ([weightKg, fontSize, y]) =>
+        [weightKg, theme, viewportWidth, tokenSize, fontSize, y] as const
+    )
+);
 
 const DONE_PRESSED_BACKGROUND = {
   light: '#059669',
@@ -112,6 +161,15 @@ let randomSpy: jest.SpiedFunction<typeof Math.random>;
 
 function paletteFor(mode: ThemeMode): ColorPalette {
   return mode === 'light' ? lightPalette : darkPalette;
+}
+
+function mockWindowWidth(width: number) {
+  jest.spyOn(Dimensions, 'get').mockReturnValue({
+    width,
+    height: 844,
+    scale: 1,
+    fontScale: 1,
+  });
 }
 
 function escapeRegExp(value: string): string {
@@ -500,11 +558,12 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
 
   describe("Today's workout card", () => {
     it.each(['light', 'dark'] as const)(
-      "styles the Today's workout card, top-lift stack, detached PR pill, and divider in %s theme",
+      "styles the Today's workout card, medallion token, detached pill, PR row pill, and inline volume label in %s theme",
       async (theme) => {
         resetStore(bankedState({ completedSets: [workSet('squat', 70)] }));
         const screen = await renderScreen(theme);
         const palette = paletteFor(theme);
+        const medallion = MEDALLION_COLORS[theme];
 
         const card = screen.getByTestId('today-workout-card');
         expect(flattenedStyle(card)).toMatchObject({
@@ -513,7 +572,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           borderWidth: 1,
           borderRadius: radii.card,
           padding: spacing.cardPadding,
-          gap: spacing.sectionGap,
+          gap: 8,
         });
         expect(childTestIds(card)).toEqual([
           'today-workout-title',
@@ -530,10 +589,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           fontFamily: fontFamilies.semibold,
           fontSize: 14,
           lineHeight: 20,
-          color:
-            theme === 'light'
-              ? palette.inkSecondary
-              : palette.inkPrimary,
+          color: palette.inkPrimary,
         });
 
         const upper = screen.getByTestId('today-workout-upper');
@@ -557,13 +613,65 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           'top-lift-pill',
         ]);
 
+        const svg = screen.getByTestId('top-lift-medallion');
+        expect(Number(svg.props.width)).toBe(76);
+        expect(Number(svg.props.height)).toBe(76);
+        expect(Number(svg.props.vbWidth)).toBe(80);
+        expect(Number(svg.props.vbHeight)).toBe(80);
+        expect(screen.queryByTestId('top-lift-medallion-lift')).toBeNull();
+
+        const rim = screen.getByTestId('top-lift-medallion-rim');
+        expect(resolvedColor(rim.props.fill)).toBe(
+          processColor(medallion.background)
+        );
+        expect(resolvedColor(rim.props.stroke)).toBe(
+          processColor(medallion.rim)
+        );
+        expect(screen.queryByTestId('top-lift-medallion-ring')).toBeNull();
+        for (const testID of [
+          'top-lift-medallion-notches',
+          'top-lift-medallion-laurel-left',
+          'top-lift-medallion-laurel-right',
+        ]) {
+          expect(resolvedColor(screen.getByTestId(testID).props.stroke)).toBe(
+            processColor(medallion.accent)
+          );
+        }
+        for (const testID of [
+          'top-lift-medallion-leaves-left',
+          'top-lift-medallion-leaves-right',
+          'top-lift-medallion-anchor',
+        ]) {
+          expect(resolvedColor(screen.getByTestId(testID).props.fill)).toBe(
+            processColor(medallion.accent)
+          );
+        }
+        const collar = screen.getByTestId('top-lift-medallion-collar');
+        expect(resolvedColor(collar.props.fill)).toBe(
+          processColor(medallion.collar)
+        );
+        expect(resolvedColor(collar.props.stroke)).toBe(
+          processColor(medallion.rim)
+        );
+        const weightLabel = screen.getByTestId('top-lift-medallion-weight');
+        expect(resolvedColor(weightLabel.props.fill)).toBe(
+          processColor(medallion.ink)
+        );
+        expect(Number(weightLabel.props.font.fontSize)).toBe(18);
+        expect(firstNumber(weightLabel.props.y)).toBe(39.5);
+        expect(
+          resolvedColor(
+            screen.getByTestId('top-lift-medallion-unit').props.fill
+          )
+        ).toBe(processColor(medallion.ink));
+
         const pill = screen.getByTestId('top-lift-pill');
         const pillStyle = flattenedStyle(pill);
         expect(pillStyle.backgroundColor).toBe(PR_PILL_BACKGROUND[theme]);
-        expect(pillStyle.height).toBe(15);
+        expect(pillStyle.height).toBe(18);
         expect(pillStyle.minWidth).toBeGreaterThanOrEqual(42);
         expect(pillStyle.borderRadius).toBe(9999);
-        expect(pillStyle.paddingHorizontal).toBe(6);
+        expect(pillStyle.paddingHorizontal).toBe(8);
         expect(pillStyle.alignItems).toBe('center');
         expect(pillStyle.justifyContent).toBe('center');
 
@@ -573,12 +681,49 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         expect(flattenedStyle(pillText)).toMatchObject({
           color: WHITE,
           fontFamily: fontFamilies.bold,
-          fontSize: 9,
-          lineHeight: 11,
+          fontSize: 10,
+          lineHeight: 12,
           letterSpacing: 0.5,
           textAlign: 'center',
           textTransform: 'uppercase',
         });
+
+        const identity = screen.getByTestId('hero-lift-identity-squat');
+        expect(flattenedStyle(identity)).toMatchObject({
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexShrink: 1,
+        });
+        expect(childTestIds(identity)).toEqual([
+          'hero-lift-name-squat',
+          'hero-lift-pr-pill-squat',
+        ]);
+        const rowPrPill = screen.getByTestId('hero-lift-pr-pill-squat');
+        expect(flattenedStyle(rowPrPill)).toMatchObject({
+          backgroundColor: ROW_PR_PILL_COLORS[theme].background,
+          borderColor: ROW_PR_PILL_COLORS[theme].border,
+          borderWidth: 1,
+          height: 15,
+          paddingHorizontal: 4.5,
+          borderRadius: 9999,
+          marginLeft: 5,
+          alignItems: 'center',
+          justifyContent: 'center',
+        });
+        const rowPrText = screen.getByTestId('hero-lift-pr-text-squat');
+        expect(rowPrText).toHaveTextContent(SESSION_COMPLETE_COPY.rowPrLabel);
+        expect(flattenedStyle(rowPrText)).toMatchObject({
+          color: ROW_PR_PILL_COLORS[theme].text,
+          fontFamily: fontFamilies.bold,
+          fontSize: 9,
+          lineHeight: 9,
+          fontWeight: '700',
+          letterSpacing: 0.4,
+          textTransform: 'uppercase',
+        });
+        const summary = screen.getByTestId('hero-lift-summary-squat');
+        expect(flattenedStyle(summary).color).toBe(palette.inkPrimary);
+        expect(screen.queryByTestId('hero-lift-weight-squat')).toBeNull();
 
         expect(
           flattenedStyle(screen.getByTestId('today-workout-divider'))
@@ -588,100 +733,153 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           backgroundColor:
             theme === 'light' ? LIGHT_DIVIDER : palette.border,
         });
+
+        const volumeColumn = screen.getByTestId('hero-volume-column');
+        expect(flattenedStyle(volumeColumn)).toMatchObject({
+          alignItems: 'center',
+          gap: 1,
+        });
+        expect(childTestIds(volumeColumn)).toEqual([
+          'hero-volume-delta',
+          'today-volume-label',
+        ]);
+        const volumeLabel = screen.getByTestId('today-volume-label');
+        expect(volumeLabel).toHaveTextContent(
+          SESSION_COMPLETE_COPY.volumeToday
+        );
+        expect(volumeLabel).not.toHaveTextContent(
+          SESSION_COMPLETE_COPY.volumeIncludesWarmups
+        );
+        expect(flattenedStyle(volumeLabel)).toMatchObject({
+          fontFamily: fontFamilies.regular,
+          fontSize: 13,
+          lineHeight: 18,
+          color: palette.inkSecondary,
+          textAlign: 'center',
+        });
+        expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
       }
     );
 
-    it('draws the 52x52 medallion with exact SVG plate geometry, colors, radii, and uppercase lift text', async () => {
+    it('draws the 76x76 medallion on an 80x80 viewBox with exact SVG plate geometry, colors, bottom anchor, and no lift label', async () => {
       const weightKg = 72.5;
       resetStore(bankedState({ completedSets: [workSet('squat', weightKg)] }));
       const screen = await renderScreen('light');
+      const medallion = MEDALLION_COLORS.light;
 
       const svg = screen.getByTestId('top-lift-medallion');
-      expect(Number(svg.props.width)).toBe(52);
-      expect(Number(svg.props.height)).toBe(52);
-      expect(Number(svg.props.vbWidth)).toBe(52);
-      expect(Number(svg.props.vbHeight)).toBe(52);
+      expect(Number(svg.props.width)).toBe(76);
+      expect(Number(svg.props.height)).toBe(76);
+      expect(Number(svg.props.vbWidth)).toBe(80);
+      expect(Number(svg.props.vbHeight)).toBe(80);
+      expect(collectTestIds(svg)).toEqual([
+        'top-lift-medallion',
+        'top-lift-medallion-rim',
+        'top-lift-medallion-notches',
+        'top-lift-medallion-laurel-left',
+        'top-lift-medallion-laurel-right',
+        'top-lift-medallion-leaves-left',
+        'top-lift-medallion-leaves-right',
+        'top-lift-medallion-anchor',
+        'top-lift-medallion-collar',
+        'top-lift-medallion-weight',
+        'top-lift-medallion-unit',
+      ]);
+      expect(screen.queryByTestId('top-lift-medallion-lift')).toBeNull();
+      expect(screen.queryByTestId('top-lift-medallion-ring')).toBeNull();
 
       const rim = screen.getByTestId('top-lift-medallion-rim');
-      expect(Number(rim.props.r)).toBe(24.5);
-      expect(Number(rim.props.cx)).toBe(26);
-      expect(Number(rim.props.cy)).toBe(26);
+      expect(Number(rim.props.cx)).toBe(40);
+      expect(Number(rim.props.cy)).toBe(40);
+      expect(Number(rim.props.r)).toBe(38);
       expect(resolvedColor(rim.props.fill)).toBe(
-        processColor(MEDALLION_COLORS.rimFill)
+        processColor(medallion.background)
       );
       expect(resolvedColor(rim.props.stroke)).toBe(
-        processColor(MEDALLION_COLORS.rim)
+        processColor(medallion.rim)
       );
-      expect(Number(rim.props.strokeWidth)).toBe(2.5);
+      expect(Number(rim.props.strokeWidth)).toBe(3);
 
       const notches = screen.getByTestId('top-lift-medallion-notches');
-      expect(Number(notches.props.r)).toBe(22.5);
+      expect(Number(notches.props.cx)).toBe(40);
+      expect(Number(notches.props.cy)).toBe(40);
+      expect(Number(notches.props.r)).toBe(34.5);
       expect(resolvedColor(notches.props.stroke)).toBe(
-        processColor(MEDALLION_COLORS.emerald)
+        processColor(medallion.accent)
       );
-      expect(Number(notches.props.strokeWidth)).toBe(1.2);
+      expect(Number(notches.props.strokeWidth)).toBe(1.5);
       expect(
         (notches.props.strokeDasharray as Array<string | number>).map(
           Number
         )
-      ).toEqual([2, 3]);
+      ).toEqual([2.5, 3.5]);
       expect(Number(notches.props.opacity)).toBe(0.35);
-
-      const ring = screen.getByTestId('top-lift-medallion-ring');
-      expect(Number(ring.props.r)).toBe(19);
-      expect([null, 'none']).toContain(ring.props.fill);
-      expect(resolvedColor(ring.props.stroke)).toBe(
-        processColor(MEDALLION_COLORS.emerald)
-      );
-      expect(Number(ring.props.strokeWidth)).toBe(1.8);
 
       const leftLaurel = screen.getByTestId(
         'top-lift-medallion-laurel-left'
       );
-      expect(leftLaurel.props.d).toBe('M 12 28 C 11 23, 13 18, 16 14');
+      expect(leftLaurel.props.d).toBe(
+        'M 28.5 65.8 A 28.2 28.2 0 0 1 21.1 19.0'
+      );
       expect([null, 'none']).toContain(leftLaurel.props.fill);
       expect(resolvedColor(leftLaurel.props.stroke)).toBe(
-        processColor(MEDALLION_COLORS.emerald)
+        processColor(medallion.accent)
       );
-      expect(Number(leftLaurel.props.strokeWidth)).toBe(1);
+      expect(Number(leftLaurel.props.strokeWidth)).toBe(1.3);
       expect(Number(leftLaurel.props.strokeLinecap)).toBe(1);
 
       const rightLaurel = screen.getByTestId(
         'top-lift-medallion-laurel-right'
       );
-      expect(rightLaurel.props.d).toBe('M 40 28 C 41 23, 39 18, 36 14');
-      expect(resolvedColor(rightLaurel.props.stroke)).toBe(
-        processColor(MEDALLION_COLORS.emerald)
+      expect(rightLaurel.props.d).toBe(
+        'M 51.5 65.8 A 28.2 28.2 0 0 0 58.9 19.0'
       );
+      expect([null, 'none']).toContain(rightLaurel.props.fill);
+      expect(resolvedColor(rightLaurel.props.stroke)).toBe(
+        processColor(medallion.accent)
+      );
+      expect(Number(rightLaurel.props.strokeWidth)).toBe(1.3);
       expect(Number(rightLaurel.props.strokeLinecap)).toBe(1);
 
       expect(
         screen.getByTestId('top-lift-medallion-leaves-left').props.d
-      ).toBe('M 12 24 L 10 22 M 12.5 20 L 10.5 18 M 13.5 16 L 12 14');
+      ).toBe(
+        'M 25.9 64.4 Q 22.4 63.9 20.8 67.5 Q 24.8 67.8 25.9 64.4 Z M 18.4 58.1 Q 21.5 56.4 20.6 52.5 Q 17.2 54.8 18.4 58.1 Z M 13.5 49.6 Q 11.2 47.0 7.6 48.7 Q 10.5 51.5 13.5 49.6 Z M 11.8 40.0 Q 15.3 40.7 17.1 37.1 Q 13.1 36.7 11.8 40.0 Z M 13.5 30.4 Q 13.5 26.8 9.5 25.8 Q 10.0 29.8 13.5 30.4 Z M 18.4 21.9 Q 20.6 24.7 24.3 23.0 Q 21.5 20.1 18.4 21.9 Z'
+      );
       expect(
         screen.getByTestId('top-lift-medallion-leaves-right').props.d
-      ).toBe('M 40 24 L 42 22 M 39.5 20 L 41.5 18 M 38.5 16 L 40 14');
+      ).toBe(
+        'M 54.1 64.4 Q 57.6 63.9 59.2 67.5 Q 55.2 67.8 54.1 64.4 Z M 61.6 58.1 Q 58.5 56.4 59.4 52.5 Q 62.8 54.8 61.6 58.1 Z M 66.5 49.6 Q 68.8 47.0 72.4 48.7 Q 69.5 51.5 66.5 49.6 Z M 68.2 40.0 Q 64.7 40.7 62.9 37.1 Q 66.9 36.7 68.2 40.0 Z M 66.5 30.4 Q 66.5 26.8 70.5 25.8 Q 70.0 29.8 66.5 30.4 Z M 61.6 21.9 Q 59.4 24.7 55.7 23.0 Q 58.5 20.1 61.6 21.9 Z'
+      );
       for (const testID of [
         'top-lift-medallion-leaves-left',
         'top-lift-medallion-leaves-right',
       ]) {
         const leaves = screen.getByTestId(testID);
-        expect(resolvedColor(leaves.props.stroke)).toBe(
-          processColor(MEDALLION_COLORS.emerald)
+        expect(resolvedColor(leaves.props.fill)).toBe(
+          processColor(medallion.accent)
         );
-        expect(Number(leaves.props.strokeWidth)).toBe(1);
-        expect(Number(leaves.props.strokeLinecap)).toBe(1);
       }
 
+      const anchor = screen.getByTestId('top-lift-medallion-anchor');
+      expect(Number(anchor.props.cx)).toBe(40);
+      expect(Number(anchor.props.cy)).toBe(66.2);
+      expect(Number(anchor.props.r)).toBe(1.5);
+      expect(resolvedColor(anchor.props.fill)).toBe(
+        processColor(medallion.accent)
+      );
+
       const collar = screen.getByTestId('top-lift-medallion-collar');
-      expect(Number(collar.props.r)).toBe(10.5);
+      expect(Number(collar.props.cx)).toBe(40);
+      expect(Number(collar.props.cy)).toBe(40);
+      expect(Number(collar.props.r)).toBe(19);
       expect(resolvedColor(collar.props.fill)).toBe(
-        processColor(MEDALLION_COLORS.collarFill)
+        processColor(medallion.collar)
       );
       expect(resolvedColor(collar.props.stroke)).toBe(
-        processColor(MEDALLION_COLORS.rim)
+        processColor(medallion.rim)
       );
-      expect(Number(collar.props.strokeWidth)).toBe(1);
+      expect(Number(collar.props.strokeWidth)).toBe(1.2);
 
       const weightLabel = screen.getByTestId('top-lift-medallion-weight');
       expect(nodeText(weightLabel)).toBe(formatWeightKg(weightKg));
@@ -690,13 +888,13 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         fontWeight: '800',
         textAnchor: 'middle',
       });
-      expect(Number(weightLabel.props.font.fontSize)).toBe(12);
-      expect(Number(weightLabel.props.font.letterSpacing)).toBe(-0.2);
+      expect(Number(weightLabel.props.font.fontSize)).toBe(13);
+      expect(Number(weightLabel.props.font.letterSpacing)).toBe(-0.3);
       expect(resolvedColor(weightLabel.props.fill)).toBe(
-        processColor(MEDALLION_COLORS.textFill)
+        processColor(medallion.ink)
       );
-      expect(firstNumber(weightLabel.props.x)).toBe(26);
-      expect(firstNumber(weightLabel.props.y)).toBe(24.5);
+      expect(firstNumber(weightLabel.props.x)).toBe(40);
+      expect(firstNumber(weightLabel.props.y)).toBe(38);
 
       const unitLabel = screen.getByTestId('top-lift-medallion-unit');
       expect(nodeText(unitLabel)).toBe(
@@ -707,32 +905,16 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         fontWeight: '700',
         textAnchor: 'middle',
       });
-      expect(Number(unitLabel.props.font.fontSize)).toBe(6.5);
+      expect(Number(unitLabel.props.font.fontSize)).toBe(7.5);
+      expect(Number(unitLabel.props.font.letterSpacing)).toBe(0.4);
       expect(resolvedColor(unitLabel.props.fill)).toBe(
-        processColor(MEDALLION_COLORS.textFill)
+        processColor(medallion.ink)
       );
-      expect(firstNumber(unitLabel.props.x)).toBe(26);
-      expect(firstNumber(unitLabel.props.y)).toBe(32.5);
-
-      const liftLabel = screen.getByTestId('top-lift-medallion-lift');
-      expect(nodeText(liftLabel)).toBe(
-        sentenceCaseLiftName('squat').toUpperCase()
-      );
-      expect(liftLabel.props.font).toMatchObject({
-        fontFamily: fontFamilies.bold,
-        fontWeight: '700',
-        textAnchor: 'middle',
-      });
-      expect(Number(liftLabel.props.font.fontSize)).toBe(5.5);
-      expect(Number(liftLabel.props.font.letterSpacing)).toBe(0.4);
-      expect(resolvedColor(liftLabel.props.fill)).toBe(
-        processColor(MEDALLION_COLORS.emerald)
-      );
-      expect(firstNumber(liftLabel.props.x)).toBe(26);
-      expect(firstNumber(liftLabel.props.y)).toBe(41.5);
+      expect(firstNumber(unitLabel.props.x)).toBe(40);
+      expect(firstNumber(unitLabel.props.y)).toBe(51.5);
     });
 
-    it('picks the highest working weight across lifts for the medallion and renders first-logged rows beside it', async () => {
+    it('picks the highest working weight across lifts for the medallion and renders first-logged PR rows beside it', async () => {
       const completedSets = [
         workSet('squat', 70),
         workSet('bench-press', 50),
@@ -744,9 +926,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
       expect(
         nodeText(screen.getByTestId('top-lift-medallion-weight'))
       ).toBe(formatWeightKg(70));
-      expect(
-        nodeText(screen.getByTestId('top-lift-medallion-lift'))
-      ).toBe(sentenceCaseLiftName('squat').toUpperCase());
+      expect(screen.queryByTestId('top-lift-medallion-lift')).toBeNull();
       expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
         SESSION_COMPLETE_COPY.newPrLabel
       );
@@ -766,13 +946,23 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         gap: 6,
       });
 
-      const expectedRows = buildHeroLiftRows(completedSets, 20);
+      const expectedRows = buildTodayWorkoutRows(completedSets, 20);
       expect(expectedRows.map((row) => row.liftId)).toEqual([
         'squat',
         'bench-press',
         'barbell-row',
       ]);
       for (const row of expectedRows) {
+        expect(row.isPersonalRecord).toBe(true);
+        const workWeightKg = row.workWeightKg;
+        expect(workWeightKg).not.toBeNull();
+        if (workWeightKg === null) {
+          throw new Error('Expected a work-set weight for a PR row');
+        }
+        expect(row.weightLabel).toBe(
+          `${formatWeightKg(workWeightKg)} ${HERO_SUMMARY_COPY.weightUnit}`
+        );
+        expect(`${row.summaryPrefix}${row.weightLabel}`).toBe(row.summary);
         const rowNode = screen.getByTestId(
           `hero-lift-row-${row.liftId}`
         );
@@ -780,11 +970,28 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'nowrap',
+          gap: 8,
         });
         expect(childTestIds(rowNode)).toEqual([
-          `hero-lift-name-${row.liftId}`,
+          `hero-lift-identity-${row.liftId}`,
           `hero-lift-summary-${row.liftId}`,
         ]);
+        const identity = screen.getByTestId(
+          `hero-lift-identity-${row.liftId}`
+        );
+        expect(flattenedStyle(identity)).toMatchObject({
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexShrink: 1,
+        });
+        expect(childTestIds(identity)).toEqual([
+          `hero-lift-name-${row.liftId}`,
+          `hero-lift-pr-pill-${row.liftId}`,
+        ]);
+        expect(
+          screen.getByTestId(`hero-lift-pr-text-${row.liftId}`)
+        ).toHaveTextContent(SESSION_COMPLETE_COPY.rowPrLabel);
         const name = screen.getByTestId(
           `hero-lift-name-${row.liftId}`
         );
@@ -793,79 +1000,559 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         );
         expect(name).toHaveTextContent(row.liftName);
         expect(summary).toHaveTextContent(row.summary);
+        expect(nodeText(summary)).toBe(row.summary);
         expect(name.props.numberOfLines).toBe(1);
         expect(summary.props.numberOfLines).toBe(1);
         expect(flattenedStyle(name)).toMatchObject({
           color: lightPalette.inkPrimary,
           fontFamily: fontFamilies.semibold,
+          fontSize: typography['body-md'].fontSize,
+          lineHeight: typography['body-md'].lineHeight,
         });
         expect(flattenedStyle(summary)).toMatchObject({
           color: lightPalette.inkPrimary,
           fontFamily: fontFamilies.semibold,
           textAlign: 'right',
           fontVariant: ['tabular-nums'],
+          fontSize: typography['body-md'].fontSize,
+          lineHeight: typography['body-md'].lineHeight,
         });
+        expect(
+          screen.queryByTestId(`hero-lift-weight-${row.liftId}`)
+        ).toBeNull();
       }
     });
 
-    it('vertically centers a single lift row beside the medallion and falls back to the heaviest warm-up as TOP LIFT with no work sets', async () => {
-      const completedSets = [
-        warmupSet('squat', 20, 5, 1),
-        warmupSet('squat', 40, 5, 2),
-        warmupSet('squat', 50, 3, 3),
-      ];
-      const previous = makeBankedSession(
-        'session-prev',
-        [workSet('squat', 100)],
-        { workoutId: 'B' }
-      );
-      resetStore(
-        bankedState({ completedSets, previousSessions: [previous] })
-      );
-      const screen = await renderScreen('dark');
+    it.each(VIEWPORT_CASES)(
+      'centers a single warm-up-only row, shows the WARM-UP pill, and keeps volume copy inline (%s theme, %ipx viewport)',
+      async (theme, viewportWidth, expectedTokenSize) => {
+        mockWindowWidth(viewportWidth);
+        const completedSets = [
+          warmupSet('squat', 20, 5, 1),
+          warmupSet('squat', 40, 5, 2),
+          warmupSet('squat', 50, 3, 3),
+        ];
+        const previous = makeBankedSession(
+          'session-prev',
+          [workSet('squat', 100)],
+          { workoutId: 'B' }
+        );
+        resetStore(
+          bankedState({ completedSets, previousSessions: [previous] })
+        );
+        const screen = await renderScreen(theme);
+        const palette = paletteFor(theme);
+        const narrow = viewportWidth <= 360;
 
-      expect(
-        flattenedStyle(screen.getByTestId('today-workout-upper'))
-      ).toMatchObject({
-        flexDirection: 'row',
-        alignItems: 'center',
-      });
-      const list = screen.getByTestId('hero-session-summary');
-      expect(flattenedStyle(list)).toMatchObject({
-        flex: 1,
-        justifyContent: 'center',
-        gap: 6,
-      });
-      expect(childTestIds(list)).toEqual(['hero-lift-row-squat']);
+        const upper = screen.getByTestId('today-workout-upper');
+        expect(flattenedStyle(upper)).toMatchObject({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: narrow ? 12 : 14,
+        });
+        const list = screen.getByTestId('hero-session-summary');
+        expect(flattenedStyle(list)).toMatchObject({
+          flex: 1,
+          justifyContent: 'center',
+          gap: 6,
+        });
+        expect(childTestIds(list)).toEqual(['hero-lift-row-squat']);
 
-      expect(
-        nodeText(screen.getByTestId('top-lift-medallion-weight'))
-      ).toBe(formatWeightKg(50));
-      expect(
-        nodeText(screen.getByTestId('top-lift-medallion-lift'))
-      ).toBe('SQUAT');
-      expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
-        SESSION_COMPLETE_COPY.topLiftLabel
-      );
-      expect(
-        screen.queryByText(SESSION_COMPLETE_COPY.newPrLabel)
-      ).toBeNull();
+        const svg = screen.getByTestId('top-lift-medallion');
+        expect(Number(svg.props.width)).toBe(expectedTokenSize);
+        expect(Number(svg.props.height)).toBe(expectedTokenSize);
+        expect(Number(svg.props.vbWidth)).toBe(80);
+        expect(Number(svg.props.vbHeight)).toBe(80);
+        expect(
+          nodeText(screen.getByTestId('top-lift-medallion-weight'))
+        ).toBe(formatWeightKg(50));
+        expect(screen.queryByTestId('top-lift-medallion-lift')).toBeNull();
+        expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+          SESSION_COMPLETE_COPY.warmupLabel
+        );
+        expect(
+          screen.queryByText(SESSION_COMPLETE_COPY.newPrLabel)
+        ).toBeNull();
+        expect(
+          screen.queryByText(SESSION_COMPLETE_COPY.topLiftLabel)
+        ).toBeNull();
 
-      const [warmupRow] = buildHeroLiftRows(completedSets, 20);
-      expect(
-        screen.getByTestId('hero-lift-name-squat')
-      ).toHaveTextContent(warmupRow.liftName);
-      const summary = screen.getByTestId('hero-lift-summary-squat');
-      expect(summary).toHaveTextContent(warmupRow.summary);
-      expect(summary).not.toHaveTextContent(
-        new RegExp(
-          escapeRegExp(HERO_SUMMARY_COPY.atSeparator.trim())
-        )
-      );
-      expect(
-        screen.getByTestId('hero-volume-warmup-note')
-      ).toHaveTextContent(SESSION_COMPLETE_COPY.volumeIncludesWarmups);
-    });
+        const rowNode = screen.getByTestId('hero-lift-row-squat');
+        expect(flattenedStyle(rowNode)).toMatchObject({
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: narrow ? 6 : 8,
+        });
+        expect(childTestIds(rowNode)).toEqual([
+          'hero-lift-identity-squat',
+          'hero-lift-summary-squat',
+        ]);
+        const identity = screen.getByTestId('hero-lift-identity-squat');
+        expect(childTestIds(identity)).toEqual(['hero-lift-name-squat']);
+        expect(screen.queryByTestId('hero-lift-pr-pill-squat')).toBeNull();
+        expect(screen.queryByTestId('hero-lift-weight-squat')).toBeNull();
+
+        const [warmupRow] = buildTodayWorkoutRows(completedSets, 20);
+        expect(warmupRow.isPersonalRecord).toBe(false);
+        expect(warmupRow.weightLabel).toBeNull();
+        const name = screen.getByTestId('hero-lift-name-squat');
+        expect(name).toHaveTextContent(warmupRow.liftName);
+        const summary = screen.getByTestId('hero-lift-summary-squat');
+        expect(summary).toHaveTextContent(warmupRow.summary);
+        expect(nodeText(summary)).toBe(warmupRow.summary);
+        expect(summary).not.toHaveTextContent(
+          new RegExp(escapeRegExp(HERO_SUMMARY_COPY.atSeparator.trim()))
+        );
+        expect(flattenedStyle(name)).toMatchObject({
+          color: palette.inkPrimary,
+          fontFamily: fontFamilies.semibold,
+          fontSize: narrow ? 13 : typography['body-md'].fontSize,
+          lineHeight: narrow ? 18 : typography['body-md'].lineHeight,
+        });
+        expect(flattenedStyle(summary)).toMatchObject({
+          color: palette.inkPrimary,
+          fontFamily: fontFamilies.semibold,
+          fontSize: narrow ? 13 : typography['body-md'].fontSize,
+          lineHeight: narrow ? 18 : typography['body-md'].lineHeight,
+        });
+
+        const volumeColumn = screen.getByTestId('hero-volume-column');
+        expect(flattenedStyle(volumeColumn)).toMatchObject({
+          alignItems: 'center',
+          gap: 1,
+        });
+        expect(childTestIds(volumeColumn)).toEqual([
+          'hero-volume-delta',
+          'today-volume-label',
+        ]);
+        const volumeLabel = screen.getByTestId('today-volume-label');
+        expect(volumeLabel).toHaveTextContent(
+          SESSION_COMPLETE_COPY.volumeTodayWithWarmups
+        );
+        expect(flattenedStyle(volumeLabel)).toMatchObject({
+          fontFamily: fontFamilies.regular,
+          fontSize: 13,
+          lineHeight: 18,
+          color: palette.inkSecondary,
+          textAlign: 'center',
+        });
+        expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
+      }
+    );
+
+    it.each(VIEWPORT_CASES)(
+      'renders a single-lift TOP LIFT with an emerald-tinted weight and no inline PR pill (%s theme, %ipx viewport)',
+      async (theme, viewportWidth, expectedTokenSize) => {
+        mockWindowWidth(viewportWidth);
+        const completedSets = [workSet('squat', 70)];
+        const previous = makeBankedSession(
+          'session-prev',
+          [workSet('squat', 70)],
+          { workoutId: 'B' }
+        );
+        resetStore(
+          bankedState({ completedSets, previousSessions: [previous] })
+        );
+        const screen = await renderScreen(theme);
+        const palette = paletteFor(theme);
+        const narrow = viewportWidth <= 360;
+
+        const svg = screen.getByTestId('top-lift-medallion');
+        expect(Number(svg.props.width)).toBe(expectedTokenSize);
+        expect(Number(svg.props.height)).toBe(expectedTokenSize);
+        expect(Number(svg.props.vbWidth)).toBe(80);
+        expect(Number(svg.props.vbHeight)).toBe(80);
+        expect(
+          nodeText(screen.getByTestId('top-lift-medallion-weight'))
+        ).toBe(formatWeightKg(70));
+        expect(screen.queryByTestId('top-lift-medallion-lift')).toBeNull();
+        expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+          SESSION_COMPLETE_COPY.topLiftLabel
+        );
+        expect(
+          screen.queryByText(SESSION_COMPLETE_COPY.newPrLabel)
+        ).toBeNull();
+        expect(
+          screen.queryByText(SESSION_COMPLETE_COPY.warmupLabel)
+        ).toBeNull();
+
+        const upper = screen.getByTestId('today-workout-upper');
+        expect(flattenedStyle(upper)).toMatchObject({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: narrow ? 12 : 14,
+        });
+        const rowNode = screen.getByTestId('hero-lift-row-squat');
+        expect(flattenedStyle(rowNode)).toMatchObject({
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: narrow ? 6 : 8,
+        });
+        expect(childTestIds(rowNode)).toEqual([
+          'hero-lift-identity-squat',
+          'hero-lift-summary-squat',
+        ]);
+        const identity = screen.getByTestId('hero-lift-identity-squat');
+        expect(flattenedStyle(identity)).toMatchObject({
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexShrink: 1,
+        });
+        expect(childTestIds(identity)).toEqual(['hero-lift-name-squat']);
+        expect(screen.queryByTestId('hero-lift-pr-pill-squat')).toBeNull();
+
+        const [expectedRow] = buildTodayWorkoutRows(
+          completedSets,
+          20,
+          [previous]
+        );
+        expect(expectedRow.isPersonalRecord).toBe(false);
+        expect(expectedRow.weightLabel).toBe(
+          `${formatWeightKg(70)} ${HERO_SUMMARY_COPY.weightUnit}`
+        );
+        const name = screen.getByTestId('hero-lift-name-squat');
+        const summary = screen.getByTestId('hero-lift-summary-squat');
+        expect(name).toHaveTextContent(expectedRow.liftName);
+        expect(summary).toHaveTextContent(expectedRow.summary);
+        expect(nodeText(summary)).toBe(expectedRow.summary);
+        expect(flattenedStyle(name)).toMatchObject({
+          color: palette.inkPrimary,
+          fontFamily: fontFamilies.semibold,
+          fontSize: narrow ? 13 : typography['body-md'].fontSize,
+          lineHeight: narrow ? 18 : typography['body-md'].lineHeight,
+        });
+        expect(flattenedStyle(summary)).toMatchObject({
+          color: palette.inkPrimary,
+          fontFamily: fontFamilies.semibold,
+          textAlign: 'right',
+          fontVariant: ['tabular-nums'],
+          fontSize: narrow ? 13 : typography['body-md'].fontSize,
+          lineHeight: narrow ? 18 : typography['body-md'].lineHeight,
+        });
+        const tintedWeight = screen.getByTestId('hero-lift-weight-squat');
+        expect(nodeText(tintedWeight)).toBe(expectedRow.weightLabel);
+        expect(flattenedStyle(tintedWeight)).toMatchObject({
+          color: TOP_LIFT_WEIGHT_TINT[theme],
+          fontFamily: fontFamilies.semibold,
+          fontWeight: '600',
+        });
+      }
+    );
+
+    it.each(VIEWPORT_CASES)(
+      'tints every tied TOP LIFT max weight and renders no inline PR pills (%s theme, %ipx viewport)',
+      async (theme, viewportWidth) => {
+        mockWindowWidth(viewportWidth);
+        const completedSets = [
+          workSet('bench-press', 20),
+          workSet('barbell-row', 20),
+        ];
+        const previous = makeBankedSession(
+          'session-prev',
+          [workSet('bench-press', 20), workSet('barbell-row', 20)],
+          { workoutId: 'B' }
+        );
+        resetStore(
+          bankedState({ completedSets, previousSessions: [previous] })
+        );
+        const screen = await renderScreen(theme);
+        const palette = paletteFor(theme);
+
+        expect(
+          nodeText(screen.getByTestId('top-lift-medallion-weight'))
+        ).toBe(formatWeightKg(20));
+        expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+          SESSION_COMPLETE_COPY.topLiftLabel
+        );
+        expect(
+          screen.queryByText(SESSION_COMPLETE_COPY.newPrLabel)
+        ).toBeNull();
+        expect(screen.queryAllByTestId(/hero-lift-pr-pill-/)).toHaveLength(0);
+
+        const expectedRows = buildTodayWorkoutRows(
+          completedSets,
+          20,
+          [previous]
+        );
+        expect(expectedRows.map((row) => row.liftId)).toEqual([
+          'bench-press',
+          'barbell-row',
+        ]);
+        for (const row of expectedRows) {
+          expect(row.isPersonalRecord).toBe(false);
+          expect(row.weightLabel).toBe(
+            `${formatWeightKg(20)} ${HERO_SUMMARY_COPY.weightUnit}`
+          );
+          const rowNode = screen.getByTestId(`hero-lift-row-${row.liftId}`);
+          expect(childTestIds(rowNode)).toEqual([
+            `hero-lift-identity-${row.liftId}`,
+            `hero-lift-summary-${row.liftId}`,
+          ]);
+          expect(
+            childTestIds(
+              screen.getByTestId(`hero-lift-identity-${row.liftId}`)
+            )
+          ).toEqual([`hero-lift-name-${row.liftId}`]);
+          const summary = screen.getByTestId(
+            `hero-lift-summary-${row.liftId}`
+          );
+          expect(summary).toHaveTextContent(row.summary);
+          expect(nodeText(summary)).toBe(row.summary);
+          expect(flattenedStyle(summary).color).toBe(palette.inkPrimary);
+          const tintedWeight = screen.getByTestId(
+            `hero-lift-weight-${row.liftId}`
+          );
+          expect(nodeText(tintedWeight)).toBe(row.weightLabel);
+          expect(flattenedStyle(tintedWeight)).toMatchObject({
+            color: TOP_LIFT_WEIGHT_TINT[theme],
+            fontFamily: fontFamilies.semibold,
+            fontWeight: '600',
+          });
+        }
+      }
+    );
+
+    it.each(['light', 'dark'] as const)(
+      'tints only the row matching the TOP LIFT weight in %s theme',
+      async (theme) => {
+        mockWindowWidth(390);
+        const completedSets = [
+          workSet('squat', 70),
+          workSet('bench-press', 30),
+        ];
+        const previous = makeBankedSession(
+          'session-prev',
+          [workSet('squat', 80), workSet('bench-press', 40)],
+          { workoutId: 'B' }
+        );
+        resetStore(
+          bankedState({ completedSets, previousSessions: [previous] })
+        );
+        const screen = await renderScreen(theme);
+        const palette = paletteFor(theme);
+
+        expect(
+          nodeText(screen.getByTestId('top-lift-medallion-weight'))
+        ).toBe(formatWeightKg(70));
+        expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+          SESSION_COMPLETE_COPY.topLiftLabel
+        );
+        expect(screen.getByTestId('hero-lift-weight-squat')).toHaveTextContent(
+          `${formatWeightKg(70)} ${HERO_SUMMARY_COPY.weightUnit}`
+        );
+        expect(
+          screen.queryByTestId('hero-lift-weight-bench-press')
+        ).toBeNull();
+        const expectedRows = buildTodayWorkoutRows(
+          completedSets,
+          20,
+          [previous]
+        );
+        const benchRow = expectedRows[1];
+        const benchSummary = screen.getByTestId(
+          'hero-lift-summary-bench-press'
+        );
+        expect(benchSummary).toHaveTextContent(benchRow.summary);
+        expect(nodeText(benchSummary)).toBe(benchRow.summary);
+        expect(flattenedStyle(benchSummary).color).toBe(palette.inkPrimary);
+      }
+    );
+
+    it.each(VIEWPORT_CASES)(
+      'awards NEW PR to the lighter PR lift while a heavier non-PR squat stays neutral (%s theme, %ipx viewport)',
+      async (theme, viewportWidth) => {
+        mockWindowWidth(viewportWidth);
+        const completedSets = [
+          workSet('squat', 70),
+          workSet('bench-press', 50),
+        ];
+        const previous = makeBankedSession(
+          'session-prev',
+          [workSet('squat', 70), workSet('bench-press', 45)],
+          { workoutId: 'B' }
+        );
+        resetStore(
+          bankedState({ completedSets, previousSessions: [previous] })
+        );
+        const screen = await renderScreen(theme);
+        const palette = paletteFor(theme);
+
+        expect(
+          nodeText(screen.getByTestId('top-lift-medallion-weight'))
+        ).toBe(formatWeightKg(50));
+        expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+          SESSION_COMPLETE_COPY.newPrLabel
+        );
+
+        const expectedRows = buildTodayWorkoutRows(
+          completedSets,
+          20,
+          [previous]
+        );
+        expect(
+          expectedRows.map(({ liftId, isPersonalRecord }) => ({
+            liftId,
+            isPersonalRecord,
+          }))
+        ).toEqual([
+          { liftId: 'squat', isPersonalRecord: false },
+          { liftId: 'bench-press', isPersonalRecord: true },
+        ]);
+
+        const squatIdentity = screen.getByTestId('hero-lift-identity-squat');
+        expect(childTestIds(squatIdentity)).toEqual(['hero-lift-name-squat']);
+        expect(screen.queryByTestId('hero-lift-pr-pill-squat')).toBeNull();
+        expect(screen.queryByTestId('hero-lift-weight-squat')).toBeNull();
+        const squatSummary = screen.getByTestId('hero-lift-summary-squat');
+        expect(squatSummary).toHaveTextContent(expectedRows[0].summary);
+        expect(nodeText(squatSummary)).toBe(expectedRows[0].summary);
+        expect(flattenedStyle(squatSummary).color).toBe(palette.inkPrimary);
+
+        const benchIdentity = screen.getByTestId(
+          'hero-lift-identity-bench-press'
+        );
+        expect(childTestIds(benchIdentity)).toEqual([
+          'hero-lift-name-bench-press',
+          'hero-lift-pr-pill-bench-press',
+        ]);
+        const benchPill = screen.getByTestId(
+          'hero-lift-pr-pill-bench-press'
+        );
+        expect(flattenedStyle(benchPill)).toMatchObject({
+          backgroundColor: ROW_PR_PILL_COLORS[theme].background,
+          borderColor: ROW_PR_PILL_COLORS[theme].border,
+          borderWidth: 1,
+          height: 15,
+          paddingHorizontal: 4.5,
+          borderRadius: 9999,
+          marginLeft: 5,
+          alignItems: 'center',
+          justifyContent: 'center',
+        });
+        const benchPillText = screen.getByTestId(
+          'hero-lift-pr-text-bench-press'
+        );
+        expect(benchPillText).toHaveTextContent(
+          SESSION_COMPLETE_COPY.rowPrLabel
+        );
+        expect(flattenedStyle(benchPillText)).toMatchObject({
+          color: ROW_PR_PILL_COLORS[theme].text,
+          fontFamily: fontFamilies.bold,
+          fontSize: 9,
+          lineHeight: 9,
+          fontWeight: '700',
+          letterSpacing: 0.4,
+          textTransform: 'uppercase',
+        });
+        const benchSummary = screen.getByTestId(
+          'hero-lift-summary-bench-press'
+        );
+        expect(benchSummary).toHaveTextContent(expectedRows[1].summary);
+        expect(nodeText(benchSummary)).toBe(expectedRows[1].summary);
+        expect(flattenedStyle(benchSummary).color).toBe(palette.inkPrimary);
+        expect(
+          screen.queryByTestId('hero-lift-weight-bench-press')
+        ).toBeNull();
+      }
+    );
+
+    it.each(VIEWPORT_CASES)(
+      'renders PR pills on multiple PR rows including a long overhead-press name with missed reps (%s theme, %ipx viewport)',
+      async (theme, viewportWidth, expectedTokenSize) => {
+        mockWindowWidth(viewportWidth);
+        const completedSets = [
+          workSet('squat', 60, 5, 1, 5),
+          workSet('overhead-press', 70, 5, 1, 5),
+          workSet('overhead-press', 70, 5, 2, 5),
+          workSet('overhead-press', 70, 4, 3, 5),
+          workSet('barbell-row', 40, 5, 1, 5),
+        ];
+        resetStore(bankedState({ completedSets }));
+        const screen = await renderScreen(theme);
+        const palette = paletteFor(theme);
+        const narrow = viewportWidth <= 360;
+        const expectedRows = buildTodayWorkoutRows(completedSets, 20, []);
+        expect(expectedRows.every((row) => row.isPersonalRecord)).toBe(true);
+
+        const svg = screen.getByTestId('top-lift-medallion');
+        expect(Number(svg.props.width)).toBe(expectedTokenSize);
+        expect(Number(svg.props.height)).toBe(expectedTokenSize);
+        expect(
+          nodeText(screen.getByTestId('top-lift-medallion-weight'))
+        ).toBe(formatWeightKg(70));
+        expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+          SESSION_COMPLETE_COPY.newPrLabel
+        );
+
+        const list = screen.getByTestId('hero-session-summary');
+        expect(childTestIds(list)).toEqual([
+          'hero-lift-row-squat',
+          'hero-lift-row-overhead-press',
+          'hero-lift-row-barbell-row',
+        ]);
+        const expectedTextStyle = {
+          color: palette.inkPrimary,
+          fontFamily: fontFamilies.semibold,
+          fontSize: narrow ? 13 : typography['body-md'].fontSize,
+          lineHeight: narrow ? 18 : typography['body-md'].lineHeight,
+        };
+        for (const row of expectedRows) {
+          const rowNode = screen.getByTestId(`hero-lift-row-${row.liftId}`);
+          expect(flattenedStyle(rowNode)).toMatchObject({
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: narrow ? 6 : 8,
+          });
+          expect(childTestIds(rowNode)).toEqual([
+            `hero-lift-identity-${row.liftId}`,
+            `hero-lift-summary-${row.liftId}`,
+          ]);
+          const identity = screen.getByTestId(
+            `hero-lift-identity-${row.liftId}`
+          );
+          expect(flattenedStyle(identity)).toMatchObject({
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexShrink: 1,
+          });
+          expect(childTestIds(identity)).toEqual([
+            `hero-lift-name-${row.liftId}`,
+            `hero-lift-pr-pill-${row.liftId}`,
+          ]);
+          const name = screen.getByTestId(`hero-lift-name-${row.liftId}`);
+          const summary = screen.getByTestId(
+            `hero-lift-summary-${row.liftId}`
+          );
+          expect(name).toHaveTextContent(row.liftName);
+          expect(name.props.numberOfLines).toBe(1);
+          expect(flattenedStyle(name)).toMatchObject(expectedTextStyle);
+          expect(summary).toHaveTextContent(row.summary);
+          expect(nodeText(summary)).toBe(row.summary);
+          expect(summary.props.numberOfLines).toBe(1);
+          expect(flattenedStyle(summary)).toMatchObject({
+            ...expectedTextStyle,
+            textAlign: 'right',
+            fontVariant: ['tabular-nums'],
+          });
+          expect(
+            screen.getByTestId(`hero-lift-pr-text-${row.liftId}`)
+          ).toHaveTextContent(SESSION_COMPLETE_COPY.rowPrLabel);
+          expect(
+            screen.queryByTestId(`hero-lift-weight-${row.liftId}`)
+          ).toBeNull();
+        }
+
+        const overheadRow = expectedRows[1];
+        const expectedOverheadSummary = `5${HERO_SUMMARY_COPY.repsSeparator}5${HERO_SUMMARY_COPY.repsSeparator}4${HERO_SUMMARY_COPY.atSeparator}${formatWeightKg(70)} ${HERO_SUMMARY_COPY.weightUnit}`;
+        expect(overheadRow.summary).toBe(expectedOverheadSummary);
+        expect(
+          screen.getByTestId('hero-lift-summary-overhead-press')
+        ).toHaveTextContent(expectedOverheadSummary);
+      }
+    );
 
     it.each([
       ['an equal', 70, SESSION_COMPLETE_COPY.topLiftLabel],
@@ -890,12 +1577,43 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         expect(
           nodeText(screen.getByTestId('top-lift-medallion-weight'))
         ).toBe(formatWeightKg(70));
-        expect(
-          nodeText(screen.getByTestId('top-lift-medallion-lift'))
-        ).toBe('SQUAT');
+        expect(screen.queryByTestId('top-lift-medallion-lift')).toBeNull();
         expect(
           screen.getByTestId('top-lift-pill-text')
         ).toHaveTextContent(expectedPill);
+
+        const isPersonalRecord =
+          expectedPill === SESSION_COMPLETE_COPY.newPrLabel;
+        const identity = screen.getByTestId('hero-lift-identity-squat');
+        const summary = screen.getByTestId('hero-lift-summary-squat');
+        if (isPersonalRecord) {
+          expect(childTestIds(identity)).toEqual([
+            'hero-lift-name-squat',
+            'hero-lift-pr-pill-squat',
+          ]);
+          expect(
+            screen.getByTestId('hero-lift-pr-text-squat')
+          ).toHaveTextContent(SESSION_COMPLETE_COPY.rowPrLabel);
+          expect(screen.queryByTestId('hero-lift-weight-squat')).toBeNull();
+          expect(flattenedStyle(summary).color).toBe(
+            lightPalette.inkPrimary
+          );
+        } else {
+          expect(childTestIds(identity)).toEqual(['hero-lift-name-squat']);
+          expect(screen.queryByTestId('hero-lift-pr-pill-squat')).toBeNull();
+          const weight = screen.getByTestId('hero-lift-weight-squat');
+          expect(nodeText(weight)).toBe(
+            `${formatWeightKg(70)} ${HERO_SUMMARY_COPY.weightUnit}`
+          );
+          expect(flattenedStyle(weight)).toMatchObject({
+            color: TOP_LIFT_WEIGHT_TINT.light,
+            fontFamily: fontFamilies.semibold,
+            fontWeight: '600',
+          });
+          expect(flattenedStyle(summary).color).toBe(
+            lightPalette.inkPrimary
+          );
+        }
       }
     );
 
@@ -923,6 +1641,14 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
       expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
         SESSION_COMPLETE_COPY.newPrLabel
       );
+      expect(screen.queryByTestId('top-lift-medallion-lift')).toBeNull();
+      expect(
+        childTestIds(screen.getByTestId('hero-lift-identity-squat'))
+      ).toEqual(['hero-lift-name-squat', 'hero-lift-pr-pill-squat']);
+      expect(
+        screen.getByTestId('hero-lift-pr-text-squat')
+      ).toHaveTextContent(SESSION_COMPLETE_COPY.rowPrLabel);
+      expect(screen.queryByTestId('hero-lift-weight-squat')).toBeNull();
     });
 
     it('ignores warm-up loads for top-lift and PR decisions while comparing against the previous work-set best', async () => {
@@ -945,20 +1671,38 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
       expect(
         nodeText(screen.getByTestId('top-lift-medallion-weight'))
       ).toBe(formatWeightKg(70));
-      expect(
-        nodeText(screen.getByTestId('top-lift-medallion-lift'))
-      ).toBe('SQUAT');
+      expect(screen.queryByTestId('top-lift-medallion-lift')).toBeNull();
       expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
         SESSION_COMPLETE_COPY.newPrLabel
       );
 
-      for (const row of buildHeroLiftRows(completedSets, 20)) {
+      const expectedRows = buildTodayWorkoutRows(
+        completedSets,
+        20,
+        [previous]
+      );
+      expect(expectedRows.every((row) => row.isPersonalRecord)).toBe(true);
+      for (const row of expectedRows) {
+        const identity = screen.getByTestId(
+          `hero-lift-identity-${row.liftId}`
+        );
+        expect(childTestIds(identity)).toEqual([
+          `hero-lift-name-${row.liftId}`,
+          `hero-lift-pr-pill-${row.liftId}`,
+        ]);
         expect(
-          screen.getByTestId(`hero-lift-name-${row.liftId}`)
-        ).toHaveTextContent(row.liftName);
+          screen.getByTestId(`hero-lift-pr-text-${row.liftId}`)
+        ).toHaveTextContent(SESSION_COMPLETE_COPY.rowPrLabel);
+        const name = screen.getByTestId(`hero-lift-name-${row.liftId}`);
+        const summary = screen.getByTestId(
+          `hero-lift-summary-${row.liftId}`
+        );
+        expect(name).toHaveTextContent(row.liftName);
+        expect(summary).toHaveTextContent(row.summary);
+        expect(nodeText(summary)).toBe(row.summary);
         expect(
-          screen.getByTestId(`hero-lift-summary-${row.liftId}`)
-        ).toHaveTextContent(row.summary);
+          screen.queryByTestId(`hero-lift-weight-${row.liftId}`)
+        ).toBeNull();
       }
       expect(
         screen.getByTestId('hero-lift-summary-squat')
@@ -993,12 +1737,15 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           formatSessionCompletePill(BATTERY_META.half.label, 'B')
         )
       ).toBeTruthy();
-      expect(
-        flattenedStyle(screen.getByTestId('hero-volume-column'))
-      ).toMatchObject({
+      const volumeColumn = screen.getByTestId('hero-volume-column');
+      expect(flattenedStyle(volumeColumn)).toMatchObject({
         alignItems: 'center',
-        gap: 2,
+        gap: 1,
       });
+      expect(childTestIds(volumeColumn)).toEqual([
+        'hero-volume-delta',
+        'today-volume-label',
+      ]);
 
       const volumeDelta = screen.getByTestId('hero-volume-delta');
       expect(volumeDelta).toHaveTextContent(formatVolumeDeltaKg(1920));
@@ -1014,24 +1761,17 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
 
       const volumeLabel = screen.getByTestId('today-volume-label');
       expect(volumeLabel).toHaveTextContent(
-        SESSION_COMPLETE_COPY.volumeToday
+        SESSION_COMPLETE_COPY.volumeTodayWithWarmups
       );
       expect(flattenedStyle(volumeLabel)).toMatchObject({
+        fontFamily: fontFamilies.regular,
         fontSize: 13,
         lineHeight: 18,
         textAlign: 'center',
         color: lightPalette.inkSecondary,
       });
-
-      const warmupNote = screen.getByTestId('hero-volume-warmup-note');
-      expect(warmupNote).toHaveTextContent(
-        SESSION_COMPLETE_COPY.volumeIncludesWarmups
-      );
-      expect(flattenedStyle(warmupNote)).toMatchObject({
-        textAlign: 'center',
-        color: lightPalette.inkMuted,
-        fontSize: typography.caption.fontSize,
-      });
+      expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
+      expect(screen.getAllByTestId('today-volume-label')).toHaveLength(1);
       expect(
         flattenedStyle(screen.getByTestId('today-workout-divider'))
       ).toMatchObject({
@@ -1050,7 +1790,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
       }
     });
 
-    it('omits the warm-up volume note when warm-up sets logged zero reps', async () => {
+    it('uses the plain today volume label when warm-up sets logged zero reps', async () => {
       const completedSets = [
         warmupSet('squat', 20, 0, 1),
         workSet('squat', 70, 5, 1),
@@ -1059,19 +1799,87 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
       resetStore(bankedState({ completedSets }));
       const screen = await renderScreen('light');
 
+      expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
       expect(
-        screen.queryByTestId('hero-volume-warmup-note')
-      ).toBeNull();
-      expect(
-        screen.queryByText(SESSION_COMPLETE_COPY.volumeIncludesWarmups)
+        screen.queryByText(
+          new RegExp(SESSION_COMPLETE_COPY.volumeIncludesWarmups)
+        )
       ).toBeNull();
       expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
         formatVolumeDeltaKg(350)
       );
-      expect(
-        screen.getByTestId('today-volume-label')
-      ).toHaveTextContent(SESSION_COMPLETE_COPY.volumeToday);
+      const volumeLabel = screen.getByTestId('today-volume-label');
+      expect(volumeLabel).toHaveTextContent(SESSION_COMPLETE_COPY.volumeToday);
+      expect(volumeLabel).not.toHaveTextContent(
+        SESSION_COMPLETE_COPY.volumeIncludesWarmups
+      );
+      expect(flattenedStyle(volumeLabel)).toMatchObject({
+        fontFamily: fontFamilies.regular,
+        fontSize: 13,
+        lineHeight: 18,
+        color: lightPalette.inkSecondary,
+        textAlign: 'center',
+      });
+      const volumeColumn = screen.getByTestId('hero-volume-column');
+      expect(childTestIds(volumeColumn)).toEqual([
+        'hero-volume-delta',
+        'today-volume-label',
+      ]);
     });
+
+    it.each(RESPONSIVE_WEIGHT_CASES)(
+      'auto-sizes the medallion weight for %s kg in %s theme at %ipx viewport (%ipx token)',
+      async (
+        weightKg,
+        theme,
+        viewportWidth,
+        expectedTokenSize,
+        expectedFontSize,
+        expectedY
+      ) => {
+        mockWindowWidth(viewportWidth);
+        resetStore(
+          bankedState({ completedSets: [workSet('squat', weightKg)] })
+        );
+        const screen = await renderScreen(theme);
+        const medallion = MEDALLION_COLORS[theme];
+
+        const svg = screen.getByTestId('top-lift-medallion');
+        expect(Number(svg.props.width)).toBe(expectedTokenSize);
+        expect(Number(svg.props.height)).toBe(expectedTokenSize);
+        expect(Number(svg.props.vbWidth)).toBe(80);
+        expect(Number(svg.props.vbHeight)).toBe(80);
+
+        const weightLabel = screen.getByTestId('top-lift-medallion-weight');
+        expect(nodeText(weightLabel)).toBe(formatWeightKg(weightKg));
+        expect(weightLabel.props.font).toMatchObject({
+          fontFamily: fontFamilies.extrabold,
+          fontWeight: '800',
+          textAnchor: 'middle',
+        });
+        expect(Number(weightLabel.props.font.fontSize)).toBe(
+          expectedFontSize
+        );
+        expect(Number(weightLabel.props.font.letterSpacing)).toBe(-0.3);
+        expect(resolvedColor(weightLabel.props.fill)).toBe(
+          processColor(medallion.ink)
+        );
+        expect(firstNumber(weightLabel.props.x)).toBe(40);
+        expect(firstNumber(weightLabel.props.y)).toBe(expectedY);
+        expect(firstNumber(weightLabel.props.y)).toBeGreaterThan(40 - 19);
+        expect(firstNumber(weightLabel.props.y)).toBeLessThan(40 + 19);
+        expect(screen.queryByTestId('top-lift-medallion-lift')).toBeNull();
+        expect(screen.queryByTestId('top-lift-medallion-ring')).toBeNull();
+
+        const unitLabel = screen.getByTestId('top-lift-medallion-unit');
+        expect(nodeText(unitLabel)).toBe(
+          HERO_SUMMARY_COPY.weightUnit.toUpperCase()
+        );
+        expect(Number(unitLabel.props.font.fontSize)).toBe(7.5);
+        expect(firstNumber(unitLabel.props.x)).toBe(40);
+        expect(firstNumber(unitLabel.props.y)).toBe(51.5);
+      }
+    );
   });
 
   describe('Lifetime vault card', () => {

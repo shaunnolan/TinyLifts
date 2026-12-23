@@ -401,9 +401,15 @@ describe('Neutral missed-rep logging flow', () => {
     expect(getByTestId('hero-volume-delta')).toHaveTextContent(
       formatVolumeDeltaKg(850)
     );
-    expect(getByTestId('hero-volume-warmup-note')).toHaveTextContent(
-      SESSION_COMPLETE_COPY.volumeIncludesWarmups
+    expect(getByTestId('today-volume-label')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeTodayWithWarmups
     );
+    expect(queryByTestId('hero-volume-warmup-note')).toBeNull();
+    expect(getByTestId('hero-lift-pr-pill-squat')).toBeTruthy();
+    expect(getByTestId('hero-lift-pr-text-squat')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.rowPrLabel
+    );
+    expect(queryByTestId('hero-lift-weight-squat')).toBeNull();
     expect(getByTestId('affirmation-text')).toHaveTextContent(
       formatVaultMissedRepAffirmation({ reps: 4, targetReps: 5 })
     );
@@ -475,6 +481,12 @@ describe('Neutral missed-rep logging flow', () => {
     expect(screen.getByTestId('hero-session-summary')).not.toHaveTextContent(
       /\d\/\d/
     );
+    const volumeLabel = screen.getByTestId('today-volume-label');
+    expect(volumeLabel).toHaveTextContent(SESSION_COMPLETE_COPY.volumeToday);
+    expect(volumeLabel).not.toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeIncludesWarmups,
+      { exact: false }
+    );
     expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
       formatVolumeDeltaKg(60)
@@ -544,9 +556,10 @@ describe('Neutral missed-rep logging flow', () => {
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
       formatVolumeDeltaKg(1280)
     );
-    expect(screen.getByTestId('hero-volume-warmup-note')).toHaveTextContent(
-      SESSION_COMPLETE_COPY.volumeIncludesWarmups
+    expect(screen.getByTestId('today-volume-label')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeTodayWithWarmups
     );
+    expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
     expect(screen.getByTestId('affirmation-text')).toHaveTextContent(
       formatVaultMissedRepAffirmation({ reps: 4, targetReps: 5 })
     );
@@ -604,6 +617,15 @@ describe('Neutral missed-rep logging flow', () => {
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
     expect(screen.getByTestId('deload-message-squat')).toBeTruthy();
     expect(screen.getByText(DELOAD_MESSAGE)).toBeTruthy();
+    expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.topLiftLabel
+    );
+    const tintedWeight = screen.getByTestId('hero-lift-weight-squat');
+    expect(tintedWeight).toHaveTextContent(
+      `${formatWeightKg(70)} ${HERO_SUMMARY_COPY.weightUnit}`
+    );
+    expect(flattenedStyle(tintedWeight).fontWeight).toBe('600');
+    expect(screen.queryByTestId('hero-lift-pr-pill-squat')).toBeNull();
     expect(
       screen.getByText(formatDeloadWeightChange('Squat', 70, 62.5))
     ).toBeTruthy();

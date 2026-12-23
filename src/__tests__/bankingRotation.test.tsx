@@ -171,9 +171,16 @@ describe('Bank today routing and workout rotation', () => {
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
       formatVolumeDeltaKg(100)
     );
-    expect(screen.getByTestId('hero-volume-warmup-note')).toHaveTextContent(
-      SESSION_COMPLETE_COPY.volumeIncludesWarmups
+    expect(screen.getByTestId('today-volume-label')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeTodayWithWarmups
     );
+    expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
+    expect(screen.queryByTestId('top-lift-medallion-lift')).toBeNull();
+    expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.warmupLabel
+    );
+    expect(screen.queryByTestId('hero-lift-pr-pill-squat')).toBeNull();
+    expect(screen.queryByTestId('hero-lift-weight-squat')).toBeNull();
     expect(
       DOPAMINE_SNACKS.some((quote) => screen.queryByText(quote) !== null)
     ).toBe(true);
