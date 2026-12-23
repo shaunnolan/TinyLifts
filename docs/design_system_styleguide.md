@@ -218,7 +218,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
     * **Right column:** `{totalSessions.toLocaleString()}` (`24px` Bold, `Primary Ink`, `tabular-nums`) above `Session` / `Sessions` (`13px`, `Secondary Ink`, singular/pluralized).
   * **Strict Additive Rule:** Never render streaks, overdue days, missed workouts, or calendar grids.
 * **Subtle Payoff Motion:** Gentle card settle/slide-in (`~320ms`, `easeOutExpo`) echoing a deposit slotting into place; no confetti or particle bursts.
-* **Forward Momentum Bridge (Compact Single-Line):** Separate compact quiet neutral card (`#F8FAFC` light / `#1B232C` dark fill, `1px` `#DDE3E8` / `#26303B` border, `8px` radius, `10px 12px` padding) with a small muted bookmark icon on the left—no nested sub-cards or carried-forward effort boxes:
+* **Forward Momentum Bridge (Compact Single-Line):** Separate compact quiet neutral card (`#F8FAFC` light / `#1B232C` dark fill, `1px` `#DDE3E8` / `#26303B` border, `8px` radius, `10px 12px` padding) with a small muted bookmark icon on the left, vertically centered to Line 1—no nested sub-cards or carried-forward effort boxes:
   * Line 1 (`13px` semibold, `Primary Ink`, single line, no wrap or orphaned `20 kg)` at `360px`; shrink-to-fit allowed): `Next up: Workout B • Squat — Empty bar (5 × 20 kg)` (compact `{reps} × {barWeight} kg` form).
   * Line 2 (`11px`, `#56606B` / `Secondary Ink`): `Your spot is saved.`
 * **Reflection Section (Optional 2-Tap Logging):**

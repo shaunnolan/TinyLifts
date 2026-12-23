@@ -2105,13 +2105,13 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         const bookmark = screen.getByTestId('bookmark-icon');
         expect(flattenedStyle(bookmark)).toMatchObject({
           width: 12,
-          height: 15,
+          height: 18,
           alignItems: 'center',
           justifyContent: 'center',
         });
         expect(flattenedStyle(bookmark.parent!)).toMatchObject({
           flexDirection: 'row',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           gap: 8,
         });
         const bookmarkSvg = bookmark.queryAll(

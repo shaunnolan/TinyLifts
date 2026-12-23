@@ -75,12 +75,13 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 8,
   },
   bookmarkIcon: {
     width: 12,
-    height: 15,
+    // Match the 18px Next up line box so the icon centers on the first line.
+    height: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
