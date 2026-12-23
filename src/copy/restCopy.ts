@@ -17,7 +17,9 @@ export const REST_SKIP_LABEL = 'Skip rest';
 export const DELTA_PREVIEW_CAPTION = 'Delta preview';
 
 export const BREATHER_COPY =
-  'Catch your breath and load up for Work set 1.';
+  'Load up now, then catch your breath.';
+export const BREATHER_CTA_LABEL = 'Loaded — start Work set 1';
+/** Legacy breather button label kept for backward compatibility. */
 export const BREATHER_SKIP_LABEL = 'Skip to set';
 
 export type CueMode = 'sound-and-haptics' | 'haptics-only' | 'off';

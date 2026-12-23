@@ -1,38 +1,69 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { processColor, StyleSheet, Vibration } from 'react-native';
+import * as ExpoAudio from 'expo-audio';
+import {
+  act,
+  fireEvent,
+  render,
+  within,
+} from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import {
+  BREATHER_CTA_LABEL,
   BREATHER_DURATION_MS,
   formatBreatherTime,
+  getBreatherProgress,
   getBreatherRemainingMs,
   isBreatherComplete,
 } from '../breather/breatherTimer';
+import { DELTA_ARROW_ADD_COLOR } from '../components/BarbellSleeve';
 import {
   formatActiveSetPill,
+  formatAddPerSide,
+  formatBreatherStatusLabel,
+  formatBreatherTargetLine,
   formatDeltaInstruction,
   formatKeepCurrentWeightInstruction,
+  formatKeepOnBar,
   formatSetPrescription,
   NEXT_CHANGE_PREFIX,
 } from '../copy/format';
-import { BREATHER_COPY, BREATHER_SKIP_LABEL } from '../copy/restCopy';
-import { expandPlanSets, generateSessionPlan } from '../program/programEngine';
+import {
+  BREATHER_COPY,
+  BREATHER_SKIP_LABEL,
+  DELTA_PREVIEW_CAPTION,
+  REST_EXTEND_LABEL,
+  REST_SKIP_LABEL,
+} from '../copy/restCopy';
+import { formatWeightKg } from '../copy/weight';
+import {
+  expandPlanSets,
+  generateSessionPlan,
+} from '../program/programEngine';
+import { REST_MISSED_REP_HEADLINE } from '../program/progression';
 import { buildBreatherDeltaPreview } from '../rest/deltaPreview';
 import { usePreferencesStore } from '../store/preferencesStore';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
-import { lightPalette } from '../theme/tokens';
+import {
+  darkPalette,
+  fontFamilies,
+  lightPalette,
+} from '../theme/tokens';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 44, left: 0, right: 0, bottom: 34 },
 };
 
-async function renderScreen() {
+const baseTime = Date.parse('2026-01-01T00:00:00.000Z');
+const createAudioPlayerMock = ExpoAudio.createAudioPlayer as jest.Mock;
+
+async function renderScreen(theme: 'light' | 'dark' = 'light') {
   return render(
     <SafeAreaProvider initialMetrics={initialMetrics}>
-      <ThemeProvider initialPreference="light">
+      <ThemeProvider initialPreference={theme}>
         <EmptyBarSmokeScreen />
       </ThemeProvider>
     </SafeAreaProvider>
@@ -49,6 +80,7 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     liftWeights: {},
     sessionsBanked: 0,
     completedSets: [],
+    lastSetFeedback: null,
     breatherEndsAt: null,
     restEndsAt: null,
     restDurationMs: 0,
@@ -59,30 +91,205 @@ function resetStore(overrides: Record<string, unknown> = {}) {
   });
 }
 
+function completedLowSquatWarmups() {
+  const plan = generateSessionPlan('stronglifts-5x5', 'A', 'low');
+  return expandPlanSets(plan)
+    .filter((set) => set.role === 'warmup')
+    .map((set) => ({
+      liftId: set.liftId,
+      role: set.role,
+      ordinal: set.ordinal,
+      reps: set.reps,
+      targetReps: set.reps,
+      targetWeightKg: set.weightKg,
+    }));
+}
+
+function flattenedStyle(node: { props: { style?: unknown } }) {
+  return StyleSheet.flatten(node.props.style as never);
+}
+
+function resolvedColor(value: unknown): unknown {
+  if (typeof value === 'object' && value !== null && 'payload' in value) {
+    return (value as { payload: unknown }).payload;
+  }
+  return value;
+}
+
+function childTestID(children: ReadonlyArray<unknown>, index: number) {
+  const child = children[index];
+  if (!child || typeof child === 'string') {
+    return undefined;
+  }
+  return (child as { props?: { testID?: string } }).props?.testID;
+}
+
+function textContent(node: { props?: Record<string, any> }): string {
+  const children = node.props?.children;
+  if (typeof children === 'string' || typeof children === 'number') {
+    return String(children);
+  }
+  if (Array.isArray(children)) {
+    return children.join('');
+  }
+  if (children && typeof children === 'object' && 'props' in children) {
+    return textContent(children as { props?: Record<string, any> });
+  }
+  return '';
+}
+
 const workSetOne = {
   role: 'work' as const,
   ordinal: 1,
   totalInRole: 1,
 };
 
+const workSetOneOfThree = {
+  role: 'work' as const,
+  ordinal: 1,
+  totalInRole: 3,
+};
+
+const workSetTwoOfThree = {
+  role: 'work' as const,
+  ordinal: 2,
+  totalInRole: 3,
+};
+
+function expectSettledWorkSetSleeve(
+  screen: Pick<Awaited<ReturnType<typeof render>>, 'getByTestId'>,
+  expectedPlatesPerSideKg: readonly number[]
+) {
+  const sleeve = screen.getByTestId('active-barbell-sleeve');
+  const sleeveQueries = within(sleeve);
+  expect(
+    sleeveQueries.getByTestId('sleeve-instruction').props.children
+  ).toBe(formatKeepOnBar(expectedPlatesPerSideKg));
+  expect(sleeveQueries.queryByTestId('delta-badges')).toBeNull();
+  expect(sleeveQueries.queryByTestId('delta-add-arrow')).toBeNull();
+  expect(sleeveQueries.queryByTestId('delta-remove-arrow')).toBeNull();
+  expect(sleeveQueries.queryAllByTestId(/^plate-group-add-/)).toHaveLength(0);
+  expect(sleeveQueries.queryAllByTestId(/^plate-group-remove-/)).toHaveLength(0);
+  expectedPlatesPerSideKg.forEach((plateKg, index) => {
+    expect(
+      sleeveQueries.getByTestId(`plate-group-keep-${index}`)
+    ).toBeTruthy();
+    expect(
+      textContent(sleeveQueries.getByTestId(`plate-label-keep-${index}`))
+    ).toBe(formatWeightKg(plateKg));
+    expect(
+      Number(sleeveQueries.getByTestId(`plate-rect-keep-${index}`).props.opacity)
+    ).toBe(1);
+  });
+}
+
 describe('Pre-work set breather', () => {
+  let vibrateSpy: jest.SpyInstance;
+
   beforeEach(() => {
     resetStore();
     usePreferencesStore.setState({ preworkBreatherEnabled: true });
     jest.clearAllMocks();
+    vibrateSpy = jest
+      .spyOn(Vibration, 'vibrate')
+      .mockImplementation(() => {});
   });
 
-  it('uses a 60-second countdown and time helpers', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('uses a 60-second zero-padded countdown and progress helpers', () => {
     expect(BREATHER_DURATION_MS).toBe(60_000);
-    expect(formatBreatherTime(60_000)).toBe('1:00');
-    expect(formatBreatherTime(30_000)).toBe('0:30');
+    expect(formatBreatherTime(60_000)).toBe('01:00');
+    expect(formatBreatherTime(59_000)).toBe('00:59');
+    expect(formatBreatherTime(30_000)).toBe('00:30');
+    expect(formatBreatherTime(0)).toBe('00:00');
     expect(getBreatherRemainingMs(60_000, 15_000)).toBe(45_000);
+    expect(getBreatherProgress(60_000, 60_000)).toBe(1);
+    expect(getBreatherProgress(30_000, 60_000)).toBe(0.5);
+    expect(getBreatherProgress(0, 60_000)).toBe(0);
+    expect(getBreatherProgress(70_000, 60_000)).toBe(1);
+    expect(getBreatherProgress(-5_000, 60_000)).toBe(0);
     expect(isBreatherComplete(0)).toBe(true);
   });
 
-  it('appears after the final warm-up with 1:00 countdown and solver delta preview', async () => {
+  it.each(['light', 'dark'] as const)(
+    'renders a calm neutral card, primary-ink timer, and shrinking progress bar in %s theme',
+    async (theme) => {
+      jest.useFakeTimers();
+      jest.setSystemTime(baseTime);
+      resetStore({
+        phase: 'breather',
+        completedSets: completedLowSquatWarmups(),
+        loadedPlatesPerSideKg: [20],
+        breatherEndsAt: baseTime + BREATHER_DURATION_MS,
+      });
+
+      const palette = theme === 'light' ? lightPalette : darkPalette;
+      const screen = await renderScreen(theme);
+      const { getByTestId, getByText } = screen;
+
+      const cardStyle = flattenedStyle(getByTestId('breather-card'));
+      expect(cardStyle.backgroundColor).toBe(palette.card);
+      expect(cardStyle.borderColor).toBe(palette.border);
+      expect(cardStyle.borderWidth).toBe(1);
+      expect(cardStyle.borderRadius).toBe(12);
+      expect(cardStyle.backgroundColor).not.toBe(palette.warningTint);
+      expect(cardStyle.borderColor).not.toBe(palette.warningBorder);
+
+      const countdown = getByTestId('breather-countdown');
+      expect(countdown.props.children).toBe('01:00');
+      const countdownStyle = flattenedStyle(countdown);
+      expect(countdownStyle.color).toBe(palette.inkPrimary);
+      expect(countdownStyle.color).not.toBe(palette.warningInk);
+      expect(countdownStyle.fontFamily).toBe(fontFamilies.bold);
+      expect(countdownStyle.fontSize).toBe(44);
+      expect(countdownStyle.fontVariant).toEqual(['tabular-nums']);
+
+      const bodyChildren = getByTestId('breather-card-body').children;
+      expect(childTestID(bodyChildren, 0)).toBe('breather-countdown');
+      expect(childTestID(bodyChildren, 1)).toBe('breather-progress-track');
+
+      const trackStyle = flattenedStyle(
+        getByTestId('breather-progress-track')
+      );
+      expect(trackStyle.height).toBe(8);
+      expect(trackStyle.borderRadius).toBe(4);
+      expect(trackStyle.backgroundColor).toBe(palette.border);
+      const fillStyle = flattenedStyle(getByTestId('breather-progress-bar'));
+      expect(fillStyle.height).toBe('100%');
+      expect(fillStyle.borderRadius).toBe(4);
+      expect(fillStyle.backgroundColor).toBe(palette.accentPrimary);
+      expect(fillStyle.width).toBe('100%');
+
+      await act(async () => {
+        jest.advanceTimersByTime(1_000);
+      });
+      expect(getByTestId('breather-countdown').props.children).toBe('00:59');
+      expect(
+        flattenedStyle(getByTestId('breather-progress-bar')).width
+      ).toBe(`${Math.round((59_000 / BREATHER_DURATION_MS) * 100)}%`);
+
+      const pillStyle = flattenedStyle(getByTestId('breather-context-pill'));
+      expect(pillStyle.backgroundColor).toBe(palette.card);
+      expect(pillStyle.borderColor).toBe(palette.border);
+      expect(getByText(formatBreatherStatusLabel('Squat'))).toBeTruthy();
+      expect(getByTestId('cue-mode-toggle')).toBeTruthy();
+
+      screen.unmount();
+    }
+  );
+
+  it('loads up with a live 60 → 70 kg barbell delta and hands Work set 1 over as a settled bar', async () => {
     const screen = await renderScreen();
-    const { getByTestId, getByText, queryByText } = screen;
+    const {
+      getByTestId,
+      getByText,
+      queryByTestId,
+      queryByText,
+    } = screen;
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
 
@@ -98,29 +305,129 @@ describe('Pre-work set breather', () => {
     }
 
     expect(useSessionStore.getState().phase).toBe('breather');
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([20]);
     expect(getByTestId('breather-screen')).toBeTruthy();
-    expect(getByTestId('breather-countdown').props.children).toBe('1:00');
-    expect(getByText(BREATHER_COPY)).toBeTruthy();
-    expect(getByText(BREATHER_SKIP_LABEL)).toBeTruthy();
-    expect(getByTestId('breather-card')).toBeTruthy();
-    expect(
-      StyleSheet.flatten(getByTestId('breather-card').props.style)
-        .backgroundColor
-    ).toBe(lightPalette.warningTint);
-
-    const deltaInstruction = getByTestId('breather-delta-instruction');
-    const keepFallback = formatKeepCurrentWeightInstruction(warmupCount + 1);
-    expect(String(deltaInstruction.props.children)).toContain(
-      NEXT_CHANGE_PREFIX
+    expect(getByTestId('breather-countdown').props.children).toBe(
+      formatBreatherTime(BREATHER_DURATION_MS)
     );
-    expect(String(deltaInstruction.props.children)).not.toContain(keepFallback);
-    expect(queryByText(keepFallback)).toBeNull();
+    expect(getByText(BREATHER_COPY)).toBeTruthy();
+    expect(getByText(formatBreatherTargetLine(5, 70))).toBeTruthy();
+    expect(queryByText(DELTA_PREVIEW_CAPTION)).toBeNull();
+    expect(queryByText(new RegExp(NEXT_CHANGE_PREFIX.trim()))).toBeNull();
+    expect(queryByTestId('breather-delta-instruction')).toBeNull();
+    expect(queryByText(BREATHER_SKIP_LABEL)).toBeNull();
+    expect(
+      within(getByTestId('breather-card-body')).queryAllByRole('button')
+    ).toHaveLength(0);
 
-    await fireEvent.press(getByTestId('breather-skip-button'));
+    const deltaPreview = within(getByTestId('breather-delta-preview'));
+    const sleeve = deltaPreview.getByTestId('breather-barbell-sleeve');
+    const sleeveQueries = within(sleeve);
+    expect(sleeveQueries.getByTestId('plate-group-keep-0')).toBeTruthy();
+    expect(textContent(sleeveQueries.getByTestId('plate-label-keep-0'))).toBe(
+      formatWeightKg(20)
+    );
+    expect(sleeveQueries.getByTestId('plate-group-add-1')).toBeTruthy();
+    expect(textContent(sleeveQueries.getByTestId('plate-label-add-1'))).toBe(
+      formatWeightKg(5)
+    );
+    expect(sleeveQueries.queryByTestId('plate-group-remove-1')).toBeNull();
+    expect(sleeveQueries.getByTestId('delta-badge-add')).toHaveTextContent(
+      formatAddPerSide(5)
+    );
+    expect(sleeveQueries.queryByTestId('delta-badge-remove')).toBeNull();
+    const arrowShaft = sleeveQueries.getByTestId('delta-add-arrow-shaft');
+    expect(resolvedColor(arrowShaft.props.stroke)).toBe(
+      processColor(DELTA_ARROW_ADD_COLOR)
+    );
+    expect(sleeveQueries.queryByTestId('delta-remove-arrow')).toBeNull();
+    expect(sleeveQueries.queryByTestId('sleeve-instruction')).toBeNull();
+    expect(sleeveQueries.queryByTestId('sleeve-note')).toBeNull();
+
+    const scroll = within(getByTestId('breather-screen-scroll'));
+    expect(scroll.queryByTestId('breather-skip-button')).toBeNull();
+    const cta = getByTestId('breather-skip-button');
+    expect(getByText(BREATHER_CTA_LABEL)).toBeTruthy();
+    const ctaStyle = flattenedStyle(cta);
+    expect(ctaStyle.backgroundColor).toBe(lightPalette.accentPrimary);
+    expect(ctaStyle.borderRadius).toBe(8);
+    expect(ctaStyle.minHeight).toBe(52);
+    const ctaLabelStyle = flattenedStyle(getByText(BREATHER_CTA_LABEL));
+    expect(ctaLabelStyle.fontFamily).toBe(fontFamilies.semibold);
+    expect(ctaLabelStyle.fontSize).toBe(16);
+    expect(ctaLabelStyle.color).toBe(lightPalette.inkOnAccent);
+
+    await fireEvent.press(cta);
+
     expect(useSessionStore.getState().phase).toBe('active');
+    expect(useSessionStore.getState().breatherEndsAt).toBeNull();
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([20, 5]);
     expect(getByTestId('active-set-screen')).toBeTruthy();
     expect(getByText(formatActiveSetPill('Squat', workSetOne))).toBeTruthy();
     expect(getByText(formatSetPrescription(5, 70))).toBeTruthy();
+
+    expectSettledWorkSetSleeve(screen, [20, 5]);
+
+    await fireEvent.press(getByTestId('done-reps-button'));
+    expect(getByTestId('banked-screen')).toBeTruthy();
+  });
+
+  it('renders Work set 1 after the breather as a settled bar matching Work set 2 of 3', async () => {
+    resetStore({ battery: 'half' });
+    const screen = await renderScreen();
+    const { getByTestId, getByText } = screen;
+
+    await fireEvent.press(getByTestId('start-empty-bar-button'));
+    const plan = generateSessionPlan('stronglifts-5x5', 'A', 'half');
+    const warmupCount = expandPlanSets(plan).filter(
+      (set) => set.role === 'warmup'
+    ).length;
+    for (let index = 0; index < warmupCount; index += 1) {
+      await fireEvent.press(getByTestId('done-reps-button'));
+    }
+
+    expect(useSessionStore.getState().phase).toBe('breather');
+    await fireEvent.press(getByTestId('breather-skip-button'));
+
+    expect(useSessionStore.getState().phase).toBe('active');
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([20, 5]);
+    expect(
+      getByText(formatActiveSetPill('Squat', workSetOneOfThree))
+    ).toBeTruthy();
+    expectSettledWorkSetSleeve(screen, [20, 5]);
+
+    await fireEvent.press(getByTestId('done-reps-button'));
+    expect(useSessionStore.getState().phase).toBe('rest');
+    await act(async () => {
+      useSessionStore.getState().finishRest();
+    });
+
+    expect(useSessionStore.getState().phase).toBe('active');
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([20, 5]);
+    expect(
+      getByText(formatActiveSetPill('Squat', workSetTwoOfThree))
+    ).toBeTruthy();
+    expectSettledWorkSetSleeve(screen, [20, 5]);
+  });
+
+  it('computes the target plate plan from the loaded stack for the breather', () => {
+    const preview = buildBreatherDeltaPreview({
+      upcomingSet: {
+        liftName: 'Squat',
+        role: 'work',
+        ordinal: 1,
+        totalInRole: 1,
+        reps: 5,
+      },
+      setNumber: 5,
+      currentWeightKg: 60,
+      nextWeightKg: 70,
+      currentPlatesPerSideKg: [20],
+    });
+    expect(preview.targetPlan.currentPlatesPerSideKg).toEqual([20]);
+    expect(preview.targetPlan.targetPlatesPerSideKg).toEqual([20, 5]);
+    expect(preview.targetPlan.addPerSideKg).toBe(5);
+    expect(preview.targetPlan.removePerSideKg).toBe(0);
   });
 
   it('never falls back to Keep current weight in a breather delta preview', () => {
@@ -144,19 +451,82 @@ describe('Pre-work set breather', () => {
     expect(preview.instruction).not.toBe(formatKeepCurrentWeightInstruction(5));
   });
 
-  it('goes straight to Work set 1 when working weight equals the bar weight', async () => {
+  it('expires silently into Work set 1 with the committed stack and no cue, extras, or missed-rep banner', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(baseTime);
+    resetStore({
+      phase: 'breather',
+      completedSets: completedLowSquatWarmups(),
+      loadedPlatesPerSideKg: [20],
+      breatherEndsAt: baseTime + BREATHER_DURATION_MS,
+      lastSetFeedback: {
+        liftId: 'squat',
+        liftName: 'Squat',
+        role: 'work',
+        actualReps: 3,
+        targetReps: 5,
+        message: REST_MISSED_REP_HEADLINE,
+      },
+    });
+
+    const screen = await renderScreen();
+    const { getByTestId, getByText, queryByTestId, queryByText } = screen;
+
+    expect(getByTestId('breather-screen')).toBeTruthy();
+    expect(queryByText(REST_EXTEND_LABEL)).toBeNull();
+    expect(queryByText(REST_SKIP_LABEL)).toBeNull();
+    expect(queryByTestId('rest-snack-card')).toBeNull();
+    expect(queryByTestId('rest-snack')).toBeNull();
+    expect(queryByTestId('rest-missed-rep-notice')).toBeNull();
+    expect(queryByTestId('single-cue-alert')).toBeNull();
+
+    // Cross the suppressed T-minus 30s mark: no cue, alert, or vibration.
+    await act(async () => {
+      jest.advanceTimersByTime(30_250);
+    });
+    expect(useSessionStore.getState().phase).toBe('breather');
+    expect(queryByTestId('single-cue-alert')).toBeNull();
+    expect(vibrateSpy).not.toHaveBeenCalled();
+    expect(createAudioPlayerMock).not.toHaveBeenCalled();
+
+    // Expire the timer: silently land on Work set 1 with its stack committed.
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+
+    expect(useSessionStore.getState().phase).toBe('active');
+    expect(useSessionStore.getState().breatherEndsAt).toBeNull();
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([20, 5]);
+    expect(getByTestId('active-set-screen')).toBeTruthy();
+    expect(getByText(formatActiveSetPill('Squat', workSetOne))).toBeTruthy();
+    expect(queryByTestId('rest-missed-rep-notice')).toBeNull();
+    expect(queryByTestId('single-cue-alert')).toBeNull();
+    expectSettledWorkSetSleeve(screen, [20, 5]);
+    expect(vibrateSpy).not.toHaveBeenCalled();
+    expect(createAudioPlayerMock).not.toHaveBeenCalled();
+
+    screen.unmount();
+  });
+
+  it('goes straight to an empty unchanged Work set 1 when working weight equals the bar weight', async () => {
     resetStore({ battery: 'low', liftWeights: { squat: 20 } });
     const screen = await renderScreen();
+    const { getByTestId, getByText, queryByTestId } = screen;
 
-    await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
-    expect(
-      screen.getByText(formatActiveSetPill('Squat', workSetOne))
-    ).toBeTruthy();
-    expect(screen.getByText(formatSetPrescription(5, 20))).toBeTruthy();
-    expect(screen.queryByTestId('breather-screen')).toBeNull();
+    await fireEvent.press(getByTestId('start-empty-bar-button'));
+    expect(useSessionStore.getState().phase).toBe('active');
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([]);
+    expect(queryByTestId('breather-screen')).toBeNull();
+    expect(getByText(formatActiveSetPill('Squat', workSetOne))).toBeTruthy();
+    expect(getByText(formatSetPrescription(5, 20))).toBeTruthy();
+    expect(queryByTestId('active-barbell-sleeve')).toBeNull();
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
+    expect(queryByTestId('delta-badges')).toBeNull();
+    expect(queryByTestId('delta-add-arrow')).toBeNull();
+    expect(queryByTestId('delta-remove-arrow')).toBeNull();
 
-    await fireEvent.press(screen.getByTestId('done-reps-button'));
-    expect(screen.getByTestId('banked-screen')).toBeTruthy();
+    await fireEvent.press(getByTestId('done-reps-button'));
+    expect(getByTestId('banked-screen')).toBeTruthy();
   });
 
   it('falls back to the standard rest timer when the breather preference is disabled', async () => {

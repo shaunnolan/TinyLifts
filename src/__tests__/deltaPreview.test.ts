@@ -48,6 +48,8 @@ describe('Delta Preview', () => {
     expect(preview.addPerSideKg).toBe(2.5);
     expect(preview.removePerSideKg).toBe(0);
     expect(preview.targetWeightKg).toBe(25);
+    expect(preview.targetPlan.currentPlatesPerSideKg).toEqual([]);
+    expect(preview.targetPlan.targetPlatesPerSideKg).toEqual([2.5]);
   });
 
   it('computes a removal per-side change with the LIFO solver', () => {

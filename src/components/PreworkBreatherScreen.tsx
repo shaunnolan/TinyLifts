@@ -1,20 +1,18 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Easing, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
 import {
   formatBreatherStatusLabel,
+  formatBreatherTargetLine,
   formatBreatherTimerAccessibilityLabel,
 } from '../copy/format';
+import { BREATHER_COPY, BREATHER_CTA_LABEL } from '../copy/restCopy';
 import {
-  BREATHER_COPY,
-  BREATHER_SKIP_LABEL,
-  DELTA_PREVIEW_CAPTION,
-} from '../copy/restCopy';
-import {
+  BREATHER_DURATION_MS,
   formatBreatherTime,
+  getBreatherProgress,
   getBreatherRemainingMs,
   isBreatherComplete,
 } from '../breather/breatherTimer';
-import { useReducedMotion } from '../hooks/useReducedMotion';
 import { getCurrentPlannedSet } from '../program/programEngine';
 import { buildBreatherDeltaPreview } from '../rest/deltaPreview';
 import {
@@ -23,25 +21,25 @@ import {
   useSessionStore,
 } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
-import { fontFamilies, radii, spacing } from '../theme/tokens';
+import { fontFamilies } from '../theme/tokens';
+import { BarbellSleeve } from './BarbellSleeve';
 import { CueModeToggle } from './CueModeToggle';
 import {
   AppText,
+  PrimaryButton,
   ScreenContainer,
-  SecondaryButton,
   StatusPill,
+  SurfaceCard,
 } from './ui';
 
 const TICK_INTERVAL_MS = 250;
-const PULSE_HALF_CYCLE_MS = 1200;
 
 /**
- * Soft amber/gold Pre-Work Set Breather shown once between the final warm-up
- * set and Work Set 1. Timestamp-based so backgrounding never drifts.
+ * Calm Pre-Work Set Breather shown once between the final warm-up set and
+ * Work Set 1. Timestamp-based so backgrounding never drifts.
  */
 export function PreworkBreatherScreen() {
   const { colors } = useTheme();
-  const reduceMotion = useReducedMotion();
   const {
     phase,
     programId,
@@ -53,10 +51,8 @@ export function PreworkBreatherScreen() {
     loadedPlatesPerSideKg,
     breatherEndsAt,
     finishBreather,
-    skipBreather,
   } = useSessionStore();
   const [now, setNow] = useState(() => Date.now());
-  const pulse = useRef(new Animated.Value(0)).current;
 
   const plan = useMemo(
     () => selectSessionPlan({ programId, workoutId, battery }),
@@ -67,7 +63,7 @@ export function PreworkBreatherScreen() {
     [plan, completedSets, liftWeights]
   );
 
-  const deltaPreview = useMemo(() => {
+  const breatherData = useMemo(() => {
     if (!upcomingSet) {
       return null;
     }
@@ -75,13 +71,16 @@ export function PreworkBreatherScreen() {
     const currentWeightKg =
       lastCompleted?.targetWeightKg ?? targetWeightKg;
     const nextWeightKg = selectSetWeightKg({ liftWeights }, upcomingSet);
-    return buildBreatherDeltaPreview({
-      upcomingSet,
-      setNumber: completedSets.length + 1,
-      currentWeightKg,
+    return {
       nextWeightKg,
-      currentPlatesPerSideKg: loadedPlatesPerSideKg,
-    });
+      deltaPreview: buildBreatherDeltaPreview({
+        upcomingSet,
+        setNumber: completedSets.length + 1,
+        currentWeightKg,
+        nextWeightKg,
+        currentPlatesPerSideKg: loadedPlatesPerSideKg,
+      }),
+    };
   }, [
     upcomingSet,
     completedSets,
@@ -113,35 +112,10 @@ export function PreworkBreatherScreen() {
     setNow(Date.now());
   }, [breatherEndsAt]);
 
-  useEffect(() => {
-    if (reduceMotion !== false) {
-      pulse.stopAnimation();
-      pulse.setValue(0);
-      return;
-    }
-    const animation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 1,
-          duration: PULSE_HALF_CYCLE_MS,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 0,
-          duration: PULSE_HALF_CYCLE_MS,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    animation.start();
-    return () => animation.stop();
-  }, [pulse, reduceMotion]);
-
   const remainingMs = breatherEndsAt
     ? getBreatherRemainingMs(breatherEndsAt, now)
     : 0;
+  const progress = getBreatherProgress(remainingMs, BREATHER_DURATION_MS);
 
   useEffect(() => {
     if (phase !== 'breather' || !breatherEndsAt) {
@@ -153,23 +127,28 @@ export function PreworkBreatherScreen() {
     }
   }, [phase, breatherEndsAt, remainingMs, finishBreather]);
 
-  if (phase !== 'breather' || !breatherEndsAt || !upcomingSet || !deltaPreview) {
+  if (
+    phase !== 'breather' ||
+    !breatherEndsAt ||
+    !upcomingSet ||
+    !breatherData
+  ) {
     return null;
   }
 
   const countdownLabel = formatBreatherTime(remainingMs);
-  const pulseStyle =
-    reduceMotion === false
-      ? {
-          opacity: pulse.interpolate({
-            inputRange: [0, 1],
-            outputRange: [0.94, 1],
-          }),
-        }
-      : { opacity: 1 };
 
   return (
-    <ScreenContainer testID="breather-screen">
+    <ScreenContainer
+      testID="breather-screen"
+      footer={
+        <PrimaryButton
+          testID="breather-skip-button"
+          label={BREATHER_CTA_LABEL}
+          onPress={finishBreather}
+        />
+      }
+    >
       <View style={styles.topRow}>
         <StatusPill
           testID="breather-context-pill"
@@ -178,17 +157,7 @@ export function PreworkBreatherScreen() {
         <CueModeToggle />
       </View>
 
-      <Animated.View
-        testID="breather-card"
-        style={[
-          styles.card,
-          {
-            backgroundColor: colors.warningTint,
-            borderColor: colors.warningBorder,
-          },
-          pulseStyle,
-        ]}
-      >
+      <SurfaceCard testID="breather-card">
         <View testID="breather-card-body" style={styles.cardBody}>
           <AppText
             testID="breather-countdown"
@@ -197,10 +166,28 @@ export function PreworkBreatherScreen() {
             accessibilityLabel={formatBreatherTimerAccessibilityLabel(
               countdownLabel
             )}
-            style={[styles.countdown, { color: colors.warningInk }]}
+            style={styles.countdown}
           >
             {countdownLabel}
           </AppText>
+          <View
+            testID="breather-progress-track"
+            style={[
+              styles.progressTrack,
+              { backgroundColor: colors.border },
+            ]}
+          >
+            <View
+              testID="breather-progress-bar"
+              style={[
+                styles.progressFill,
+                {
+                  backgroundColor: colors.accentPrimary,
+                  width: `${Math.round(progress * 100)}%`,
+                },
+              ]}
+            />
+          </View>
           <AppText
             testID="breather-copy"
             variant="body-md"
@@ -209,34 +196,27 @@ export function PreworkBreatherScreen() {
           >
             {BREATHER_COPY}
           </AppText>
+          <AppText
+            testID="breather-target-line"
+            variant="body-sm"
+            color="secondary"
+            tabular
+            style={styles.copy}
+          >
+            {formatBreatherTargetLine(
+              upcomingSet.reps,
+              breatherData.nextWeightKg
+            )}
+          </AppText>
           <View testID="breather-delta-preview" style={styles.deltaBlock}>
-            <AppText variant="caption" color="secondary">
-              {DELTA_PREVIEW_CAPTION}
-            </AppText>
-            <AppText
-              testID="breather-delta-instruction"
-              variant="body-md"
-              color="primary"
-              accessibilityLabel={deltaPreview.accessibilityLabel}
-              style={styles.copy}
-            >
-              {deltaPreview.instruction}
-            </AppText>
-            {deltaPreview.roundedNote ? (
-              <AppText variant="caption" color="muted">
-                {deltaPreview.roundedNote}
-              </AppText>
-            ) : null}
-          </View>
-          <View style={styles.actions}>
-            <SecondaryButton
-              testID="breather-skip-button"
-              label={BREATHER_SKIP_LABEL}
-              onPress={skipBreather}
+            <BarbellSleeve
+              testID="breather-barbell-sleeve"
+              plan={breatherData.deltaPreview.targetPlan}
+              showSubline={false}
             />
           </View>
         </View>
-      </Animated.View>
+      </SurfaceCard>
     </ScreenContainer>
   );
 }
@@ -248,28 +228,29 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  card: {
-    borderWidth: 1.5,
-    borderRadius: radii.card,
-    padding: spacing.cardPadding,
-  },
   cardBody: {
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 6,
+    gap: 10,
+    paddingVertical: 4,
   },
   countdown: {
     fontFamily: fontFamilies.bold,
+  },
+  progressTrack: {
+    width: '100%',
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 4,
   },
   copy: {
     textAlign: 'center',
   },
   deltaBlock: {
-    alignItems: 'center',
-    gap: 4,
-  },
-  actions: {
     width: '100%',
-    marginTop: 2,
+    alignItems: 'center',
   },
 });

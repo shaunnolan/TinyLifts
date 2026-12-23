@@ -294,6 +294,13 @@ export function formatBreatherStatusLabel(liftName: string): string {
   return `Breather • Next: ${liftName}`;
 }
 
+export function formatBreatherTargetLine(
+  reps: number,
+  weightKg: number
+): string {
+  return `Work set 1 • ${formatRepsWeight(reps, weightKg)}`;
+}
+
 export function formatBreatherTimerAccessibilityLabel(
   formattedTime: string
 ): string {

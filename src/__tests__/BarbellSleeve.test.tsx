@@ -53,7 +53,7 @@ import { fontFamilies } from '../theme/tokens';
 async function renderSleeve(
   plan: ReturnType<typeof solvePlateLoading>,
   theme: 'light' | 'dark' = 'light',
-  props: { reduceMotion?: boolean } = {}
+  props: { reduceMotion?: boolean; showSubline?: boolean } = {}
 ) {
   return render(
     <ThemeProvider initialPreference={theme}>
@@ -1121,6 +1121,22 @@ describe('BarbellSleeve', () => {
     });
     expect(screen.queryByTestId('delta-badge-add')).toBeNull();
     expect(screen.queryByTestId('delta-badge-remove')).toBeNull();
+    expect(screen.queryByTestId('sleeve-instruction')).toBeNull();
+  });
+
+  it('can suppress the helper line while keeping delta pills and arrows', async () => {
+    const partialAdd = solvePlateLoading({
+      targetWeightKg: 70,
+      currentPlatesPerSideKg: [20],
+    });
+    const screen = await renderSleeve(partialAdd, 'light', {
+      reduceMotion: true,
+      showSubline: false,
+    });
+    expect(screen.getByTestId('delta-badge-add')).toHaveTextContent(
+      formatAddPerSide(5)
+    );
+    expect(screen.getByTestId('delta-add-arrow')).toBeTruthy();
     expect(screen.queryByTestId('sleeve-instruction')).toBeNull();
   });
 
