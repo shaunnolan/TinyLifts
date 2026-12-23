@@ -7,6 +7,7 @@ export const SESSION_COMPLETE_COPY = {
   cta: 'Done',
   vaultLockedBadge: `${CHECKMARK} Vault locked`,
   volumeToday: 'Volume today',
+  volumeIncludesWarmups: 'incl. warm-ups',
   nextSessionCaption: 'Next session',
   forwardMomentumSubtext: 'Your spot is saved.',
   effortQuestion: 'How did it feel today?',
