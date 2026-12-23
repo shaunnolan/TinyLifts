@@ -340,6 +340,93 @@ export function buildHeroLiftRows(
   }));
 }
 
+export interface TopLiftSummary {
+  liftId: LiftId;
+  /** Sentence case, e.g. "Squat", "Overhead press". */
+  liftName: string;
+  /** Effective weight for display in the medallion. */
+  weightKg: number;
+  isPersonalRecord: boolean;
+}
+
+function pickHeaviestSet(
+  sets: readonly CompletedSetRecord[],
+  targetWeightKg: number
+): { set: CompletedSetRecord; weightKg: number } {
+  let bestSet = sets[0];
+  let bestWeightKg = effectiveSetWeightKg(bestSet, targetWeightKg);
+  for (let index = 1; index < sets.length; index += 1) {
+    const candidate = sets[index];
+    const candidateWeightKg = effectiveSetWeightKg(candidate, targetWeightKg);
+    if (candidateWeightKg > bestWeightKg + 1e-9) {
+      bestSet = candidate;
+      bestWeightKg = candidateWeightKg;
+    }
+  }
+  return { set: bestSet, weightKg: bestWeightKg };
+}
+
+/**
+ * Medallion top-lift summary for the session. Work sets take priority; a
+ * warm-up-only early exit falls back to the heaviest logged set without a PR
+ * flag. For work-set sessions, PR status compares the top work weight for its
+ * lift against the best previous work set for that same lift (warm-ups ignored).
+ */
+export function buildTopLiftSummary(
+  completedSets: readonly CompletedSetRecord[],
+  targetWeightKg: number = DEFAULT_BAR_WEIGHT_KG,
+  previousSessions: readonly BankedSessionLog[] = []
+): TopLiftSummary | null {
+  if (completedSets.length === 0) {
+    return null;
+  }
+
+  const workSets = completedSets.filter((set) => set.role === 'work');
+  if (workSets.length === 0) {
+    const topSet = pickHeaviestSet(completedSets, targetWeightKg);
+    return {
+      liftId: topSet.set.liftId,
+      liftName: sentenceCaseLiftName(topSet.set.liftId),
+      weightKg: topSet.weightKg,
+      isPersonalRecord: false,
+    };
+  }
+
+  const topWorkSet = pickHeaviestSet(workSets, targetWeightKg);
+  let previousBestWeightKg: number | null = null;
+  for (const session of previousSessions) {
+    for (const previousSet of session.completedSets) {
+      if (
+        previousSet.role !== 'work' ||
+        previousSet.liftId !== topWorkSet.set.liftId
+      ) {
+        continue;
+      }
+      const previousWeightKg = effectiveSetWeightKg(
+        previousSet,
+        targetWeightKg
+      );
+      if (
+        previousBestWeightKg === null ||
+        previousWeightKg > previousBestWeightKg
+      ) {
+        previousBestWeightKg = previousWeightKg;
+      }
+    }
+  }
+
+  const isPersonalRecord =
+    previousBestWeightKg === null ||
+    topWorkSet.weightKg > previousBestWeightKg + 1e-9;
+
+  return {
+    liftId: topWorkSet.set.liftId,
+    liftName: sentenceCaseLiftName(topWorkSet.set.liftId),
+    weightKg: topWorkSet.weightKg,
+    isPersonalRecord,
+  };
+}
+
 /**
  * Legacy single-string hero summary kept for compatibility. The Screen 5 card
  * renders `buildHeroLiftRows` as stacked two-column rows instead.

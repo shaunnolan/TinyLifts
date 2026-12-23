@@ -1,5 +1,8 @@
 import {
+  formatLocalizedNumber,
   formatNextUpLabel,
+  formatVolumeDeltaKg,
+  formatWeightKgLabel,
   sentenceCaseLiftName,
 } from '../copy/format';
 import {
@@ -14,8 +17,10 @@ import {
   pickDopamineSnack,
 } from '../ledger/dopamineSnacks';
 import {
+  BankedSessionLog,
   buildHeroLiftRows,
   buildNextUp,
+  buildTopLiftSummary,
   computeBankedKg,
   effectiveSetWeightKg,
   formatCarryoverSummary,
@@ -451,6 +456,232 @@ describe('Lifetime ledger math', () => {
     expect(formatCarryoverSummary(null, 'Smooth session')).toBe(
       `${CARRYOVER_COPY.prefix} ${CARRYOVER_COPY.quote}Smooth session${CARRYOVER_COPY.quote}`
     );
+  });
+});
+
+describe('Localized number and compact bridge formatting', () => {
+  it('formats numbers with en-US thousands separators and preserves decimals', () => {
+    expect(formatLocalizedNumber(1920)).toBe('1,920');
+    expect(formatLocalizedNumber(1234567.5)).toBe('1,234,567.5');
+    expect(formatLocalizedNumber(72.5)).toBe('72.5');
+    expect(formatLocalizedNumber(0)).toBe('0');
+  });
+
+  it('formats volume deltas and lifetime weights with thousands commas', () => {
+    expect(formatVolumeDeltaKg(1920)).toBe('+1,920 kg');
+    expect(formatVolumeDeltaKg(100)).toBe('+100 kg');
+    expect(formatWeightKgLabel(1920)).toBe('1,920 kg');
+    expect(formatWeightKgLabel(72.5)).toBe('72.5 kg');
+  });
+
+  it('builds the compact next-up bridge label with reps × weight', () => {
+    const reps = 5;
+    const label = formatNextUpLabel({
+      workoutId: 'B',
+      liftName: 'Squat',
+      reps,
+      weightKg: 20,
+    });
+    expect(label).toContain('Workout B');
+    expect(label).toContain('Squat');
+    expect(label).toContain(`(${reps} × ${formatWeightKg(20)} kg)`);
+    expect(label).toContain('— Empty bar');
+    expect(label).not.toContain('reps');
+    expect(label.match(/•/g)).toHaveLength(1);
+    expect(buildNextUp('stronglifts-5x5', 'A').label).toBe(label);
+  });
+});
+
+describe('Top lift medallion summary', () => {
+  function bankedSession(
+    completedSets: CompletedSetRecord[],
+    id = 'previous-session'
+  ): BankedSessionLog {
+    return {
+      id,
+      programId: 'stronglifts-5x5',
+      workoutId: 'A',
+      battery: 'full',
+      completedSets,
+      addedKg: 0,
+      effort: null,
+      note: '',
+      safeBonus: false,
+      nextUpWorkoutId: 'B',
+      nextUpLabel: '',
+      bankedAt: '2026-01-01T00:00:00.000Z',
+    };
+  }
+
+  it('returns null when no sets were logged', () => {
+    expect(buildTopLiftSummary([], 20)).toBeNull();
+  });
+
+  it('picks the heaviest work set across a multi-lift session', () => {
+    const summary = buildTopLiftSummary(
+      [
+        set('warmup', 5, 1, 20),
+        set('work', 5, 1, 50, 'bench-press'),
+        set('work', 5, 1, 70, 'squat'),
+        set('work', 5, 1, 60, 'barbell-row'),
+      ],
+      20
+    );
+    expect(summary).toEqual({
+      liftId: 'squat',
+      liftName: sentenceCaseLiftName('squat'),
+      weightKg: 70,
+      isPersonalRecord: true,
+    });
+  });
+
+  it('uses sentence-case lift names for multi-word lifts', () => {
+    const summary = buildTopLiftSummary(
+      [
+        set('work', 5, 1, 20, 'squat'),
+        set('work', 5, 1, 45, 'overhead-press'),
+      ],
+      20
+    );
+    expect(summary).toEqual({
+      liftId: 'overhead-press',
+      liftName: 'Overhead press',
+      weightKg: 45,
+      isPersonalRecord: true,
+    });
+  });
+
+  it('ignores warm-up weights when choosing the top lift', () => {
+    const summary = buildTopLiftSummary(
+      [
+        set('warmup', 5, 1, 90),
+        set('work', 5, 1, 70),
+        set('work', 5, 1, 50, 'overhead-press'),
+      ],
+      20
+    );
+    expect(summary).toEqual({
+      liftId: 'squat',
+      liftName: sentenceCaseLiftName('squat'),
+      weightKg: 70,
+      isPersonalRecord: true,
+    });
+  });
+
+  it('breaks top-lift ties in favor of the first logged set', () => {
+    const summary = buildTopLiftSummary(
+      [
+        set('work', 5, 1, 60, 'bench-press'),
+        set('work', 5, 1, 60, 'barbell-row'),
+      ],
+      20
+    );
+    expect(summary).toEqual({
+      liftId: 'bench-press',
+      liftName: sentenceCaseLiftName('bench-press'),
+      weightKg: 60,
+      isPersonalRecord: true,
+    });
+  });
+
+  it('falls back to the heaviest logged weight with no PR flag when there are no work sets', () => {
+    const summary = buildTopLiftSummary(
+      [
+        set('warmup', 5, 1, 20),
+        set('warmup', 5, 2, 40),
+        set('warmup', 5, 1, 30, 'bench-press'),
+      ],
+      20,
+      [
+        bankedSession([
+          set('warmup', 5, 1, 100),
+          set('work', 5, 1, 100),
+        ]),
+      ]
+    );
+    expect(summary).toEqual({
+      liftId: 'squat',
+      liftName: sentenceCaseLiftName('squat'),
+      weightKg: 40,
+      isPersonalRecord: false,
+    });
+  });
+
+  it('flags the first work set for a lift as a personal record', () => {
+    expect(buildTopLiftSummary([set('work', 5, 1, 70)], 20)).toMatchObject({
+      liftId: 'squat',
+      isPersonalRecord: true,
+    });
+    const previousSessions = [
+      bankedSession([set('warmup', 5, 1, 90)], 'warmup-only'),
+      bankedSession([set('work', 5, 1, 100, 'deadlift')], 'other-lift'),
+    ];
+    expect(
+      buildTopLiftSummary([set('work', 5, 1, 70)], 20, previousSessions)
+    ).toMatchObject({
+      liftId: 'squat',
+      weightKg: 70,
+      isPersonalRecord: true,
+    });
+  });
+
+  it('flags a strictly heavier work set than the previous best as a new PR', () => {
+    const previousSessions = [
+      bankedSession([set('work', 5, 1, 70)], 'session-1'),
+      bankedSession([set('work', 5, 1, 75)], 'session-2'),
+    ];
+    expect(
+      buildTopLiftSummary([set('work', 5, 1, 77.5)], 20, previousSessions)
+    ).toMatchObject({ weightKg: 77.5, isPersonalRecord: true });
+    expect(
+      buildTopLiftSummary([set('work', 5, 1, 75)], 20, previousSessions)
+    ).toMatchObject({ weightKg: 75, isPersonalRecord: false });
+    expect(
+      buildTopLiftSummary([set('work', 5, 1, 72.5)], 20, previousSessions)
+    ).toMatchObject({ weightKg: 72.5, isPersonalRecord: false });
+  });
+
+  it('ignores warm-ups when computing the previous best for PR comparison', () => {
+    const previousSessions = [
+      bankedSession([
+        set('warmup', 5, 1, 90),
+        set('work', 5, 1, 60),
+      ]),
+      bankedSession([set('warmup', 5, 1, 100)], 'warmup-only'),
+    ];
+    expect(
+      buildTopLiftSummary([set('work', 5, 1, 70)], 20, previousSessions)
+    ).toMatchObject({ isPersonalRecord: true });
+    expect(
+      buildTopLiftSummary([set('work', 5, 1, 60)], 20, previousSessions)
+    ).toMatchObject({ isPersonalRecord: false });
+  });
+
+  it('ignores previous history for other lifts', () => {
+    const previousSessions = [
+      bankedSession([set('work', 5, 1, 200, 'deadlift')]),
+    ];
+    expect(
+      buildTopLiftSummary(
+        [set('work', 5, 1, 70, 'squat')],
+        20,
+        previousSessions
+      )
+    ).toMatchObject({
+      liftId: 'squat',
+      weightKg: 70,
+      isPersonalRecord: true,
+    });
+  });
+
+  it('uses the session target weight for legacy previous work sets', () => {
+    const previousSessions = [bankedSession([set('work', 5, 1)], 'legacy')];
+    expect(
+      buildTopLiftSummary([set('work', 5, 1, 70)], 70, previousSessions)
+    ).toMatchObject({ weightKg: 70, isPersonalRecord: false });
+    expect(
+      buildTopLiftSummary([set('work', 5, 1, 72.5)], 70, previousSessions)
+    ).toMatchObject({ weightKg: 72.5, isPersonalRecord: true });
   });
 });
 
