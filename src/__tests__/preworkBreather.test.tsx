@@ -168,8 +168,8 @@ function expectSettledWorkSetSleeve(
   expect(sleeveQueries.queryByTestId('delta-badges')).toBeNull();
   expect(sleeveQueries.queryByTestId('delta-add-arrow')).toBeNull();
   expect(sleeveQueries.queryByTestId('delta-remove-arrow')).toBeNull();
-  expect(sleeveQueries.queryByTestId('plate-group-add-0')).toBeNull();
-  expect(sleeveQueries.queryByTestId('plate-group-remove-0')).toBeNull();
+  expect(sleeveQueries.queryAllByTestId(/^plate-group-add-/)).toHaveLength(0);
+  expect(sleeveQueries.queryAllByTestId(/^plate-group-remove-/)).toHaveLength(0);
   expectedPlatesPerSideKg.forEach((plateKg, index) => {
     expect(
       sleeveQueries.getByTestId(`plate-group-keep-${index}`)
@@ -327,11 +327,11 @@ describe('Pre-work set breather', () => {
     expect(textContent(sleeveQueries.getByTestId('plate-label-keep-0'))).toBe(
       formatWeightKg(20)
     );
-    expect(sleeveQueries.getByTestId('plate-group-add-0')).toBeTruthy();
-    expect(textContent(sleeveQueries.getByTestId('plate-label-add-0'))).toBe(
+    expect(sleeveQueries.getByTestId('plate-group-add-1')).toBeTruthy();
+    expect(textContent(sleeveQueries.getByTestId('plate-label-add-1'))).toBe(
       formatWeightKg(5)
     );
-    expect(sleeveQueries.queryByTestId('plate-group-remove-0')).toBeNull();
+    expect(sleeveQueries.queryByTestId('plate-group-remove-1')).toBeNull();
     expect(sleeveQueries.getByTestId('delta-badge-add')).toHaveTextContent(
       formatAddPerSide(5)
     );
