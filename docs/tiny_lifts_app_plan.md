@@ -256,30 +256,36 @@
    - Session context (e.g., `Low Battery session • Workout A`).
    - Concise title: `Workout banked.`
    - Subtitle: `Every single rep counted today.`
-2. **Multi-Sensory Payoff Trigger:**
-   - Haptic: Dual resonant "vault lock" tactile pattern (respecting mute/haptics toggle).
-   - Audio: Warm, subtle mechanical thud/chime (respecting mute toggle; must not interrupt background audio).
+   - No speaker/mute toggle in this header (there is no active timer or cue on Screen 5); keep the top row to the status pill so header controls never overlap.
+2. **Automatic Commit & Persistence:**
+   - Opening Screen 5 commits and persists the finished session immediately (ledger, session history, workout rotation, and progression) so force-closing the app never loses it.
+   - Opening Screen 5 is idempotent: re-opening/re-mounting re-persists without double-counting sessions or advancing the workout rotation twice.
+   - Effort and quick note auto-save on selection/change and again before closing.
+3. **Multi-Sensory Payoff Trigger:**
+   - Haptic: Dual resonant "vault lock" tactile pattern (respecting the saved mute/haptics preference).
+   - Audio: Warm, subtle mechanical thud/chime (respecting the saved mute preference; must not interrupt background audio).
    - Visual confirmation of the session being locked/deposited (animation style and card structure governed by the style guide; no confetti).
-3. **Unified Session Summary & Additive Cumulative Ledger:**
+4. **Unified Session Summary & Additive Cumulative Ledger:**
    - Confirmation label (`Vault locked`) paired with the completed lift/session summary:
      - Uniform rep count across logged sets: `{sets} × {reps} @ {weight} kg` (e.g., `Squat • 1 × 5 @ 20 kg`).
      - Uneven rep counts across logged sets: `{sets} sets · {total_reps} reps @ {weight} kg` (e.g., `Squat • 2 sets · 3 reps @ 20 kg`). Never join per-set rep counts with `/` after `×` (e.g., avoid `2 × 1/2`).
      - Adapt concisely for Half/Full Battery multi-lift sessions.
    - Two-stat volume summary: session volume added (e.g., `+100 kg` / `Volume today`) and lifetime cumulative volume with session count (e.g., `200 kg` / `Lifetime · 2 sessions`, handling singular/plural `1 session` vs. `2 sessions`).
    - **Strict Additive Rule:** Never display streaks, overdue days, missed workouts, or calendar grids.
-4. **Randomized "Dopamine Snack" Affirmation / Missed-Work-Set Note:**
+5. **Randomized "Dopamine Snack" Affirmation / Missed-Work-Set Note:**
    - Display **one** message inside the unified summary card—never stack a separate missed-rep banner alongside the affirmation.
    - **Default (all work sets hit 5 reps, or warm-up-only session):** Display one short rotating affirmation per session (e.g., *"Inertia: defeated. You got under the bar today. Future you says thanks."* or *"Even the smallest deposit earns interest. Banked. Go rest."*).
    - **Missed work set:** Derive from the session's recorded *work-set* outcomes (never warm-ups, and never leftover banner state from Screen 3). Replace the rotating affirmation with end-of-session copy omitting `"Rest up"` (e.g., `Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover.`, using the most recent missed work set if more than one fell short).
-5. **The Forward Momentum Bridge:**
+6. **The Forward Momentum Bridge:**
    - Always advance the scheduled workout rotation once a session is banked (including warm-up-only and partial Low Battery sessions), e.g., `Workout A` → `Workout B` → `Workout A`.
    - Include the upcoming workout label alongside its first lift so repeating a shared lift (like Squat) clearly signals progression (e.g., `Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)` with subtext `Your spot is saved.`).
-6. **Optional 2-Tap Logging:**
+7. **Optional 2-Tap Logging:**
    - Effort question: `How did it feel today?` with three options: `Easy` | `Solid` | `Grind`.
    - **No Prior-Session Echo:** Do not display previous/carried-forward effort ratings anywhere on Screen 5 (including inside the Forward Momentum Bridge or beside the effort prompt).
    - **Default State:** Unselected (`null`) by default—closing without tapping leaves effort unrecorded.
    - Optional quick note text field.
-7. **Primary CTA:** `Bank workout & close` (saves effort/note if entered, records session if not yet finalized, and closes cleanly).
+   - **Auto-Save:** Effort and note selections persist on change and again before closing, with no duplicate session entries.
+8. **Primary CTA:** `Done` (the session is already committed and persisted when Screen 5 opens; saves any entered effort/note and closes cleanly to Launch).
 
 ---
 
@@ -320,7 +326,7 @@
 * "Safe Bonus" allows only 1 designated 3-minute assistance movement, preventing a 90-minute exhaustion crash.
 
 ### D. Audio & Haptic Disruption
-* Provide a direct toggle for mute/sound/haptic preference.
+* Provide a direct toggle for mute/sound/haptic preference (shown on Launch and active screens; Screen 5 has no active timer, so it omits the speaker/mute toggle).
 * Audio cues must not disrupt background music or headphone playback.
 
 ### E. Early Exit & Workout Rotation
@@ -331,4 +337,4 @@
   - Leave working weights unchanged for lifts whose work sets were not completed; do not count warm-ups or unattempted work sets toward the 3-session stall/deload counter.
   - Show the normal rotating affirmation inside the hero card unless a logged *work* set fell short.
   - Keep effort (`Easy | Solid | Grind`) unselected (`null`) by default.
-* **Single Commit:** Persist the banked session and advance the workout rotation exactly once per completed session (never double-advance across mount and CTA close).
+* **Single Commit:** Persist the banked session and advance the workout rotation exactly once per completed session—opening Screen 5 commits and re-persists idempotently, and the `Done` CTA never double-advances or double-counts.

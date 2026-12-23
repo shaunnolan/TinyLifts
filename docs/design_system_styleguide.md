@@ -183,10 +183,11 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Primary CTA:** Full-width emerald button (`#10B981`, `52px` height), sentence case (e.g., `Continue to Overhead press`).
 
 ### 5.9. Screen 5: Session complete & "Banked" payoff
-* **Layout & Scroll Safety:** Design so the header, unified payoff card, forward bridge, feedback chips, and primary CTA sit comfortably inside a standard `390×844px` viewport without crowding. Keep vertical scrolling enabled for smaller viewports or enlarged system fonts, and pin the primary CTA inside a safe-area bottom footer (`Canvas Background` surface with subtle top `Border / Separator`) so closing is always reachable.
+* **Layout & Scroll Safety:** Design so the header, unified payoff card, forward bridge, feedback chips, and primary CTA sit comfortably inside a standard `390×844px` viewport without crowding. Keep vertical scrolling enabled for smaller viewports or enlarged system fonts, and pin the primary CTA inside a safe-area bottom footer (`Canvas Background` surface with subtle top `Border / Separator`) so closing is always reachable. Opening Screen 5 commits and persists the finished session immediately (ledger, session history, rotation, and progression), so force-closing the app never loses a completed workout.
 * **Visual Hierarchy:** Keep outer card borders neutral (`Border / Separator`: `#DDE3E8` / `#26303B`) to avoid competing green outlines. Reserve `#10B981` fill strictly for the primary bottom button, and limit `Selected Tint` (`#ECFDF5` / `#064E3B`) and `Selected Border` (`#059669` / `#34D399`) to the compact lock badge, embedded affirmation strip, and selected effort chip.
 * **Header (Compact):**
   * Quiet neutral status pill (`Border / Separator` outline, `Secondary Ink` text): e.g., `Low Battery session • Workout A`
+  * No speaker/mute toggle in the Screen 5 header (there is no active timer or pending cue on this screen); keep the top row to the status pill alone so header controls never overlap.
   * Title (`h1`, Figtree ExtraBold, sentence case, single line): `Workout banked.`
   * Subtitle (`body-sm`, `Secondary Ink`): `Every single rep counted today.`
 * **Unified "Banked" Hero Card:** Combines session summary, vault confirmation, cumulative bank update, and affirmation into a single `Card Background` container (`12px` radius, `1px` neutral border, `12px–14px` padding). No giant circular seal, no button-like `Deposited into...` pill, and no confetti animations.
@@ -210,8 +211,9 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
     * **Unselected:** `Card Background`, `1px` `Border / Separator`, `Secondary Ink`.
     * **Selected:** `Selected Tint`, `Selected Border` (`1.5px`), `Primary Ink` bold, small checkmark.
   * Single-line input (`44px–48px` height, `8px` radius, `1px` `Border / Separator`): `Quick note (optional)...`
+  * **Auto-Save:** Effort and note selections persist automatically on change and again before closing; closing never duplicates the session.
 * **Primary CTA (Pinned Bottom):**
-  * Full-width `#10B981` emerald button (`52px` height, `8px` radius, `body-lg` semibold, sentence case): `Bank workout & close`.
+  * Full-width `#10B981` emerald button (`52px` height, `8px` radius, `body-lg` semibold, sentence case): `Done` (the session is already committed and persisted when Screen 5 opens; tapping saves any effort/note and closes cleanly).
 
 ### 5.10. "The Governor" Safe Bonus Card
 * **Visual Styling:** Soft boundary container with delicate padlock/shield icon.
@@ -232,7 +234,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 ## 6. Motion & Sound Guidelines
 
 ### Sound & Haptics Toggle
-* A prominent icon toggle `[ 🔈 / 🔇 ]` accessible on all active screens.
+* A prominent icon toggle `[ 🔈 / 🔇 ]` accessible on all active screens (omitted on Screen 5, which has no active timer or rest cue).
 
 ### Rest Timer Audio-Haptic Sequence
 * **03:00 to 00:31:** Silent.
