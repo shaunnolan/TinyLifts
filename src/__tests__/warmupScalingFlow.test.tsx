@@ -3,14 +3,15 @@ import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import {
+  BREATHER_CTA_LABEL,
   BREATHER_COPY,
   BREATHER_DURATION_MS,
   formatBreatherTime,
 } from '../breather/breatherTimer';
 import {
-  NEXT_CHANGE_PREFIX,
   formatActiveSetPill,
   formatAddPerSide,
+  formatBreatherTargetLine,
   formatKeepOnBar,
   formatRemovePill,
   formatRepsWeight,
@@ -208,23 +209,9 @@ describe('Low Battery warm-up flow', () => {
       formatBreatherTime(BREATHER_DURATION_MS)
     );
     expect(getByText(BREATHER_COPY)).toBeTruthy();
-    expect(
-      getByTestId('breather-delta-instruction').props.children.startsWith(
-        NEXT_CHANGE_PREFIX
-      )
-    ).toBe(true);
-    expect(getByTestId('breather-delta-instruction').props.children).toBe(
-      `${NEXT_CHANGE_PREFIX}${formatAddPerSide(5)}`
-    );
-    expect(getByTestId('breather-delta-instruction').props.children).not.toMatch(
-      /Keep current weight/
-    );
-    await skipBreather();
-
-    // Then the single Low Battery top work set.
-    expect(getByText(workPill(1, 1))).toBeTruthy();
-    expect(getByText(formatRepsWeight(5, 70))).toBeTruthy();
-    expect(getByText(formatSetTargetLine(5))).toBeTruthy();
+    expect(getByText(formatBreatherTargetLine(5, 70))).toBeTruthy();
+    expect(getByText(BREATHER_CTA_LABEL)).toBeTruthy();
+    expect(getByTestId('breather-delta-preview')).toBeTruthy();
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
       formatAddPerSide(5)
     );
@@ -233,7 +220,24 @@ describe('Low Battery warm-up flow', () => {
       formatKeepOnBar([20])
     );
     expect(getByTestId('delta-add-arrow')).toBeTruthy();
+    await skipBreather();
+
+    // Then the single Low Battery top work set opens already loaded: the
+    // breather handoff commits [20, 5], so it renders as a settled bar.
+    expect(getByText(workPill(1, 1))).toBeTruthy();
+    expect(getByText(formatRepsWeight(5, 70))).toBeTruthy();
+    expect(getByText(formatSetTargetLine(5))).toBeTruthy();
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([20, 5]);
+    expect(getByTestId('sleeve-instruction').props.children).toBe(
+      formatKeepOnBar([20, 5])
+    );
+    expect(queryByTestId('delta-badges')).toBeNull();
+    expect(queryByTestId('delta-badge-add')).toBeNull();
+    expect(queryByTestId('delta-badge-remove')).toBeNull();
+    expect(queryByTestId('delta-add-arrow')).toBeNull();
     expect(queryByTestId('delta-remove-arrow')).toBeNull();
+    expect(queryByTestId('plate-group-add-0')).toBeNull();
+    expect(queryByTestId('plate-group-remove-0')).toBeNull();
     expect(queryByText(/^Work set • Target:/)).toBeNull();
     expect(queryByText(/Empty bar • Target/)).toBeNull();
   });
