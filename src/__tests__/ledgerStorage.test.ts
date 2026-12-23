@@ -231,11 +231,12 @@ describe('Session store ledger + session log persistence', () => {
     const state = useSessionStore.getState();
     expect(state.phase).toBe('banked');
     expect(state.sessionsBanked).toBe(1);
-    expect(state.lifetimeBankKg).toBe(400);
+    // Warm-up ramp 20×5 + 40×5 + 50×3 + 60×2 = 570 kg, plus 70 kg × 5 reps.
+    expect(state.lifetimeBankKg).toBe(920);
     expect(state.lastSession?.completedSets).toHaveLength(5);
-    expect(state.lastSession?.addedKg).toBe(400);
+    expect(state.lastSession?.addedKg).toBe(920);
     expect(await loadLifetimeLedger()).toMatchObject({
-      lifetimeBankKg: 400,
+      lifetimeBankKg: 920,
       sessionsBanked: 1,
     });
   });

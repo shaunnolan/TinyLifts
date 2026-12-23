@@ -11,11 +11,12 @@ import {
   formatDoneButtonLabel,
   formatHitFewerRepsLabel,
   formatRepsWeight,
+  formatVolumeDeltaKg,
 } from '../copy/format';
-import {
-  DEFAULT_EFFORT_LEVEL,
-  formatHeroSessionSummary,
-} from '../ledger/ledgerMath';
+import { HERO_SUMMARY_COPY } from '../copy/ledgerCopy';
+import { SESSION_COMPLETE_COPY } from '../copy/sessionCompleteCopy';
+import { formatWeightKg } from '../copy/weight';
+import { DEFAULT_EFFORT_LEVEL } from '../ledger/ledgerMath';
 import { findBannedNotificationTerms } from '../notifications/notificationCopy';
 import {
   CompletedSetRecord,
@@ -98,6 +99,29 @@ function flattenedStyle(node: { props: Record<string, any> }) {
     string,
     any
   >;
+}
+
+function heroWeight(weightKg: number): string {
+  return `${formatWeightKg(weightKg)} ${HERO_SUMMARY_COPY.weightUnit}`;
+}
+
+function heroUniformSummary(
+  sets: number,
+  reps: number,
+  weightKg: number
+): string {
+  return `${sets}${HERO_SUMMARY_COPY.timesSeparator}${reps}${
+    HERO_SUMMARY_COPY.atSeparator
+  }${heroWeight(weightKg)}`;
+}
+
+function heroRepsListSummary(
+  repsList: readonly number[],
+  weightKg: number
+): string {
+  return `${repsList.join(HERO_SUMMARY_COPY.repsSeparator)}${
+    HERO_SUMMARY_COPY.atSeparator
+  }${heroWeight(weightKg)}`;
 }
 
 function minHeightOf(style: unknown): number | undefined {
@@ -366,11 +390,19 @@ describe('Neutral missed-rep logging flow', () => {
     expect(queryByTestId('short-set-outcome')).toBeNull();
     expect(queryByTestId('rest-missed-rep-notice')).toBeNull();
     const bankedState = useSessionStore.getState();
-    expect(getByTestId('hero-session-summary')).toHaveTextContent(
-      formatHeroSessionSummary(
-        bankedState.completedSets,
-        bankedState.targetWeightKg
-      )
+    expect(getByTestId('hero-lift-row-squat')).toBeTruthy();
+    expect(getByTestId('hero-lift-name-squat')).toHaveTextContent('Squat');
+    const summaryNode = getByTestId('hero-lift-summary-squat');
+    expect(summaryNode).toHaveTextContent(heroUniformSummary(1, 4, 70));
+    expect(summaryNode).not.toHaveTextContent('•');
+    expect(getByTestId('hero-session-summary')).not.toHaveTextContent(
+      HERO_SUMMARY_COPY.warmupSetSingular
+    );
+    expect(getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(850)
+    );
+    expect(getByTestId('hero-volume-warmup-note')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeIncludesWarmups
     );
     expect(getByTestId('affirmation-text')).toHaveTextContent(
       formatVaultMissedRepAffirmation({ reps: 4, targetReps: 5 })
@@ -432,15 +464,91 @@ describe('Neutral missed-rep logging flow', () => {
 
     const screen = await renderScreen('dark');
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
-    expect(screen.getByTestId('hero-session-summary')).toHaveTextContent(
-      formatHeroSessionSummary(unevenSets, 20)
+    expect(screen.getByTestId('hero-lift-row-squat')).toBeTruthy();
+    expect(screen.getByTestId('hero-lift-name-squat')).toHaveTextContent(
+      'Squat'
     );
+    const summary = screen.getByTestId('hero-lift-summary-squat');
+    expect(summary).toHaveTextContent(heroRepsListSummary([1, 2], 20));
+    expect(summary).not.toHaveTextContent(/1\/2/);
+    expect(summary).not.toHaveTextContent('•');
     expect(screen.getByTestId('hero-session-summary')).not.toHaveTextContent(
-      /1\/2/
+      /\d\/\d/
+    );
+    expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(60)
     );
     expect(screen.queryByTestId('short-set-outcome')).toBeNull();
     expect(screen.getByTestId('affirmation-text')).toHaveTextContent(
       formatVaultMissedRepAffirmation({ reps: 2, targetReps: 5 })
+    );
+  });
+
+  it('renders missed-rep work sets as comma-joined rows while excluding warm-ups', async () => {
+    const missedRepSets: CompletedSetRecord[] = [
+      {
+        liftId: 'squat',
+        role: 'warmup',
+        ordinal: 1,
+        reps: 5,
+        targetWeightKg: 20,
+      },
+      {
+        liftId: 'squat',
+        role: 'warmup',
+        ordinal: 2,
+        reps: 5,
+        targetWeightKg: 40,
+      },
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 1,
+        reps: 5,
+        targetReps: 5,
+        targetWeightKg: 70,
+      },
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 2,
+        reps: 5,
+        targetReps: 5,
+        targetWeightKg: 70,
+      },
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 3,
+        reps: 4,
+        targetReps: 5,
+        targetWeightKg: 70,
+      },
+    ];
+    resetStore({
+      phase: 'banked',
+      battery: 'full',
+      targetWeightKg: 20,
+      sessionsBanked: 1,
+      lifetimeBankKg: 1280,
+      completedSets: missedRepSets,
+    });
+
+    const screen = await renderScreen('light');
+
+    const summary = screen.getByTestId('hero-lift-summary-squat');
+    expect(summary).toHaveTextContent(heroRepsListSummary([5, 5, 4], 70));
+    expect(summary).not.toHaveTextContent(/5\/4/);
+    expect(summary).not.toHaveTextContent('•');
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(1280)
+    );
+    expect(screen.getByTestId('hero-volume-warmup-note')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeIncludesWarmups
+    );
+    expect(screen.getByTestId('affirmation-text')).toHaveTextContent(
+      formatVaultMissedRepAffirmation({ reps: 4, targetReps: 5 })
     );
   });
 

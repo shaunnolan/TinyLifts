@@ -22,7 +22,8 @@ import {
   formatVolumeDeltaKg,
   formatWeightKgLabel,
 } from '../copy/format';
-import { CARRYOVER_COPY } from '../copy/ledgerCopy';
+import { CARRYOVER_COPY, HERO_SUMMARY_COPY } from '../copy/ledgerCopy';
+import { formatWeightKg } from '../copy/weight';
 import {
   GOVERNOR_COPY,
   SESSION_COMPLETE_COPY,
@@ -34,7 +35,6 @@ import {
   buildNextUp,
   DEFAULT_EFFORT_LEVEL,
   formatCarryoverSummary,
-  formatHeroSessionSummary,
 } from '../ledger/ledgerMath';
 import {
   BATTERY_META,
@@ -59,7 +59,11 @@ import {
   useSessionStore,
 } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
-import { darkPalette, lightPalette } from '../theme/tokens';
+import {
+  darkPalette,
+  fontFamilies,
+  lightPalette,
+} from '../theme/tokens';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -78,17 +82,111 @@ const bannedShamePattern = new RegExp(
   SESSION_COMPLETE_POLICY.bannedShameTerms.join('|'),
   'i'
 );
-const lowBatteryCompletedSets: CompletedSetRecord[] = [
-  { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
-  { liftId: 'squat', role: 'warmup', ordinal: 2, reps: 5 },
-  { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 3 },
-  { liftId: 'squat', role: 'warmup', ordinal: 4, reps: 2 },
-  { liftId: 'squat', role: 'work', ordinal: 1, reps: 5 },
+const halfBatteryWorkoutBSets: CompletedSetRecord[] = [
+  { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5, targetWeightKg: 20 },
+  { liftId: 'squat', role: 'warmup', ordinal: 2, reps: 5, targetWeightKg: 40 },
+  { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 3, targetWeightKg: 50 },
+  { liftId: 'squat', role: 'warmup', ordinal: 4, reps: 2, targetWeightKg: 60 },
+  { liftId: 'squat', role: 'work', ordinal: 1, reps: 5, targetWeightKg: 70 },
+  { liftId: 'squat', role: 'work', ordinal: 2, reps: 5, targetWeightKg: 70 },
+  { liftId: 'squat', role: 'work', ordinal: 3, reps: 5, targetWeightKg: 70 },
+  {
+    liftId: 'overhead-press',
+    role: 'work',
+    ordinal: 1,
+    reps: 5,
+    targetWeightKg: 20,
+  },
+  {
+    liftId: 'overhead-press',
+    role: 'work',
+    ordinal: 2,
+    reps: 5,
+    targetWeightKg: 20,
+  },
+  {
+    liftId: 'overhead-press',
+    role: 'work',
+    ordinal: 3,
+    reps: 5,
+    targetWeightKg: 20,
+  },
 ];
 
-async function renderScreen(theme: 'light' | 'dark' = 'light') {
+const fullBatteryWorkoutASets: CompletedSetRecord[] = [
+  { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5, targetWeightKg: 20 },
+  { liftId: 'squat', role: 'warmup', ordinal: 2, reps: 5, targetWeightKg: 40 },
+  { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 3, targetWeightKg: 50 },
+  { liftId: 'squat', role: 'warmup', ordinal: 4, reps: 2, targetWeightKg: 60 },
+  ...[1, 2, 3, 4, 5].map((ordinal) => ({
+    liftId: 'squat' as const,
+    role: 'work' as const,
+    ordinal,
+    reps: 5,
+    targetWeightKg: 70,
+  })),
+  ...[1, 2, 3, 4, 5].map((ordinal) => ({
+    liftId: 'bench-press' as const,
+    role: 'work' as const,
+    ordinal,
+    reps: 5,
+    targetWeightKg: 20,
+  })),
+  ...[1, 2, 3, 4, 5].map((ordinal) => ({
+    liftId: 'barbell-row' as const,
+    role: 'work' as const,
+    ordinal,
+    reps: 5,
+    targetWeightKg: 20,
+  })),
+];
+
+function heroWeight(weightKg: number): string {
+  return `${formatWeightKg(weightKg)} ${HERO_SUMMARY_COPY.weightUnit}`;
+}
+
+function heroUniformSummary(
+  sets: number,
+  reps: number,
+  weightKg: number
+): string {
+  return `${sets}${HERO_SUMMARY_COPY.timesSeparator}${reps}${
+    HERO_SUMMARY_COPY.atSeparator
+  }${heroWeight(weightKg)}`;
+}
+
+function heroRepsListSummary(
+  repsList: readonly number[],
+  weightKg: number
+): string {
+  return `${repsList.join(HERO_SUMMARY_COPY.repsSeparator)}${
+    HERO_SUMMARY_COPY.atSeparator
+  }${heroWeight(weightKg)}`;
+}
+
+function heroWarmupOnlySummary(sets: number, totalReps: number): string {
+  return `${sets} ${
+    sets === 1
+      ? HERO_SUMMARY_COPY.warmupSetSingular
+      : HERO_SUMMARY_COPY.warmupSetPlural
+  }${HERO_SUMMARY_COPY.setsSeparator}${totalReps} ${
+    totalReps === 1
+      ? HERO_SUMMARY_COPY.repSingular
+      : HERO_SUMMARY_COPY.repPlural
+  }`;
+}
+
+async function renderScreen(
+  theme: 'light' | 'dark' = 'light',
+  width: number = initialMetrics.frame.width
+) {
   return render(
-    <SafeAreaProvider initialMetrics={initialMetrics}>
+    <SafeAreaProvider
+      initialMetrics={{
+        ...initialMetrics,
+        frame: { ...initialMetrics.frame, width },
+      }}
+    >
       <ThemeProvider initialPreference={theme}>
         <EmptyBarSmokeScreen />
       </ThemeProvider>
@@ -125,6 +223,14 @@ function flattenedStyle(node: { props: Record<string, any> }) {
     string,
     any
   >;
+}
+
+function childTestIds(node: {
+  children: Array<{ props: Record<string, any> } | string>;
+}): string[] {
+  return node.children.map((child) =>
+    typeof child === 'string' ? '' : String(child.props.testID ?? '')
+  );
 }
 
 function latestAudioPlayer() {
@@ -247,14 +353,44 @@ describe('Session Complete & Banked payoff', () => {
     expect(flattenedStyle(lockBadge).borderColor).toBe(
       lightPalette.selectedBorder
     );
+    expect(flattenedStyle(lockBadge).alignSelf).toBe('flex-start');
     expect(lockBadge).toHaveTextContent(
       SESSION_COMPLETE_COPY.vaultLockedBadge
     );
-    expect(screen.getByTestId('hero-session-summary')).toHaveTextContent(
-      formatHeroSessionSummary(
-        [{ liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 }],
-        20
-      )
+    const summaryList = screen.getByTestId('hero-session-summary');
+    expect(within(summaryList).queryByTestId('vault-locked-badge')).toBeNull();
+    expect(
+      within(summaryList).queryByText(SESSION_COMPLETE_COPY.vaultLockedBadge)
+    ).toBeNull();
+    const heroChildTestIds = heroCard.children.map((child) =>
+      typeof child === 'string' ? '' : child.props.testID
+    );
+    expect(heroChildTestIds.indexOf('vault-locked-badge')).toBeGreaterThanOrEqual(
+      0
+    );
+    expect(heroChildTestIds.indexOf('vault-locked-badge')).toBeLessThan(
+      heroChildTestIds.indexOf('hero-session-summary')
+    );
+
+    const lightRow = screen.getByTestId('hero-lift-row-squat');
+    const lightName = screen.getByTestId('hero-lift-name-squat');
+    const lightSummary = screen.getByTestId('hero-lift-summary-squat');
+    expect(lightRow).toBeTruthy();
+    expect(lightName).toHaveTextContent('Squat');
+    expect(lightSummary).toHaveTextContent(heroWarmupOnlySummary(1, 5));
+    expect(flattenedStyle(lightRow).flexDirection).toBe('row');
+    expect(flattenedStyle(lightRow).justifyContent).toBe('space-between');
+    expect(lightName.props.numberOfLines).toBe(1);
+    expect(lightSummary.props.numberOfLines).toBe(1);
+    expect(flattenedStyle(lightName).color).toBe(lightPalette.inkPrimary);
+    expect(flattenedStyle(lightName).fontFamily).toBe(fontFamilies.semibold);
+    expect(flattenedStyle(lightSummary).color).toBe(lightPalette.inkPrimary);
+    expect(flattenedStyle(lightSummary).fontFamily).toBe(fontFamilies.semibold);
+    expect(flattenedStyle(lightSummary).textAlign).toBe('right');
+    expect(flattenedStyle(lightSummary).fontVariant).toEqual(['tabular-nums']);
+    expect(lightSummary).not.toHaveTextContent('•');
+    expect(lightSummary).not.toHaveTextContent(
+      SESSION_COMPLETE_COPY.vaultLockedBadge
     );
 
     // Two-column volume stat split with neutral 1px divider.
@@ -265,6 +401,12 @@ describe('Session Complete & Banked payoff', () => {
     expect(
       screen.getByText(SESSION_COMPLETE_COPY.volumeToday)
     ).toBeTruthy();
+    expect(screen.getByTestId('hero-volume-warmup-note')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeIncludesWarmups
+    );
+    expect(
+      flattenedStyle(screen.getByTestId('hero-volume-warmup-note')).color
+    ).toBe(lightPalette.inkSecondary);
     expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
       formatWeightKgLabel(100)
     );
@@ -593,14 +735,29 @@ describe('Session Complete & Banked payoff', () => {
         formatSessionCompletePill(BATTERY_META.low.label, 'A')
       )
     ).toBeTruthy();
-    expect(screen.getByTestId('hero-session-summary')).toHaveTextContent(
-      formatHeroSessionSummary(
-        [
-          { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
-          { liftId: 'squat', role: 'work', ordinal: 1, reps: 5 },
-        ],
-        70
+    expect(screen.getByTestId('hero-lift-row-squat')).toBeTruthy();
+    const darkLiftName = screen.getByTestId('hero-lift-name-squat');
+    const darkLiftSummary = screen.getByTestId('hero-lift-summary-squat');
+    expect(darkLiftName).toHaveTextContent('Squat');
+    expect(darkLiftSummary).toHaveTextContent(heroUniformSummary(1, 5, 70));
+    expect(darkLiftSummary).not.toHaveTextContent(
+      HERO_SUMMARY_COPY.warmupSetSingular
+    );
+    expect(darkLiftSummary).not.toHaveTextContent('•');
+    expect(flattenedStyle(darkLiftName).color).toBe(darkPalette.inkPrimary);
+    expect(flattenedStyle(darkLiftSummary).color).toBe(darkPalette.inkPrimary);
+    expect(flattenedStyle(darkLiftSummary).textAlign).toBe('right');
+    expect(flattenedStyle(darkLiftSummary).fontVariant).toEqual([
+      'tabular-nums',
+    ]);
+    expect(darkLiftSummary.props.numberOfLines).toBe(1);
+    expect(
+      within(screen.getByTestId('hero-session-summary')).queryByTestId(
+        'vault-locked-badge'
       )
+    ).toBeNull();
+    expect(darkLiftSummary).not.toHaveTextContent(
+      SESSION_COMPLETE_COPY.vaultLockedBadge
     );
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
       formatVolumeDeltaKg(450)
@@ -608,6 +765,12 @@ describe('Session Complete & Banked payoff', () => {
     expect(
       screen.getByText(SESSION_COMPLETE_COPY.volumeToday)
     ).toBeTruthy();
+    expect(screen.getByTestId('hero-volume-warmup-note')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeIncludesWarmups
+    );
+    expect(
+      flattenedStyle(screen.getByTestId('hero-volume-warmup-note')).color
+    ).toBe(darkPalette.inkSecondary);
     expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
       formatWeightKgLabel(800)
     );
@@ -876,14 +1039,24 @@ describe('Session Complete & Banked payoff', () => {
     await flushLedgerPersistence();
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
-    expect(screen.getByTestId('hero-session-summary')).toHaveTextContent(
-      formatHeroSessionSummary(lowBatteryCompletedSets, 20)
+    expect(screen.getByTestId('hero-lift-row-squat')).toBeTruthy();
+    expect(screen.getByTestId('hero-lift-name-squat')).toHaveTextContent(
+      'Squat'
     );
+    expect(screen.getByTestId('hero-lift-summary-squat')).toHaveTextContent(
+      heroUniformSummary(1, 5, 70)
+    );
+    expect(
+      screen.getByTestId('hero-session-summary')
+    ).not.toHaveTextContent(HERO_SUMMARY_COPY.warmupSetSingular);
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
-      formatVolumeDeltaKg(400)
+      formatVolumeDeltaKg(920)
+    );
+    expect(screen.getByTestId('hero-volume-warmup-note')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeIncludesWarmups
     );
     expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
-      formatWeightKgLabel(400)
+      formatWeightKgLabel(920)
     );
     expect(
       screen.getByText(formatLifetimeSessionsLabel(1))
@@ -895,12 +1068,234 @@ describe('Session Complete & Banked payoff', () => {
     const state = useSessionStore.getState();
     expect(state.phase).toBe('banked');
     expect(state.sessionsBanked).toBe(1);
-    expect(state.lifetimeBankKg).toBe(400);
+    expect(state.lifetimeBankKg).toBe(920);
+    expect(state.lastSession?.addedKg).toBe(920);
     expect(state.lastSession?.completedSets).toHaveLength(5);
     expect(state.lastSession?.nextUpWorkoutId).toBe('B');
     expect(state.lastSession?.nextUpLabel).toBe(
       nextUpAfterWorkoutA
     );
+  });
+
+  it('renders Half Battery Workout B as two work-set rows with warm-up-inclusive volume', async () => {
+    resetStore({
+      phase: 'banked',
+      battery: 'half',
+      workoutId: 'B',
+      targetWeightKg: 20,
+      completedSets: halfBatteryWorkoutBSets,
+      sessionsBanked: 1,
+      lifetimeBankKg: 1920,
+    });
+
+    const screen = await renderScreen('light');
+
+    expect(childTestIds(screen.getByTestId('hero-session-summary'))).toEqual([
+      'hero-lift-row-squat',
+      'hero-lift-row-overhead-press',
+    ]);
+    expect(screen.queryByTestId('hero-lift-row-deadlift')).toBeNull();
+    expect(screen.getByTestId('hero-lift-name-squat')).toHaveTextContent(
+      'Squat'
+    );
+    expect(screen.getByTestId('hero-lift-summary-squat')).toHaveTextContent(
+      heroUniformSummary(3, 5, 70)
+    );
+    expect(
+      screen.getByTestId('hero-lift-name-overhead-press')
+    ).toHaveTextContent('Overhead press');
+    expect(
+      screen.getByTestId('hero-lift-summary-overhead-press')
+    ).toHaveTextContent(heroUniformSummary(3, 5, 20));
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(1920)
+    );
+    expect(screen.getByTestId('hero-volume-warmup-note')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeIncludesWarmups
+    );
+    expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
+      formatWeightKgLabel(1920)
+    );
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'omits the warm-up volume note when no warm-up sets were logged in %s theme',
+    async (theme) => {
+      resetStore({
+        phase: 'banked',
+        battery: 'half',
+        workoutId: 'B',
+        targetWeightKg: 20,
+        completedSets: [
+          {
+            liftId: 'overhead-press',
+            role: 'work',
+            ordinal: 1,
+            reps: 5,
+            targetWeightKg: 20,
+          },
+          {
+            liftId: 'overhead-press',
+            role: 'work',
+            ordinal: 2,
+            reps: 5,
+            targetWeightKg: 20,
+          },
+          {
+            liftId: 'overhead-press',
+            role: 'work',
+            ordinal: 3,
+            reps: 5,
+            targetWeightKg: 20,
+          },
+        ],
+        sessionsBanked: 1,
+        lifetimeBankKg: 300,
+      });
+      const palette = theme === 'light' ? lightPalette : darkPalette;
+
+      const screen = await renderScreen(theme);
+
+      expect(
+        screen.getByTestId('hero-lift-row-overhead-press')
+      ).toBeTruthy();
+      const liftName = screen.getByTestId('hero-lift-name-overhead-press');
+      const liftSummary = screen.getByTestId(
+        'hero-lift-summary-overhead-press'
+      );
+      expect(liftName).toHaveTextContent('Overhead press');
+      expect(liftSummary).toHaveTextContent(heroUniformSummary(3, 5, 20));
+      expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
+      expect(
+        screen.queryByText(SESSION_COMPLETE_COPY.volumeIncludesWarmups)
+      ).toBeNull();
+      expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+        formatVolumeDeltaKg(300)
+      );
+      expect(flattenedStyle(liftName).color).toBe(palette.inkPrimary);
+      expect(flattenedStyle(liftSummary).color).toBe(palette.inkPrimary);
+      expect(flattenedStyle(liftSummary).textAlign).toBe('right');
+      expect(flattenedStyle(liftSummary).fontVariant).toEqual([
+        'tabular-nums',
+      ]);
+    }
+  );
+
+  it('banks a warm-up-only early exit with work-free row copy and warm-up volume', async () => {
+    const screen = await renderScreen('light');
+    await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
+    await fireEvent.press(screen.getByTestId('done-reps-button'));
+    await fireEvent.press(screen.getByTestId('done-reps-button'));
+    await fireEvent.press(screen.getByTestId('bank-today-button'));
+
+    expect(screen.getByTestId('banked-screen')).toBeTruthy();
+    expect(childTestIds(screen.getByTestId('hero-session-summary'))).toEqual([
+      'hero-lift-row-squat',
+    ]);
+    const summary = screen.getByTestId('hero-lift-summary-squat');
+    expect(summary).toHaveTextContent(heroWarmupOnlySummary(2, 10));
+    expect(summary).not.toHaveTextContent(HERO_SUMMARY_COPY.atSeparator.trim());
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(300)
+    );
+    expect(screen.getByTestId('hero-volume-warmup-note')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeIncludesWarmups
+    );
+    // 5 × 20 kg + 5 × 40 kg, counted at each set’s logged warm-up load.
+    expect(useSessionStore.getState().lastSession?.addedKg).toBe(300);
+  });
+
+  it('renders missed-rep work sets as a comma-joined row without slash fractions', async () => {
+    resetStore({
+      phase: 'banked',
+      battery: 'full',
+      targetWeightKg: 20,
+      completedSets: [
+        {
+          liftId: 'squat',
+          role: 'work',
+          ordinal: 1,
+          reps: 5,
+          targetReps: 5,
+          targetWeightKg: 70,
+        },
+        {
+          liftId: 'squat',
+          role: 'work',
+          ordinal: 2,
+          reps: 5,
+          targetReps: 5,
+          targetWeightKg: 70,
+        },
+        {
+          liftId: 'squat',
+          role: 'work',
+          ordinal: 3,
+          reps: 4,
+          targetReps: 5,
+          targetWeightKg: 70,
+        },
+      ],
+      sessionsBanked: 1,
+      lifetimeBankKg: 980,
+    });
+
+    const screen = await renderScreen('light');
+
+    const summary = screen.getByTestId('hero-lift-summary-squat');
+    expect(summary).toHaveTextContent(heroRepsListSummary([5, 5, 4], 70));
+    expect(summary).not.toHaveTextContent(/\d\/\d/);
+    expect(summary).not.toHaveTextContent('•');
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(980)
+    );
+    expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
+  });
+
+  it('lays out Full Battery three-lift rows as single-line summaries at 360px width', async () => {
+    resetStore({
+      phase: 'banked',
+      battery: 'full',
+      workoutId: 'A',
+      targetWeightKg: 20,
+      completedSets: fullBatteryWorkoutASets,
+      sessionsBanked: 1,
+      lifetimeBankKg: 3320,
+    });
+
+    const screen = await renderScreen('light', 360);
+
+    expect(childTestIds(screen.getByTestId('hero-session-summary'))).toEqual([
+      'hero-lift-row-squat',
+      'hero-lift-row-bench-press',
+      'hero-lift-row-barbell-row',
+    ]);
+    for (const liftId of ['squat', 'bench-press', 'barbell-row']) {
+      const row = screen.getByTestId(`hero-lift-row-${liftId}`);
+      const name = screen.getByTestId(`hero-lift-name-${liftId}`);
+      const summary = screen.getByTestId(`hero-lift-summary-${liftId}`);
+      expect(flattenedStyle(row).flexDirection).toBe('row');
+      expect(flattenedStyle(row).flexWrap).toBe('nowrap');
+      expect(name.props.numberOfLines).toBe(1);
+      expect(summary.props.numberOfLines).toBe(1);
+      expect(flattenedStyle(summary).textAlign).toBe('right');
+      expect(flattenedStyle(summary).fontVariant).toEqual(['tabular-nums']);
+      expect(summary).not.toHaveTextContent('•');
+      expect(summary).not.toHaveTextContent(/\n/);
+    }
+    expect(screen.getByTestId('hero-lift-summary-squat')).toHaveTextContent(
+      heroUniformSummary(5, 5, 70)
+    );
+    expect(
+      screen.getByTestId('hero-lift-summary-bench-press')
+    ).toHaveTextContent(heroUniformSummary(5, 5, 20));
+    expect(
+      screen.getByTestId('hero-lift-summary-barbell-row')
+    ).toHaveTextContent(heroUniformSummary(5, 5, 20));
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(3320)
+    );
+    expect(screen.getByTestId('hero-volume-warmup-note')).toBeTruthy();
   });
 
   it('renders Session Complete cleanly in dark theme', async () => {
