@@ -4,7 +4,7 @@ import {
   formatDeltaPreviewAccessibilityLabel,
   formatDeltaPreviewTitle,
 } from '../copy/format';
-import { solvePlateLoading } from '../solver/plateSolver';
+import { PlateLoadPlan, solvePlateLoading } from '../solver/plateSolver';
 
 export { formatPlannedSetRoleLabel } from '../copy/format';
 
@@ -35,6 +35,8 @@ export interface DeltaPreview {
   removePerSideKg: number;
   roundedNote: string | null;
   accessibilityLabel: string;
+  /** Solver plan from the current stack to the upcoming target stack. */
+  targetPlan: PlateLoadPlan;
 }
 
 /**
@@ -113,6 +115,7 @@ export function buildDeltaPreview(input: DeltaPreviewInput): DeltaPreview {
     removePerSideKg,
     roundedNote,
     accessibilityLabel,
+    targetPlan,
   };
 }
 
