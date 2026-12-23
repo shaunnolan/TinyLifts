@@ -289,7 +289,7 @@
    - **Strict Additive Rule:** Never display streaks, overdue days, missed workouts, or calendar grids.
 5. **Card 2 — "Lifetime vault" (Additive Cumulative Ledger):**
    - Separate card with breathing room below Today's workout, headed by a small hollow outline padlock icon + `Lifetime vault` (`13px` semibold sentence case).
-   - **50/50 two-column stat split** separated by a vertical divider—no prose sentences and no concatenated `Lifetime · N sessions` label: left `{lifetimeVolume.toLocaleString()} kg` above `Total volume`; right `{totalSessions.toLocaleString()}` above `Session` / `Sessions` (singular/pluralized).
+   - **50/50 two-column stat split** separated by a vertical divider, with each column's value and label centered within its column—no prose sentences and no concatenated `Lifetime · N sessions` label: left `{lifetimeVolume.toLocaleString()} kg` above `Total volume`; right `{totalSessions.toLocaleString()}` above `Session` / `Sessions` (singular/pluralized).
 6. **The Forward Momentum Bridge:**
    - Always advance the scheduled workout rotation once a session is banked (including warm-up-only and partial Low Battery sessions), e.g., `Workout A` → `Workout B` → `Workout A`.
    - Separate compact single-line card (small muted bookmark icon vertically centered with the first text line): `Next up: Workout B • Squat — Empty bar (5 × 20 kg)` with subtext `Your spot is saved.` Keep the compact `{reps} × {barWeight} kg` form on one line with no wrap or orphaned `20 kg)` at `360px`. Include the upcoming workout label alongside its first lift so repeating a shared lift (like Squat) clearly signals progression.

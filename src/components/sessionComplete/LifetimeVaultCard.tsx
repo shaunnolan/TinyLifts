@@ -171,6 +171,7 @@ const styles = StyleSheet.create({
   column: {
     flex: 1,
     gap: 2,
+    alignItems: 'center',
   },
   divider: {
     width: 1,
@@ -179,9 +180,11 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 24,
     lineHeight: 29,
+    textAlign: 'center',
   },
   statLabel: {
     fontSize: 13,
     lineHeight: 18,
+    textAlign: 'center',
   },
 });

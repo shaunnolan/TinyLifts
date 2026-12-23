@@ -1989,10 +1989,12 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         expect(flattenedStyle(totalColumn)).toMatchObject({
           flex: 1,
           gap: 2,
+          alignItems: 'center',
         });
         expect(flattenedStyle(sessionsColumn)).toMatchObject({
           flex: 1,
           gap: 2,
+          alignItems: 'center',
         });
 
         expect(
@@ -2014,6 +2016,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           fontSize: 24,
           lineHeight: 29,
           fontVariant: ['tabular-nums'],
+          textAlign: 'center',
         });
         const totalLabel = screen.getByTestId('lifetime-total-label');
         expect(totalLabel).toHaveTextContent(
@@ -2023,6 +2026,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           color: palette.inkSecondary,
           fontSize: 13,
           lineHeight: 18,
+          textAlign: 'center',
         });
 
         const sessionsCount = screen.getByTestId(
@@ -2039,6 +2043,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           fontSize: 24,
           lineHeight: 29,
           fontVariant: ['tabular-nums'],
+          textAlign: 'center',
         });
         const sessionsLabel = screen.getByTestId(
           'lifetime-sessions-label'
@@ -2050,6 +2055,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           color: palette.inkSecondary,
           fontSize: 13,
           lineHeight: 18,
+          textAlign: 'center',
         });
         expect(
           screen.queryByText(formatLifetimeSessionsLabel(1234))
