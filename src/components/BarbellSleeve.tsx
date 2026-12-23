@@ -266,12 +266,15 @@ export interface BarbellSleeveProps {
   testID?: string;
   /** Optional override for tests or explicit user preference. */
   reduceMotion?: boolean;
+  /** Hide the quiet helper line when surrounding screen context makes it redundant. */
+  showSubline?: boolean;
 }
 
 export function BarbellSleeve({
   plan,
   testID,
   reduceMotion: reduceMotionOverride,
+  showSubline = true,
 }: BarbellSleeveProps) {
   const { mode } = useTheme();
   const systemReduceMotion = useReducedMotion();
@@ -580,7 +583,7 @@ export function BarbellSleeve({
     arrowKind === 'add'
       ? DELTA_ARROW_ADD_COLOR
       : DELTA_ARROW_REMOVE_COLOR;
-  const deltaSubline = buildDeltaSubline(plan);
+  const deltaSubline = showSubline ? buildDeltaSubline(plan) : null;
 
   return (
     <View style={styles.container} testID={testID}>

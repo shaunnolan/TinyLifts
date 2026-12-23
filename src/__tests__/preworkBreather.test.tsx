@@ -341,9 +341,7 @@ describe('Pre-work set breather', () => {
       processColor(DELTA_ARROW_ADD_COLOR)
     );
     expect(sleeveQueries.queryByTestId('delta-remove-arrow')).toBeNull();
-    expect(
-      sleeveQueries.getByTestId('sleeve-instruction').props.children
-    ).toBe(formatKeepOnBar([20]));
+    expect(sleeveQueries.queryByTestId('sleeve-instruction')).toBeNull();
     expect(sleeveQueries.queryByTestId('sleeve-note')).toBeNull();
 
     const scroll = within(getByTestId('breather-screen-scroll'));

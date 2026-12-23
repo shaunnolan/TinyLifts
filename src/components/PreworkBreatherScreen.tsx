@@ -212,6 +212,7 @@ export function PreworkBreatherScreen() {
             <BarbellSleeve
               testID="breather-barbell-sleeve"
               plan={breatherData.deltaPreview.targetPlan}
+              showSubline={false}
             />
           </View>
         </View>

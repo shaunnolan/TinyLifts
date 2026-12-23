@@ -216,9 +216,7 @@ describe('Low Battery warm-up flow', () => {
       formatAddPerSide(5)
     );
     expect(queryByTestId('delta-badge-remove')).toBeNull();
-    expect(getByTestId('sleeve-instruction').props.children).toBe(
-      formatKeepOnBar([20])
-    );
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
     expect(getByTestId('delta-add-arrow')).toBeTruthy();
     await skipBreather();
 
