@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { BankedHeroCard } from './sessionComplete/BankedHeroCard';
+import { AffirmationBanner } from './sessionComplete/AffirmationBanner';
 import { EffortLogger } from './sessionComplete/EffortLogger';
 import { ForwardMomentumBridgeCard } from './sessionComplete/ForwardMomentumBridgeCard';
 import { GovernorCard } from './sessionComplete/GovernorCard';
+import { LifetimeVaultCard } from './sessionComplete/LifetimeVaultCard';
+import { SessionDoneButton } from './sessionComplete/SessionDoneButton';
+import { TodayWorkoutCard } from './sessionComplete/TodayWorkoutCard';
 import {
-  PrimaryButton,
   AppText,
   ScreenContainer,
   StatusPill,
@@ -15,8 +17,10 @@ import { triggerVaultLockPayoff } from '../feedback/vaultLockFeedback';
 import { pickDopamineSnack } from '../ledger/dopamineSnacks';
 import {
   buildNextUp,
+  buildTopLiftSummary,
   computeBankedKg,
 } from '../ledger/ledgerMath';
+import type { TopLiftSummary } from '../ledger/ledgerMath';
 import { BATTERY_META } from '../program/programEngine';
 import {
   formatVaultMissedRepAffirmation,
@@ -52,6 +56,7 @@ export function SessionCompleteScreen({
     sessionNote,
     safeBonusEnabled,
     lastSession,
+    sessionHistory,
     pendingDeloads,
     ensureSessionCommitted,
     setEffort,
@@ -91,6 +96,21 @@ export function SessionCompleteScreen({
     [completedSets, lastSession]
   );
 
+  const previousSessions = useMemo(
+    () => sessionHistory.filter((session) => session.id !== lastSession?.id),
+    [sessionHistory, lastSession]
+  );
+
+  const topLift = useMemo<TopLiftSummary | null>(
+    () =>
+      buildTopLiftSummary(
+        effectiveCompletedSets,
+        targetWeightKg,
+        previousSessions
+      ),
+    [effectiveCompletedSets, targetWeightKg, previousSessions]
+  );
+
   const addedKg = useMemo(
     () =>
       effectiveCompletedSets.length > 0
@@ -128,7 +148,7 @@ export function SessionCompleteScreen({
             },
           ]}
         >
-          <PrimaryButton
+          <SessionDoneButton
             testID="return-home-button"
             label={SESSION_COMPLETE_COPY.cta}
             onPress={handleDone}
@@ -145,26 +165,26 @@ export function SessionCompleteScreen({
         />
       </View>
 
-      <View style={styles.titleStack}>
-        <AppText
-          testID="session-complete-title"
-          variant="h1"
-          numberOfLines={1}
-        >
-          {SESSION_COMPLETE_COPY.title}
-        </AppText>
-        <AppText variant="body-sm" color="secondary">
-          {SESSION_COMPLETE_COPY.subtitle}
-        </AppText>
-      </View>
+      <AppText
+        testID="session-complete-title"
+        variant="h1"
+        numberOfLines={1}
+      >
+        {SESSION_COMPLETE_COPY.title}
+      </AppText>
 
-      <BankedHeroCard
+      <AffirmationBanner affirmation={affirmationText} />
+
+      <TodayWorkoutCard
         completedSets={effectiveCompletedSets}
         targetWeightKg={targetWeightKg}
         addedKg={addedKg}
+        topLift={topLift}
+      />
+
+      <LifetimeVaultCard
         lifetimeBankKg={lifetimeBankKg}
         sessionsBanked={sessionsBanked}
-        affirmation={affirmationText}
       />
 
       {pendingDeloads.map((deload) => (
@@ -215,9 +235,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-start',
     gap: 8,
-  },
-  titleStack: {
-    gap: 4,
   },
   footer: {
     borderTopWidth: 1,
