@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
 import { HERO_SUMMARY_COPY } from '../../copy/ledgerCopy';
 import { SESSION_COMPLETE_COPY } from '../../copy/sessionCompleteCopy';
@@ -13,139 +13,151 @@ export interface TopLiftMedallionProps {
   topLift: TopLiftSummary | null;
 }
 
+const TOKEN_COLORS = {
+  light: {
+    rim: '#B58D3D',
+    background: '#ECFDF5',
+    centerBackground: '#FFFFFF',
+    ink: '#047857',
+    accent: '#059669',
+  },
+  dark: {
+    rim: '#C9A24E',
+    background: '#0D2820',
+    centerBackground: '#171D24',
+    ink: '#34D399',
+    accent: '#10B981',
+  },
+} as const;
+
 /**
  * Commemorative top-lift token and status pill rendered as one vertically
- * centered stack: a 52px circular weight-plate medallion with the session's
- * heaviest working weight/lift, plus a detached pill beneath it ("NEW PR" or
- * "TOP LIFT"). Returns null when the session has no top lift to celebrate.
+ * centered stack: a responsive 76px/72px circular weight-plate medallion with
+ * the session's winning token weight and a detached pill beneath it
+ * ("NEW PR", "TOP LIFT", or "WARM-UP"). Returns null when there is no top lift.
  */
 export function TopLiftMedallion({ topLift }: TopLiftMedallionProps) {
   const { mode } = useTheme();
+  const { width } = useWindowDimensions();
 
   if (!topLift) {
     return null;
   }
 
+  const tokenColors = TOKEN_COLORS[mode];
+  const tokenSize = width <= 360 ? 72 : 76;
   const weightLabel = formatWeightKg(topLift.weightKg);
+  const isDecimal = weightLabel.includes('.');
+  const weightFontSize = isDecimal || weightLabel.length > 3
+    ? 13
+    : weightLabel.length === 3
+      ? 15
+      : 18;
+  const weightY =
+    weightFontSize === 18 ? 39.5 : weightFontSize === 15 ? 38.5 : 38;
   const weightUnitLabel = HERO_SUMMARY_COPY.weightUnit.toUpperCase();
-  const liftLabel = topLift.liftName.toUpperCase();
-  const pillLabel = topLift.isPersonalRecord
-    ? SESSION_COMPLETE_COPY.newPrLabel
-    : SESSION_COMPLETE_COPY.topLiftLabel;
+  const pillLabel =
+    topLift.kind === 'personal-record'
+      ? SESSION_COMPLETE_COPY.newPrLabel
+      : topLift.kind === 'top-lift'
+        ? SESSION_COMPLETE_COPY.topLiftLabel
+        : SESSION_COMPLETE_COPY.warmupLabel;
 
   return (
     <View testID="top-lift-stack" style={styles.stack}>
       <Svg
         testID="top-lift-medallion"
-        width={52}
-        height={52}
-        viewBox="0 0 52 52"
+        width={tokenSize}
+        height={tokenSize}
+        viewBox="0 0 80 80"
         fill="none"
       >
         <Circle
           testID="top-lift-medallion-rim"
-          cx={26}
-          cy={26}
-          r={24.5}
-          stroke="#B58D3D"
-          strokeWidth={2.5}
-          fill="#ECFDF5"
+          cx={40}
+          cy={40}
+          r={38}
+          stroke={tokenColors.rim}
+          strokeWidth={3}
+          fill={tokenColors.background}
         />
         <Circle
           testID="top-lift-medallion-notches"
-          cx={26}
-          cy={26}
-          r={22.5}
-          stroke="#059669"
-          strokeWidth={1.2}
-          strokeDasharray="2, 3"
+          cx={40}
+          cy={40}
+          r={34.5}
+          stroke={tokenColors.accent}
+          strokeWidth={1.5}
+          strokeDasharray="2.5 3.5"
           opacity={0.35}
-        />
-        <Circle
-          testID="top-lift-medallion-ring"
-          cx={26}
-          cy={26}
-          r={19}
-          stroke="#059669"
-          strokeWidth={1.8}
-          fill="none"
         />
         <Path
           testID="top-lift-medallion-laurel-left"
-          d="M 12 28 C 11 23, 13 18, 16 14"
-          stroke="#059669"
-          strokeWidth={1}
+          d="M 28.5 65.8 A 28.2 28.2 0 0 1 21.1 19.0"
+          stroke={tokenColors.accent}
+          strokeWidth={1.3}
           strokeLinecap="round"
           fill="none"
         />
         <Path
           testID="top-lift-medallion-laurel-right"
-          d="M 40 28 C 41 23, 39 18, 36 14"
-          stroke="#059669"
-          strokeWidth={1}
+          d="M 51.5 65.8 A 28.2 28.2 0 0 0 58.9 19.0"
+          stroke={tokenColors.accent}
+          strokeWidth={1.3}
           strokeLinecap="round"
           fill="none"
         />
         <Path
           testID="top-lift-medallion-leaves-left"
-          d="M 12 24 L 10 22 M 12.5 20 L 10.5 18 M 13.5 16 L 12 14"
-          stroke="#059669"
-          strokeWidth={1}
-          strokeLinecap="round"
+          d="M 25.9 64.4 Q 22.4 63.9 20.8 67.5 Q 24.8 67.8 25.9 64.4 Z M 18.4 58.1 Q 21.5 56.4 20.6 52.5 Q 17.2 54.8 18.4 58.1 Z M 13.5 49.6 Q 11.2 47.0 7.6 48.7 Q 10.5 51.5 13.5 49.6 Z M 11.8 40.0 Q 15.3 40.7 17.1 37.1 Q 13.1 36.7 11.8 40.0 Z M 13.5 30.4 Q 13.5 26.8 9.5 25.8 Q 10.0 29.8 13.5 30.4 Z M 18.4 21.9 Q 20.6 24.7 24.3 23.0 Q 21.5 20.1 18.4 21.9 Z"
+          fill={tokenColors.accent}
         />
         <Path
           testID="top-lift-medallion-leaves-right"
-          d="M 40 24 L 42 22 M 39.5 20 L 41.5 18 M 38.5 16 L 40 14"
-          stroke="#059669"
-          strokeWidth={1}
-          strokeLinecap="round"
+          d="M 54.1 64.4 Q 57.6 63.9 59.2 67.5 Q 55.2 67.8 54.1 64.4 Z M 61.6 58.1 Q 58.5 56.4 59.4 52.5 Q 62.8 54.8 61.6 58.1 Z M 66.5 49.6 Q 68.8 47.0 72.4 48.7 Q 69.5 51.5 66.5 49.6 Z M 68.2 40.0 Q 64.7 40.7 62.9 37.1 Q 66.9 36.7 68.2 40.0 Z M 66.5 30.4 Q 66.5 26.8 70.5 25.8 Q 70.0 29.8 66.5 30.4 Z M 61.6 21.9 Q 59.4 24.7 55.7 23.0 Q 58.5 20.1 61.6 21.9 Z"
+          fill={tokenColors.accent}
+        />
+        <Circle
+          testID="top-lift-medallion-anchor"
+          cx={40}
+          cy={66.2}
+          r={1.5}
+          fill={tokenColors.accent}
         />
         <Circle
           testID="top-lift-medallion-collar"
-          cx={26}
-          cy={26}
-          r={10.5}
-          stroke="#B58D3D"
-          strokeWidth={1}
-          fill="#FFFFFF"
+          cx={40}
+          cy={40}
+          r={19}
+          stroke={tokenColors.rim}
+          strokeWidth={1.2}
+          fill={tokenColors.centerBackground}
         />
         <SvgText
           testID="top-lift-medallion-weight"
-          x={26}
-          y={24.5}
+          x={40}
+          y={weightY}
           textAnchor="middle"
           fontFamily={fontFamilies.extrabold}
-          fontSize={12}
+          fontSize={weightFontSize}
           fontWeight="800"
-          fill="#047857"
-          letterSpacing={-0.2}
+          fill={tokenColors.ink}
+          letterSpacing={-0.3}
         >
           {weightLabel}
         </SvgText>
         <SvgText
           testID="top-lift-medallion-unit"
-          x={26}
-          y={32.5}
+          x={40}
+          y={51.5}
           textAnchor="middle"
           fontFamily={fontFamilies.bold}
-          fontSize={6.5}
+          fontSize={7.5}
           fontWeight="700"
-          fill="#047857"
-        >
-          {weightUnitLabel}
-        </SvgText>
-        <SvgText
-          testID="top-lift-medallion-lift"
-          x={26}
-          y={41.5}
-          textAnchor="middle"
-          fontFamily={fontFamilies.bold}
-          fontSize={5.5}
-          fontWeight="700"
-          fill="#059669"
+          fill={tokenColors.ink}
           letterSpacing={0.4}
         >
-          {liftLabel}
+          {weightUnitLabel}
         </SvgText>
       </Svg>
 
@@ -174,17 +186,17 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   pill: {
-    height: 15,
+    height: 18,
     minWidth: 42,
     borderRadius: 9999,
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pillText: {
     fontFamily: fontFamilies.bold,
-    fontSize: 9,
-    lineHeight: 11,
+    fontSize: 10,
+    lineHeight: 12,
     letterSpacing: 0.5,
     color: '#FFFFFF',
     textAlign: 'center',

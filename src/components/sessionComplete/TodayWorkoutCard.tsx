@@ -1,11 +1,20 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { formatVolumeDeltaKg } from '../../copy/format';
 import { HERO_SUMMARY_COPY } from '../../copy/ledgerCopy';
 import { SESSION_COMPLETE_COPY } from '../../copy/sessionCompleteCopy';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { buildHeroLiftRows } from '../../ledger/ledgerMath';
-import type { TopLiftSummary } from '../../ledger/ledgerMath';
+import { buildTodayWorkoutRows } from '../../ledger/ledgerMath';
+import type {
+  BankedSessionLog,
+  TopLiftSummary,
+} from '../../ledger/ledgerMath';
 import type { CompletedSetRecord } from '../../program/programEngine';
 import { useTheme } from '../../theme/ThemeProvider';
 import {
@@ -21,26 +30,45 @@ export interface TodayWorkoutCardProps {
   targetWeightKg: number;
   addedKg: number;
   topLift: TopLiftSummary | null;
+  previousSessions?: readonly BankedSessionLog[];
   testID?: string;
 }
 
 const SETTLE_DURATION_MS = 320;
 const SETTLE_EASING = Easing.bezier(0.16, 1, 0.3, 1);
 
+const PR_PILL_COLORS = {
+  light: {
+    background: '#ECFDF5',
+    border: '#A7F3D0',
+    text: '#047857',
+  },
+  dark: {
+    background: '#0D2820',
+    border: '#065F46',
+    text: '#34D399',
+  },
+} as const;
+
+const TOP_LIFT_TINT_COLORS = {
+  light: '#047857',
+  dark: '#34D399',
+} as const;
+
 /**
  * "Today's workout" card: top-lift medallion + status pill beside work-set
  * lift rows, a divider, and a centered warm-up-inclusive volume payoff.
- * Header uses Secondary Ink in light mode and Primary Ink in dark mode so the
- * quiet header stays readable against the dark card surface.
  */
 export function TodayWorkoutCard({
   completedSets,
   targetWeightKg,
   addedKg,
   topLift,
+  previousSessions = [],
   testID = 'today-workout-card',
 }: TodayWorkoutCardProps) {
   const { mode, colors } = useTheme();
+  const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const settle = useRef(new Animated.Value(0)).current;
 
@@ -69,11 +97,20 @@ export function TodayWorkoutCard({
     outputRange: [0.4, 1],
   });
 
-  const liftRows = buildHeroLiftRows(completedSets, targetWeightKg);
+  const isNarrow = width <= 360;
+  const liftRows = buildTodayWorkoutRows(
+    completedSets,
+    targetWeightKg,
+    previousSessions
+  );
   const hasWarmupReps = completedSets.some(
     (set) => set.role === 'warmup' && set.reps > 0
   );
+  const hasPersonalRecords = topLift?.kind === 'personal-record';
+  const tintTopLiftWeights = topLift?.kind === 'top-lift';
   const dividerColor = mode === 'light' ? '#E2E8F0' : colors.border;
+  const prPillColors = PR_PILL_COLORS[mode];
+  const topLiftTintColor = TOP_LIFT_TINT_COLORS[mode];
 
   return (
     <Animated.View
@@ -91,13 +128,19 @@ export function TodayWorkoutCard({
       <AppText
         testID="today-workout-title"
         variant="body-md"
-        color={mode === 'light' ? 'secondary' : 'primary'}
+        color="primary"
         style={styles.title}
       >
         {SESSION_COMPLETE_COPY.todayWorkoutTitle}
       </AppText>
 
-      <View testID="today-workout-upper" style={styles.upperSection}>
+      <View
+        testID="today-workout-upper"
+        style={[
+          styles.upperSection,
+          isNarrow ? styles.upperSectionNarrow : null,
+        ]}
+      >
         <TopLiftMedallion topLift={topLift} />
 
         <View testID="hero-session-summary" style={styles.liftList}>
@@ -110,33 +153,92 @@ export function TodayWorkoutCard({
               {HERO_SUMMARY_COPY.empty}
             </AppText>
           ) : (
-            liftRows.map((row) => (
-              <View
-                key={row.liftId}
-                testID={`hero-lift-row-${row.liftId}`}
-                style={styles.liftRow}
-              >
-                <AppText
-                  testID={`hero-lift-name-${row.liftId}`}
-                  variant="body-md"
-                  color="primary"
-                  numberOfLines={1}
-                  style={styles.liftName}
+            liftRows.map((row) => {
+              const shouldTintWeight =
+                tintTopLiftWeights &&
+                topLift !== null &&
+                row.workWeightKg !== null &&
+                Math.abs(row.workWeightKg - topLift.weightKg) < 1e-9 &&
+                row.weightLabel !== null;
+              return (
+                <View
+                  key={row.liftId}
+                  testID={`hero-lift-row-${row.liftId}`}
+                  style={[
+                    styles.liftRow,
+                    isNarrow ? styles.liftRowNarrow : null,
+                  ]}
                 >
-                  {row.liftName}
-                </AppText>
-                <AppText
-                  testID={`hero-lift-summary-${row.liftId}`}
-                  variant="body-md"
-                  color="primary"
-                  tabular
-                  numberOfLines={1}
-                  style={styles.liftSummary}
-                >
-                  {row.summary}
-                </AppText>
-              </View>
-            ))
+                  <View
+                    testID={`hero-lift-identity-${row.liftId}`}
+                    style={styles.liftIdentity}
+                  >
+                    <AppText
+                      testID={`hero-lift-name-${row.liftId}`}
+                      variant="body-md"
+                      color="primary"
+                      numberOfLines={1}
+                      style={[
+                        styles.liftName,
+                        isNarrow ? styles.liftTextNarrow : null,
+                      ]}
+                    >
+                      {row.liftName}
+                    </AppText>
+                    {hasPersonalRecords && row.isPersonalRecord ? (
+                      <View
+                        testID={`hero-lift-pr-pill-${row.liftId}`}
+                        style={[
+                          styles.rowPrPill,
+                          {
+                            backgroundColor: prPillColors.background,
+                            borderColor: prPillColors.border,
+                          },
+                        ]}
+                      >
+                        <AppText
+                          testID={`hero-lift-pr-text-${row.liftId}`}
+                          style={[
+                            styles.rowPrText,
+                            { color: prPillColors.text },
+                          ]}
+                        >
+                          {SESSION_COMPLETE_COPY.rowPrLabel}
+                        </AppText>
+                      </View>
+                    ) : null}
+                  </View>
+                  <AppText
+                    testID={`hero-lift-summary-${row.liftId}`}
+                    variant="body-md"
+                    color="primary"
+                    tabular
+                    numberOfLines={1}
+                    style={[
+                      styles.liftSummary,
+                      isNarrow ? styles.liftTextNarrow : null,
+                    ]}
+                  >
+                    {shouldTintWeight ? (
+                      <>
+                        {row.summaryPrefix}
+                        <AppText
+                          testID={`hero-lift-weight-${row.liftId}`}
+                          style={[
+                            styles.tintedWeight,
+                            { color: topLiftTintColor },
+                          ]}
+                        >
+                          {row.weightLabel ?? ''}
+                        </AppText>
+                      </>
+                    ) : (
+                      row.summary
+                    )}
+                  </AppText>
+                </View>
+              );
+            })
           )}
         </View>
       </View>
@@ -162,18 +264,10 @@ export function TodayWorkoutCard({
           color="secondary"
           style={styles.volumeLabel}
         >
-          {SESSION_COMPLETE_COPY.volumeToday}
+          {hasWarmupReps
+            ? SESSION_COMPLETE_COPY.volumeTodayWithWarmups
+            : SESSION_COMPLETE_COPY.volumeToday}
         </AppText>
-        {hasWarmupReps ? (
-          <AppText
-            testID="hero-volume-warmup-note"
-            variant="caption"
-            color="muted"
-            style={styles.volumeNote}
-          >
-            {SESSION_COMPLETE_COPY.volumeIncludesWarmups}
-          </AppText>
-        ) : null}
       </View>
     </Animated.View>
   );
@@ -184,7 +278,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radii.card,
     padding: spacing.cardPadding,
-    gap: spacing.sectionGap,
+    gap: 8,
   },
   title: {
     fontFamily: fontFamilies.semibold,
@@ -195,6 +289,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
+  },
+  upperSectionNarrow: {
+    gap: 12,
   },
   liftList: {
     flex: 1,
@@ -208,6 +305,14 @@ const styles = StyleSheet.create({
     flexWrap: 'nowrap',
     gap: 8,
   },
+  liftRowNarrow: {
+    gap: 6,
+  },
+  liftIdentity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+  },
   liftName: {
     flexShrink: 1,
     fontFamily: fontFamilies.semibold,
@@ -217,23 +322,46 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.semibold,
     textAlign: 'right',
   },
+  liftTextNarrow: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  rowPrPill: {
+    height: 15,
+    paddingHorizontal: 4.5,
+    borderRadius: 9999,
+    borderWidth: 1,
+    marginLeft: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowPrText: {
+    fontFamily: fontFamilies.bold,
+    fontSize: 9,
+    lineHeight: 9,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  tintedWeight: {
+    fontFamily: fontFamilies.semibold,
+    fontWeight: '600',
+  },
   divider: {
     height: 1,
     alignSelf: 'stretch',
   },
   volumeColumn: {
     alignItems: 'center',
-    gap: 2,
+    gap: 1,
   },
   volumeValue: {
     textAlign: 'center',
   },
   volumeLabel: {
+    fontFamily: fontFamilies.regular,
     fontSize: 13,
     lineHeight: 18,
-    textAlign: 'center',
-  },
-  volumeNote: {
     textAlign: 'center',
   },
 });

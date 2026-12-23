@@ -180,6 +180,7 @@ export function SessionCompleteScreen({
         targetWeightKg={targetWeightKg}
         addedKg={addedKg}
         topLift={topLift}
+        previousSessions={previousSessions}
       />
 
       <LifetimeVaultCard
