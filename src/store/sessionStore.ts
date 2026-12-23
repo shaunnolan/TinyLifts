@@ -136,6 +136,12 @@ export interface SessionStoreState {
   setStationEnvironment: (environment: StationEnvironment) => void;
   continueStationShift: () => void;
   bankSession: () => void;
+  /**
+   * Idempotently commits and persists the session for Screen 5: re-persists an
+   * already-banked session, or banks an active session with completed sets
+   * once. Never double-counts sessions or advances the rotation twice.
+   */
+  ensureSessionCommitted: () => void;
   setEffort: (effort: EffortLevel | null) => void;
   setSessionNote: (note: string) => void;
   toggleSafeBonus: () => void;
@@ -632,6 +638,37 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
     });
 
     if (banked) {
+      void persistCurrentLedger();
+      void persistProgression();
+    }
+  },
+
+  ensureSessionCommitted: () => {
+    let shouldPersist = false;
+
+    set((state) => {
+      if (state.phase === 'banked') {
+        // Already banked: never re-bank or advance rotation again. Re-persisting
+        // protects a finished session if the app is force-closed on Screen 5.
+        shouldPersist = state.lastSession !== null;
+        return state;
+      }
+      if (state.phase === 'active' && state.completedSets.length > 0) {
+        shouldPersist = true;
+        return {
+          ...buildBankedPartial(state, state.completedSets),
+          lastSetFeedback: null,
+          breatherEndsAt: null,
+          restEndsAt: null,
+          restDurationMs: REST_DURATION_MS,
+          restCuePlayed: false,
+          pendingStationShift: null,
+        };
+      }
+      return state;
+    });
+
+    if (shouldPersist) {
       void persistCurrentLedger();
       void persistProgression();
     }

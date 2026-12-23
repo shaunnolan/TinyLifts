@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { FeedbackMuteToggle } from './FeedbackMuteToggle';
 import { BankedHeroCard } from './sessionComplete/BankedHeroCard';
 import { EffortLogger } from './sessionComplete/EffortLogger';
 import { ForwardMomentumBridgeCard } from './sessionComplete/ForwardMomentumBridgeCard';
@@ -54,6 +53,7 @@ export function SessionCompleteScreen({
     safeBonusEnabled,
     lastSession,
     pendingDeloads,
+    ensureSessionCommitted,
     setEffort,
     setSessionNote,
     toggleSafeBonus,
@@ -64,6 +64,10 @@ export function SessionCompleteScreen({
   const payoffPlayed = useRef(false);
 
   useEffect(() => {
+    ensureSessionCommitted();
+  }, [ensureSessionCommitted]);
+
+  useEffect(() => {
     if (payoffPlayed.current) {
       return;
     }
@@ -72,6 +76,12 @@ export function SessionCompleteScreen({
       muted: useSessionStore.getState().feedbackMuted,
     });
   }, []);
+
+  const handleDone = () => {
+    // Persist the latest effort/note snapshot before clearing Screen 5 state.
+    ensureSessionCommitted();
+    resetToLaunch();
+  };
 
   const effectiveCompletedSets = useMemo(
     () =>
@@ -121,7 +131,7 @@ export function SessionCompleteScreen({
           <PrimaryButton
             testID="return-home-button"
             label={SESSION_COMPLETE_COPY.cta}
-            onPress={resetToLaunch}
+            onPress={handleDone}
           />
         </View>
       }
@@ -133,7 +143,6 @@ export function SessionCompleteScreen({
             sessionWorkoutId
           )}
         />
-        <FeedbackMuteToggle />
       </View>
 
       <View style={styles.titleStack}>
@@ -204,7 +213,7 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     gap: 8,
   },
   titleStack: {

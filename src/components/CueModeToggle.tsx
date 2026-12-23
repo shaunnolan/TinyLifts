@@ -13,8 +13,8 @@ import { AppText } from './ui';
  * Prominent global sound/haptics toggle. Cycles:
  * sound + haptics -> tactile only -> silent -> sound + haptics.
  *
- * Also hosts the legacy `feedback-mute-toggle` affordance from Session
- * Complete so both controls stay synchronized across screens.
+ * Also hosts the legacy `feedback-mute-toggle` affordance alongside the
+ * cue-mode cycle (Screen 5 omits the speaker/mute toggle entirely).
  */
 export function CueModeToggle() {
   const { colors } = useTheme();
