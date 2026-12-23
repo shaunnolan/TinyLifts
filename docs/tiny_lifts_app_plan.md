@@ -259,7 +259,7 @@
    - Session context (e.g., `Low Battery session • Workout A`).
    - Concise title: `Workout banked.`
    - Subtitle: `Every single rep counted today.`
-   - No speaker/mute toggle in this header (there is no active timer or cue on Screen 5); keep the top row to the status pill so header controls never overlap.
+   - No speaker/mute toggle in this header (there is no active timer or cue on Screen 5); keep the top row to the status pill so header controls never overlap. There is currently no settings gear or other header control on this screen.
 2. **Automatic Commit & Persistence:**
    - Opening Screen 5 commits and persists the finished session immediately (ledger, session history, workout rotation, and progression) so force-closing the app never loses it.
    - Opening Screen 5 is idempotent: re-opening/re-mounting re-persists without double-counting sessions or advancing the workout rotation twice.
@@ -269,11 +269,15 @@
    - Audio: Warm, subtle mechanical thud/chime (respecting the saved mute preference; must not interrupt background audio).
    - Visual confirmation of the session being locked/deposited (animation style and card structure governed by the style guide; no confetti).
 4. **Unified Session Summary & Additive Cumulative Ledger:**
-   - Confirmation label (`Vault locked`) paired with the completed lift/session summary:
-     - Uniform rep count across logged sets: `{sets} × {reps} @ {weight} kg` (e.g., `Squat • 1 × 5 @ 20 kg`).
-     - Uneven rep counts across logged sets: `{sets} sets · {total_reps} reps @ {weight} kg` (e.g., `Squat • 2 sets · 3 reps @ 20 kg`). Never join per-set rep counts with `/` after `×` (e.g., avoid `2 × 1/2`).
-     - Adapt concisely for Half/Full Battery multi-lift sessions.
-   - Two-stat volume summary: session volume added (e.g., `+100 kg` / `Volume today`) and lifetime cumulative volume with session count (e.g., `200 kg` / `Lifetime · 2 sessions`, handling singular/plural `1 session` vs. `2 sessions`).
+   - **Standalone lock badge:** Always render `✓ Vault locked` on its own row above the lift list with consistent vertical spacing—never inline beside the lift summary, even for 1-lift sessions.
+   - **Stacked two-column lift rows:** One row per lift in first-logged order; lift name left-aligned in sentence case, compact work-set-only summary right-aligned (`tabular-nums`, single line, no wrap before `@` at `360px` width, no `•` bullets or mixed `·`/`•` separators—only `×`, `@`, `·`, `,`):
+     - Uniform work reps & weight (1+ work sets): `{sets} × {reps} @ {weight} kg` (e.g., `3 × 5 @ 70 kg`, `1 × 5 @ 70 kg`).
+     - Uneven work reps at one weight: `{reps joined with ", "} @ {weight} kg` (e.g., `5, 5, 4 @ 70 kg`). Never join per-set rep counts with `/` after `×` (e.g., avoid `2 × 1/2`).
+     - Fallback when work sets differ in weight: `{sets} sets · {total_reps} reps @ top {max_weight} kg`.
+     - 0 logged work sets (abandoned during warm-ups): `{n} warm-up set · {total_reps} reps` (singular) / `{n} warm-up sets · {total_reps} reps` (plural) (e.g., `2 warm-up sets · 10 reps`).
+     - Warm-up sets never mix into work-set counts, reps, or displayed working weights.
+   - Two-stat volume summary: session volume added (e.g., `+920 kg` / `Volume today`, with a quiet secondary `incl. warm-ups` label beneath `Volume today` only when 1+ warm-up sets were logged) and lifetime cumulative volume with session count (e.g., `200 kg` / `Lifetime · 2 sessions`, handling singular/plural `1 session` vs. `2 sessions`).
+   - **Warm-Up-Inclusive Volume:** `Volume today` and `Lifetime` sum `weight × reps logged` across all logged sets (warm-ups + work sets) using each set's actual logged weight, so every rep moved counts—including warm-up-only early exits.
    - **Strict Additive Rule:** Never display streaks, overdue days, missed workouts, or calendar grids.
 5. **Randomized "Dopamine Snack" Affirmation / Missed-Work-Set Note:**
    - Display **one** message inside the unified summary card—never stack a separate missed-rep banner alongside the affirmation.

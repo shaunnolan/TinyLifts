@@ -31,7 +31,7 @@ Existing domain modules may re-export copy symbols from `src/copy/` for backward
 ## Writing resilient tests
 
 - Import the same copy constants/formatters used by production code. A wording change in `src/copy/` should not break tests.
-- For dynamic copy, pass explicit test inputs to the formatter (for example `formatAddPerSide(5)`, `formatKeepOnBar([20])`, `formatHeroSessionSummary(sets, targetWeightKg)`) rather than retyping the full expected sentence.
+- For dynamic copy, pass explicit test inputs to the formatter (for example `formatAddPerSide(5)`, `formatKeepOnBar([20])`, `buildHeroLiftRows(sets, targetWeightKg)`) rather than retyping the full expected sentence.
 - For incidental labels, prefer structural assertions: `testID`, accessibility role/state, child order, counts, style, phase/state transitions, geometry, colors, and persisted data.
 - Keep tests meaningful:
   - Do **not** replace behavior coverage with a single `expect(renderedText).toBe(sameFormatter(...))` tautology; pair copy checks with behavior/state/structure assertions.
