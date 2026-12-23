@@ -125,17 +125,17 @@ const VIEWPORT_CASES = [
 ] as const;
 
 const WEIGHT_FONT_CASES = [
-  [100, 15, 38.5],
-  [72.5, 13, 38],
-  [102.5, 13, 38],
-  [1000, 13, 38],
+  [100, 15, 45, 53.5],
+  [72.5, 13, 44.5, 53],
+  [102.5, 13, 44.5, 53],
+  [1000, 13, 44.5, 53],
 ] as const;
 
 const RESPONSIVE_WEIGHT_CASES = VIEWPORT_CASES.flatMap(
   ([theme, viewportWidth, tokenSize]) =>
     WEIGHT_FONT_CASES.map(
-      ([weightKg, fontSize, y]) =>
-        [weightKg, theme, viewportWidth, tokenSize, fontSize, y] as const
+      ([weightKg, fontSize, y, unitY]) =>
+        [weightKg, theme, viewportWidth, tokenSize, fontSize, y, unitY] as const
     )
 );
 
@@ -658,7 +658,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           processColor(medallion.ink)
         );
         expect(Number(weightLabel.props.font.fontSize)).toBe(18);
-        expect(firstNumber(weightLabel.props.y)).toBe(39.5);
+        expect(firstNumber(weightLabel.props.y)).toBe(46);
         expect(
           resolvedColor(
             screen.getByTestId('top-lift-medallion-unit').props.fill
@@ -894,7 +894,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         processColor(medallion.ink)
       );
       expect(firstNumber(weightLabel.props.x)).toBe(40);
-      expect(firstNumber(weightLabel.props.y)).toBe(38);
+      expect(firstNumber(weightLabel.props.y)).toBe(44.5);
 
       const unitLabel = screen.getByTestId('top-lift-medallion-unit');
       expect(nodeText(unitLabel)).toBe(
@@ -911,7 +911,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         processColor(medallion.ink)
       );
       expect(firstNumber(unitLabel.props.x)).toBe(40);
-      expect(firstNumber(unitLabel.props.y)).toBe(51.5);
+      expect(firstNumber(unitLabel.props.y)).toBe(53);
     });
 
     it('picks the highest working weight across lifts for the medallion and renders first-logged PR rows beside it', async () => {
@@ -1835,7 +1835,8 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         viewportWidth,
         expectedTokenSize,
         expectedFontSize,
-        expectedY
+        expectedY,
+        expectedUnitY
       ) => {
         mockWindowWidth(viewportWidth);
         resetStore(
@@ -1877,7 +1878,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         );
         expect(Number(unitLabel.props.font.fontSize)).toBe(7.5);
         expect(firstNumber(unitLabel.props.x)).toBe(40);
-        expect(firstNumber(unitLabel.props.y)).toBe(51.5);
+        expect(firstNumber(unitLabel.props.y)).toBe(expectedUnitY);
       }
     );
   });

@@ -30,6 +30,16 @@ const TOKEN_COLORS = {
   },
 } as const;
 
+// Numerals are optically centered in the r=19 collar (cy=40) using Figtree
+// cap heights (~12/10/9 units at 18/15/13px). The unit baseline sits 8.5 units
+// lower so the numeral-to-unit ink gap stays consistent (~2.5 units).
+const TOKEN_NUMERAL_BASELINES = {
+  18: 46,
+  15: 45,
+  13: 44.5,
+} as const;
+const TOKEN_UNIT_BASELINE_OFFSET = 8.5;
+
 /**
  * Commemorative top-lift token and status pill rendered as one vertically
  * centered stack: a responsive 76px/72px circular weight-plate medallion with
@@ -53,8 +63,8 @@ export function TopLiftMedallion({ topLift }: TopLiftMedallionProps) {
     : weightLabel.length === 3
       ? 15
       : 18;
-  const weightY =
-    weightFontSize === 18 ? 39.5 : weightFontSize === 15 ? 38.5 : 38;
+  const weightY = TOKEN_NUMERAL_BASELINES[weightFontSize];
+  const unitY = weightY + TOKEN_UNIT_BASELINE_OFFSET;
   const weightUnitLabel = HERO_SUMMARY_COPY.weightUnit.toUpperCase();
   const pillLabel =
     topLift.kind === 'personal-record'
@@ -149,7 +159,7 @@ export function TopLiftMedallion({ topLift }: TopLiftMedallionProps) {
         <SvgText
           testID="top-lift-medallion-unit"
           x={40}
-          y={51.5}
+          y={unitY}
           textAnchor="middle"
           fontFamily={fontFamilies.bold}
           fontSize={7.5}

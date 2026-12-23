@@ -562,13 +562,13 @@ describe('Session Complete & Banked payoff', () => {
     const medallionWeight = screen.getByTestId('top-lift-medallion-weight');
     expect(nodeText(medallionWeight)).toBe(formatWeightKg(20));
     expect(Number(medallionWeight.props.font.fontSize)).toBe(18);
-    expect(firstNumber(medallionWeight.props.y)).toBe(39.5);
+    expect(firstNumber(medallionWeight.props.y)).toBe(46);
     const medallionUnit = screen.getByTestId('top-lift-medallion-unit');
     expect(nodeText(medallionUnit)).toBe(
       HERO_SUMMARY_COPY.weightUnit.toUpperCase()
     );
     expect(Number(medallionUnit.props.font.fontSize)).toBe(7.5);
-    expect(firstNumber(medallionUnit.props.y)).toBe(51.5);
+    expect(firstNumber(medallionUnit.props.y)).toBe(54.5);
     const topLiftPill = screen.getByTestId('top-lift-pill');
     expect(flattenedStyle(topLiftPill)).toMatchObject({
       backgroundColor: TOP_LIFT_PILL_BACKGROUND.light,
@@ -1874,12 +1874,12 @@ describe('Session Complete & Banked payoff', () => {
   });
 
   it.each([
-    [70, 18, 39.5],
-    [100, 15, 38.5],
-    [72.5, 13, 38],
+    [70, 18, 46, 54.5],
+    [100, 15, 45, 53.5],
+    [72.5, 13, 44.5, 53],
   ] as const)(
     'auto-sizes the medallion weight %s kg label to %spx at y=%s',
-    async (weightKg, expectedFontSize, expectedY) => {
+    async (weightKg, expectedFontSize, expectedY, expectedUnitY) => {
       const completedSets: CompletedSetRecord[] = [
         {
           liftId: 'squat',
@@ -1905,7 +1905,7 @@ describe('Session Complete & Banked payoff', () => {
       expect(firstNumber(weightLabel.props.y)).toBe(expectedY);
       const unitLabel = screen.getByTestId('top-lift-medallion-unit');
       expect(Number(unitLabel.props.font.fontSize)).toBe(7.5);
-      expect(firstNumber(unitLabel.props.y)).toBe(51.5);
+      expect(firstNumber(unitLabel.props.y)).toBe(expectedUnitY);
     }
   );
 
