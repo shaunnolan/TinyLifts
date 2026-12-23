@@ -15,14 +15,18 @@ import EmptyBarSmokeScreen from '../../app/index';
 import { ACTIVE_SET_COPY } from '../copy/activeSetCopy';
 import {
   formatActiveSetPill,
-  formatLifetimeSessionsLabel,
+  formatLocalizedNumber,
   formatMuteToggleLabel,
   formatProgramWorkoutPill,
   formatSessionCompletePill,
   formatVolumeDeltaKg,
   formatWeightKgLabel,
 } from '../copy/format';
-import { CARRYOVER_COPY, HERO_SUMMARY_COPY } from '../copy/ledgerCopy';
+import {
+  CARRYOVER_COPY,
+  EFFORT_COPY,
+  HERO_SUMMARY_COPY,
+} from '../copy/ledgerCopy';
 import { formatWeightKg } from '../copy/weight';
 import {
   GOVERNOR_COPY,
@@ -32,6 +36,7 @@ import {
 import { resetVaultLockFeedbackForTests } from '../feedback/vaultLockFeedback';
 import { DOPAMINE_SNACKS } from '../ledger/dopamineSnacks';
 import {
+  buildHeroLiftRows,
   buildNextUp,
   DEFAULT_EFFORT_LEVEL,
   formatCarryoverSummary,
@@ -63,6 +68,9 @@ import {
   darkPalette,
   fontFamilies,
   lightPalette,
+  radii,
+  spacing,
+  touchTargets,
 } from '../theme/tokens';
 
 const initialMetrics = {
@@ -75,6 +83,21 @@ const createAudioPlayerMock = ExpoAudio.createAudioPlayer as jest.Mock;
 const setAudioModeAsyncMock = ExpoAudio.setAudioModeAsync as jest.Mock;
 
 const nextUpAfterWorkoutA = buildNextUp('stronglifts-5x5', 'A').label;
+const LIGHT_BANNER_BORDER = '#A7F3D0';
+const SELECTED_CHIP_TEXT_COLOR = {
+  light: '#065F46',
+  dark: '#A7F3D0',
+} as const;
+const LIGHT_CARD_DIVIDER = '#E2E8F0';
+const BRIDGE_BACKGROUND_BY_MODE = {
+  light: '#F8FAFC',
+  dark: '#1B232C',
+} as const;
+const TOP_LIFT_PILL_BACKGROUND = {
+  light: '#059669',
+  dark: '#047857',
+} as const;
+const WHITE_TEXT_COLOR = '#FFFFFF';
 const carriedForwardOrLastTimePattern = new RegExp(
   `${SESSION_COMPLETE_COPY.legacy.carriedForward}|${CARRYOVER_COPY.prefix}`
 );
@@ -141,39 +164,59 @@ const fullBatteryWorkoutASets: CompletedSetRecord[] = [
   })),
 ];
 
-function heroWeight(weightKg: number): string {
-  return `${formatWeightKg(weightKg)} ${HERO_SUMMARY_COPY.weightUnit}`;
+function expectedLiftRow(
+  completedSets: readonly CompletedSetRecord[],
+  targetWeightKg: number,
+  liftId: CompletedSetRecord['liftId']
+) {
+  const row = buildHeroLiftRows(completedSets, targetWeightKg).find(
+    (candidate) => candidate.liftId === liftId
+  );
+  if (!row) {
+    throw new Error(`Missing expected hero lift row for ${liftId}`);
+  }
+  return row;
 }
 
-function heroUniformSummary(
-  sets: number,
-  reps: number,
-  weightKg: number
-): string {
-  return `${sets}${HERO_SUMMARY_COPY.timesSeparator}${reps}${
-    HERO_SUMMARY_COPY.atSeparator
-  }${heroWeight(weightKg)}`;
+function nodeText(node: { props?: Record<string, any> }): string {
+  const children = node.props?.children;
+  if (typeof children === 'string' || typeof children === 'number') {
+    return String(children);
+  }
+  if (Array.isArray(children)) {
+    return children
+      .map((child) => {
+        if (typeof child === 'string' || typeof child === 'number') {
+          return String(child);
+        }
+        if (child && typeof child === 'object' && 'props' in child) {
+          return nodeText(child as { props?: Record<string, any> });
+        }
+        return '';
+      })
+      .join('');
+  }
+  if (children && typeof children === 'object' && 'props' in children) {
+    return nodeText(children as { props?: Record<string, any> });
+  }
+  return '';
 }
 
-function heroRepsListSummary(
-  repsList: readonly number[],
-  weightKg: number
-): string {
-  return `${repsList.join(HERO_SUMMARY_COPY.repsSeparator)}${
-    HERO_SUMMARY_COPY.atSeparator
-  }${heroWeight(weightKg)}`;
-}
-
-function heroWarmupOnlySummary(sets: number, totalReps: number): string {
-  return `${sets} ${
-    sets === 1
-      ? HERO_SUMMARY_COPY.warmupSetSingular
-      : HERO_SUMMARY_COPY.warmupSetPlural
-  }${HERO_SUMMARY_COPY.setsSeparator}${totalReps} ${
-    totalReps === 1
-      ? HERO_SUMMARY_COPY.repSingular
-      : HERO_SUMMARY_COPY.repPlural
-  }`;
+function collectTestIds(node: any, ids: string[] = []): string[] {
+  if (!node || typeof node !== 'object') {
+    return ids;
+  }
+  if (Array.isArray(node)) {
+    node.forEach((child) => collectTestIds(child, ids));
+    return ids;
+  }
+  if (node.props?.testID) {
+    ids.push(String(node.props.testID));
+  }
+  if (Array.isArray(node.children)) {
+    node.children.forEach((child: any) => collectTestIds(child, ids));
+  }
+  return ids;
 }
 
 async function renderScreen(
@@ -304,30 +347,39 @@ describe('Session Complete & Banked payoff', () => {
     );
   });
 
-  it('renders the unified banked hero card, compact bridge, optional logging, and pinned CTA after banking early', async () => {
+  it('renders the banked header, affirmation banner, separate Today\'s workout and Lifetime vault cards, compact bridge, optional logging, and pinned CTA after banking early', async () => {
     const screen = await renderScreen('light');
 
     await bankAfterWarmup(screen);
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
-    expect(screen.getByTestId('session-complete-title')).toHaveTextContent(
-      SESSION_COMPLETE_COPY.title
-    );
-    expect(
-      screen.getByText(SESSION_COMPLETE_COPY.subtitle)
-    ).toBeTruthy();
+    const title = screen.getByTestId('session-complete-title');
+    expect(title).toHaveTextContent(SESSION_COMPLETE_COPY.title);
+    expect(title.props.numberOfLines).toBe(1);
+    // No subtitle under the title.
+    expect(screen.queryByText(SESSION_COMPLETE_COPY.subtitle)).toBeNull();
+    expect(screen.queryByTestId('session-complete-subtitle')).toBeNull();
     expect(
       screen.getByText(
         formatSessionCompletePill(BATTERY_META.full.label, 'A')
       )
     ).toBeTruthy();
 
-    // Old stacked boxes/seal/stamp are gone.
-    expect(screen.queryByTestId('vault-lock-card')).toBeNull();
-    expect(screen.queryByTestId('vault-latch')).toBeNull();
-    expect(screen.queryByTestId('vault-stamp')).toBeNull();
-    expect(screen.queryByTestId('lifetime-ledger-card')).toBeNull();
-    expect(screen.queryByTestId('dopamine-snack-card')).toBeNull();
+    // Old stacked boxes/seal/stamp and removed card/banner testIDs are gone.
+    for (const removedId of [
+      'vault-lock-card',
+      'vault-latch',
+      'vault-stamp',
+      'lifetime-ledger-card',
+      'dopamine-snack-card',
+      'banked-hero-card',
+      'vault-locked-badge',
+      'hero-stats-row',
+      'hero-stats-divider',
+      'affirmation-strip',
+    ]) {
+      expect(screen.queryByTestId(removedId)).toBeNull();
+    }
     expect(
       screen.queryByText(SESSION_COMPLETE_COPY.legacy.dopamineSnack)
     ).toBeNull();
@@ -339,47 +391,117 @@ describe('Session Complete & Banked payoff', () => {
         new RegExp(SESSION_COMPLETE_COPY.legacy.vaultLockEngaged)
       )
     ).toBeNull();
-
-    // Unified neutral-bordered hero card.
-    const heroCard = screen.getByTestId('banked-hero-card');
-    expect(flattenedStyle(heroCard).backgroundColor).toBe(lightPalette.card);
-    expect(flattenedStyle(heroCard).borderColor).toBe(lightPalette.border);
-    expect(flattenedStyle(heroCard).borderWidth).toBe(1);
-
-    const lockBadge = screen.getByTestId('vault-locked-badge');
-    expect(flattenedStyle(lockBadge).backgroundColor).toBe(
-      lightPalette.selectedTint
-    );
-    expect(flattenedStyle(lockBadge).borderColor).toBe(
-      lightPalette.selectedBorder
-    );
-    expect(flattenedStyle(lockBadge).alignSelf).toBe('flex-start');
-    expect(lockBadge).toHaveTextContent(
-      SESSION_COMPLETE_COPY.vaultLockedBadge
-    );
-    const summaryList = screen.getByTestId('hero-session-summary');
-    expect(within(summaryList).queryByTestId('vault-locked-badge')).toBeNull();
     expect(
-      within(summaryList).queryByText(SESSION_COMPLETE_COPY.vaultLockedBadge)
+      screen.queryByText(SESSION_COMPLETE_COPY.vaultLockedBadge)
     ).toBeNull();
-    const heroChildTestIds = heroCard.children.map((child) =>
-      typeof child === 'string' ? '' : child.props.testID
+
+    // Title is followed directly by the affirmation banner.
+    const orderedTestIds = collectTestIds(screen.toJSON());
+    const titleIndex = orderedTestIds.indexOf('session-complete-title');
+    expect(titleIndex).toBeGreaterThanOrEqual(0);
+    expect(orderedTestIds.indexOf('affirmation-banner')).toBe(titleIndex + 1);
+
+    const banner = screen.getByTestId('affirmation-banner');
+    expect(flattenedStyle(banner)).toMatchObject({
+      backgroundColor: lightPalette.selectedTint,
+      borderColor: LIGHT_BANNER_BORDER,
+      borderWidth: 1,
+      borderRadius: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      flexDirection: 'row',
+    });
+    expect(screen.getByTestId('affirmation-checkmark')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.checkmark
     );
-    expect(heroChildTestIds.indexOf('vault-locked-badge')).toBeGreaterThanOrEqual(
-      0
+    expect(
+      flattenedStyle(screen.getByTestId('affirmation-checkmark')).color
+    ).toBe(SELECTED_CHIP_TEXT_COLOR.light);
+    expect(screen.getByTestId('affirmation-text')).toHaveTextContent(
+      DOPAMINE_SNACKS[0]
     );
-    expect(heroChildTestIds.indexOf('vault-locked-badge')).toBeLessThan(
-      heroChildTestIds.indexOf('hero-session-summary')
+    expect(
+      flattenedStyle(screen.getByTestId('affirmation-text')).color
+    ).toBe(SELECTED_CHIP_TEXT_COLOR.light);
+
+    // Card 1: Today's workout with medallion, lift rows, divider, and volume.
+    const todayCard = screen.getByTestId('today-workout-card');
+    expect(flattenedStyle(todayCard)).toMatchObject({
+      backgroundColor: lightPalette.card,
+      borderColor: lightPalette.border,
+      borderWidth: 1,
+      borderRadius: radii.card,
+      padding: spacing.cardPadding,
+    });
+    const todayTitle = screen.getByTestId('today-workout-title');
+    expect(todayTitle).toHaveTextContent(SESSION_COMPLETE_COPY.todayWorkoutTitle);
+    expect(flattenedStyle(todayTitle).color).toBe(lightPalette.inkSecondary);
+    expect(childTestIds(todayCard)).toEqual([
+      'today-workout-title',
+      'today-workout-upper',
+      'today-workout-divider',
+      'hero-volume-column',
+    ]);
+    expect(orderedTestIds.indexOf('today-workout-card')).toBeGreaterThan(
+      orderedTestIds.indexOf('affirmation-banner')
+    );
+    expect(orderedTestIds.indexOf('lifetime-vault-card')).toBeGreaterThan(
+      orderedTestIds.indexOf('today-workout-card')
     );
 
+    const upper = screen.getByTestId('today-workout-upper');
+    expect(flattenedStyle(upper)).toMatchObject({
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+    });
+    expect(childTestIds(upper)).toEqual([
+      'top-lift-stack',
+      'hero-session-summary',
+    ]);
+
+    const medallion = screen.getByTestId('top-lift-medallion');
+    expect(Number(medallion.props.width)).toBe(52);
+    expect(Number(medallion.props.height)).toBe(52);
+    const bankedSets =
+      useSessionStore.getState().lastSession?.completedSets ?? [];
+    const squatRow = expectedLiftRow(bankedSets, 20, 'squat');
+    expect(nodeText(screen.getByTestId('top-lift-medallion-weight'))).toBe(
+      formatWeightKg(20)
+    );
+    expect(nodeText(screen.getByTestId('top-lift-medallion-unit'))).toBe(
+      HERO_SUMMARY_COPY.weightUnit.toUpperCase()
+    );
+    expect(nodeText(screen.getByTestId('top-lift-medallion-lift'))).toBe(
+      squatRow.liftName.toUpperCase()
+    );
+    const topLiftPill = screen.getByTestId('top-lift-pill');
+    expect(flattenedStyle(topLiftPill)).toMatchObject({
+      backgroundColor: TOP_LIFT_PILL_BACKGROUND.light,
+      height: 15,
+      borderRadius: 9999,
+    });
+    expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.topLiftLabel
+    );
+    expect(
+      flattenedStyle(screen.getByTestId('top-lift-pill-text')).color
+    ).toBe(WHITE_TEXT_COLOR);
+
+    const summaryList = screen.getByTestId('hero-session-summary');
+    expect(within(summaryList).queryByTestId('top-lift-stack')).toBeNull();
+    expect(
+      within(summaryList).queryByText(SESSION_COMPLETE_COPY.topLiftLabel)
+    ).toBeNull();
     const lightRow = screen.getByTestId('hero-lift-row-squat');
     const lightName = screen.getByTestId('hero-lift-name-squat');
     const lightSummary = screen.getByTestId('hero-lift-summary-squat');
     expect(lightRow).toBeTruthy();
-    expect(lightName).toHaveTextContent('Squat');
-    expect(lightSummary).toHaveTextContent(heroWarmupOnlySummary(1, 5));
+    expect(lightName).toHaveTextContent(squatRow.liftName);
+    expect(lightSummary).toHaveTextContent(squatRow.summary);
     expect(flattenedStyle(lightRow).flexDirection).toBe('row');
     expect(flattenedStyle(lightRow).justifyContent).toBe('space-between');
+    expect(flattenedStyle(lightRow).flexWrap).toBe('nowrap');
     expect(lightName.props.numberOfLines).toBe(1);
     expect(lightSummary.props.numberOfLines).toBe(1);
     expect(flattenedStyle(lightName).color).toBe(lightPalette.inkPrimary);
@@ -390,53 +512,105 @@ describe('Session Complete & Banked payoff', () => {
     expect(flattenedStyle(lightSummary).fontVariant).toEqual(['tabular-nums']);
     expect(lightSummary).not.toHaveTextContent('•');
     expect(lightSummary).not.toHaveTextContent(
-      SESSION_COMPLETE_COPY.vaultLockedBadge
+      SESSION_COMPLETE_COPY.topLiftLabel
     );
 
-    // Two-column volume stat split with neutral 1px divider.
-    expect(screen.getByTestId('hero-stats-row')).toBeTruthy();
+    // Divider and centered session volume in Card 1.
+    const divider = screen.getByTestId('today-workout-divider');
+    expect(flattenedStyle(divider)).toMatchObject({
+      height: 1,
+      alignSelf: 'stretch',
+      backgroundColor: LIGHT_CARD_DIVIDER,
+    });
+    const volumeColumn = screen.getByTestId('hero-volume-column');
+    expect(flattenedStyle(volumeColumn).alignItems).toBe('center');
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
       formatVolumeDeltaKg(100)
     );
-    expect(
-      screen.getByText(SESSION_COMPLETE_COPY.volumeToday)
-    ).toBeTruthy();
-    expect(screen.getByTestId('hero-volume-warmup-note')).toHaveTextContent(
+    const volumeLabel = screen.getByTestId('today-volume-label');
+    expect(volumeLabel).toHaveTextContent(SESSION_COMPLETE_COPY.volumeToday);
+    expect(flattenedStyle(volumeLabel).color).toBe(lightPalette.inkSecondary);
+    const warmupNote = screen.getByTestId('hero-volume-warmup-note');
+    expect(warmupNote).toHaveTextContent(
       SESSION_COMPLETE_COPY.volumeIncludesWarmups
     );
-    expect(
-      flattenedStyle(screen.getByTestId('hero-volume-warmup-note')).color
-    ).toBe(lightPalette.inkSecondary);
+    expect(flattenedStyle(warmupNote).color).toBe(lightPalette.inkMuted);
+
+    // Card 2: separate Lifetime vault card with a two-column stat split.
+    const lifetimeCard = screen.getByTestId('lifetime-vault-card');
+    expect(flattenedStyle(lifetimeCard)).toMatchObject({
+      backgroundColor: lightPalette.card,
+      borderColor: lightPalette.border,
+      borderWidth: 1,
+      borderRadius: radii.card,
+      padding: spacing.cardPadding,
+    });
+    expect(within(todayCard).queryByTestId('lifetime-vault-card')).toBeNull();
+    expect(within(lifetimeCard).queryByTestId('today-workout-card')).toBeNull();
+    expect(within(todayCard).queryByTestId('hero-lifetime-column')).toBeNull();
+    expect(within(todayCard).queryByTestId('hero-lifetime-total')).toBeNull();
+    expect(within(lifetimeCard).queryByTestId('hero-volume-column')).toBeNull();
+    expect(screen.getByTestId('lifetime-vault-icon')).toBeTruthy();
+    const lifetimeTitle = screen.getByTestId('lifetime-vault-title');
+    expect(lifetimeTitle).toHaveTextContent(
+      SESSION_COMPLETE_COPY.lifetimeVaultTitle
+    );
+    expect(flattenedStyle(lifetimeTitle).color).toBe(lightPalette.inkPrimary);
+    const lifetimeColumn = screen.getByTestId('hero-lifetime-column');
+    expect(flattenedStyle(lifetimeColumn).flex).toBe(1);
     expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
       formatWeightKgLabel(100)
     );
+    const totalVolumeLabel = screen.getByTestId('lifetime-total-label');
+    expect(totalVolumeLabel).toHaveTextContent(
+      SESSION_COMPLETE_COPY.totalVolumeLabel
+    );
+    expect(flattenedStyle(totalVolumeLabel).color).toBe(
+      lightPalette.inkSecondary
+    );
+    const lifetimeDivider = screen.getByTestId('lifetime-vault-divider');
+    expect(flattenedStyle(lifetimeDivider)).toMatchObject({
+      width: 1,
+      alignSelf: 'stretch',
+      backgroundColor: LIGHT_CARD_DIVIDER,
+    });
     expect(
-      screen.getByText(formatLifetimeSessionsLabel(1))
-    ).toBeTruthy();
-    const divider = screen.getByTestId('hero-stats-divider');
-    expect(flattenedStyle(divider).width).toBe(1);
-    expect(flattenedStyle(divider).backgroundColor).toBe(lightPalette.border);
-    expect(flattenedStyle(screen.getByTestId('hero-volume-column')).flex).toBe(1);
-    expect(flattenedStyle(screen.getByTestId('hero-lifetime-column')).flex).toBe(1);
+      flattenedStyle(screen.getByTestId('lifetime-sessions-column')).flex
+    ).toBe(1);
+    expect(screen.getByTestId('lifetime-sessions-count')).toHaveTextContent(
+      formatLocalizedNumber(1)
+    );
+    const sessionsLabel = screen.getByTestId('lifetime-sessions-label');
+    expect(sessionsLabel).toHaveTextContent(
+      SESSION_COMPLETE_COPY.sessionSingular
+    );
+    expect(flattenedStyle(sessionsLabel).color).toBe(
+      lightPalette.inkSecondary
+    );
     expect(
       screen.queryByText(SESSION_COMPLETE_COPY.legacy.addedToLifetimeBank)
     ).toBeNull();
     expect(screen.queryByTestId('hero-session-meta')).toBeNull();
     expect(screen.queryByTestId('hero-lifetime-meta')).toBeNull();
-    expect(screen.getByTestId('affirmation-strip')).toBeTruthy();
-    expect(
-      flattenedStyle(screen.getByTestId('affirmation-strip')).backgroundColor
-    ).toBe(lightPalette.selectedTint);
-    expect(screen.getByText(DOPAMINE_SNACKS[0])).toBeTruthy();
 
-    // Compact neutral Forward Momentum Bridge with monochrome bookmark.
+    // Compact single-line Forward Momentum Bridge with monochrome bookmark.
     const bridge = screen.getByTestId('forward-momentum-bridge');
-    expect(flattenedStyle(bridge).backgroundColor).toBe(lightPalette.card);
-    expect(flattenedStyle(bridge).borderColor).toBe(lightPalette.border);
+    expect(flattenedStyle(bridge)).toMatchObject({
+      backgroundColor: BRIDGE_BACKGROUND_BY_MODE.light,
+      borderColor: lightPalette.border,
+      borderWidth: 1,
+      borderRadius: radii.pill,
+      paddingVertical: 10,
+      paddingHorizontal: spacing.cardPaddingCompact,
+    });
     expect(screen.getByTestId('bookmark-icon')).toBeTruthy();
-    expect(screen.getByTestId('next-up-label')).toHaveTextContent(
-      nextUpAfterWorkoutA
-    );
+    const nextUpLabel = screen.getByTestId('next-up-label');
+    expect(nextUpLabel).toHaveTextContent(nextUpAfterWorkoutA);
+    expect(nextUpLabel.props.numberOfLines).toBe(1);
+    expect(nextUpLabel.props.adjustsFontSizeToFit).toBe(true);
+    expect(nextUpLabel.props.minimumFontScale).toBe(0.85);
+    expect(flattenedStyle(nextUpLabel).fontFamily).toBe(fontFamilies.semibold);
+    expect(flattenedStyle(nextUpLabel).fontSize).toBe(13);
     expect(screen.getByTestId('forward-momentum-subtext')).toHaveTextContent(
       SESSION_COMPLETE_COPY.forwardMomentumSubtext
     );
@@ -450,16 +624,36 @@ describe('Session Complete & Banked payoff', () => {
       screen.queryByText(carriedForwardOrLastTimePattern)
     ).toBeNull();
 
-    // No effort chip is pre-selected.
+    // No effort chip is pre-selected; unselected chips use neutral styling.
     expect(useSessionStore.getState().sessionEffort).toBeNull();
     for (const effort of ['easy', 'solid', 'grind'] as const) {
+      const chip = screen.getByTestId(`effort-chip-${effort}`);
+      expect(chip.props.accessibilityState).toMatchObject({ selected: false });
+      expect(flattenedStyle(chip)).toMatchObject({
+        backgroundColor: lightPalette.card,
+        borderColor: lightPalette.border,
+        borderWidth: 1,
+        borderRadius: radii.pill,
+        minHeight: touchTargets.min,
+      });
       expect(
-        screen.getByTestId(`effort-chip-${effort}`).props.accessibilityState
-      ).toMatchObject({ selected: false });
+        within(chip).queryByText(SESSION_COMPLETE_COPY.checkmark)
+      ).toBeNull();
     }
-    expect(screen.getByTestId('session-note-input').props.placeholder).toBe(
+    const noteInput = screen.getByTestId('session-note-input');
+    expect(noteInput.props.placeholder).toBe(
       SESSION_COMPLETE_COPY.noteInputPlaceholder
     );
+    expect(flattenedStyle(noteInput)).toMatchObject({
+      height: 44,
+      borderWidth: 1,
+      borderRadius: radii.pill,
+      paddingHorizontal: spacing.cardPaddingCompact,
+      paddingVertical: spacing.cardPaddingCompact,
+      backgroundColor: lightPalette.card,
+      borderColor: lightPalette.border,
+      color: lightPalette.inkPrimary,
+    });
 
     // Governor only on Full Battery.
     expect(screen.getByTestId('governor-card')).toBeTruthy();
@@ -468,10 +662,27 @@ describe('Session Complete & Banked payoff', () => {
     // Pinned safe-area footer CTA with concise label.
     const returnHomeButton = screen.getByTestId('return-home-button');
     expect(returnHomeButton).toBeTruthy();
-    expect(
-      within(returnHomeButton).getByText(SESSION_COMPLETE_COPY.cta)
-    ).toBeTruthy();
-    expect(screen.getByTestId('session-complete-footer')).toBeTruthy();
+    const ctaLabel = within(returnHomeButton).getByText(
+      SESSION_COMPLETE_COPY.cta
+    );
+    expect(ctaLabel).toBeTruthy();
+    expect(flattenedStyle(returnHomeButton)).toMatchObject({
+      backgroundColor: lightPalette.accentPrimary,
+      height: touchTargets.primaryButton,
+      borderRadius: radii.button,
+    });
+    expect(flattenedStyle(ctaLabel)).toMatchObject({
+      color: WHITE_TEXT_COLOR,
+      fontFamily: fontFamilies.extrabold,
+      fontSize: 16,
+    });
+    const footer = screen.getByTestId('session-complete-footer');
+    expect(flattenedStyle(footer)).toMatchObject({
+      backgroundColor: lightPalette.canvas,
+      borderTopColor: lightPalette.border,
+      borderTopWidth: 1,
+    });
+    expect(within(footer).getByTestId('return-home-button')).toBeTruthy();
     expect(
       within(screen.getByTestId('banked-screen-scroll')).queryByTestId(
         'return-home-button'
@@ -704,31 +915,35 @@ describe('Session Complete & Banked payoff', () => {
   it('randomizes the embedded affirmation per mount using the rotating pool', async () => {
     const first = await renderScreen('light');
     await bankAfterWarmup(first);
-    expect(first.getByText(DOPAMINE_SNACKS[0])).toBeTruthy();
+    expect(first.getByTestId('affirmation-text')).toHaveTextContent(
+      DOPAMINE_SNACKS[0]
+    );
     await first.unmount();
 
     (Math.random as jest.Mock).mockReturnValue(0.9999);
     const second = await renderScreen('light');
     expect(second.getByTestId('banked-screen')).toBeTruthy();
     expect(
-      second.getByText(DOPAMINE_SNACKS[DOPAMINE_SNACKS.length - 1])
-    ).toBeTruthy();
+      second.getByTestId('affirmation-text')
+    ).toHaveTextContent(DOPAMINE_SNACKS[DOPAMINE_SNACKS.length - 1]);
   });
 
-  it('renders work-set hero details, singular/plural counts, and advances Low Battery Squat to Bench press', async () => {
+  it('renders work-set hero details, NEW PR medallion, singular/plural counts, and advances Low Battery Squat to Bench press', async () => {
+    const completedSets: CompletedSetRecord[] = [
+      { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
+      { liftId: 'squat', role: 'work', ordinal: 1, reps: 5 },
+    ];
     resetStore({
       phase: 'banked',
       battery: 'low',
       targetWeightKg: 70,
-      completedSets: [
-        { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
-        { liftId: 'squat', role: 'work', ordinal: 1, reps: 5 },
-      ],
+      completedSets,
       sessionsBanked: 3,
       lifetimeBankKg: 800,
     });
 
     const screen = await renderScreen('dark');
+    const squatRow = expectedLiftRow(completedSets, 70, 'squat');
 
     expect(
       screen.getByText(
@@ -738,8 +953,8 @@ describe('Session Complete & Banked payoff', () => {
     expect(screen.getByTestId('hero-lift-row-squat')).toBeTruthy();
     const darkLiftName = screen.getByTestId('hero-lift-name-squat');
     const darkLiftSummary = screen.getByTestId('hero-lift-summary-squat');
-    expect(darkLiftName).toHaveTextContent('Squat');
-    expect(darkLiftSummary).toHaveTextContent(heroUniformSummary(1, 5, 70));
+    expect(darkLiftName).toHaveTextContent(squatRow.liftName);
+    expect(darkLiftSummary).toHaveTextContent(squatRow.summary);
     expect(darkLiftSummary).not.toHaveTextContent(
       HERO_SUMMARY_COPY.warmupSetSingular
     );
@@ -753,30 +968,74 @@ describe('Session Complete & Banked payoff', () => {
     expect(darkLiftSummary.props.numberOfLines).toBe(1);
     expect(
       within(screen.getByTestId('hero-session-summary')).queryByTestId(
-        'vault-locked-badge'
+        'top-lift-stack'
       )
     ).toBeNull();
     expect(darkLiftSummary).not.toHaveTextContent(
-      SESSION_COMPLETE_COPY.vaultLockedBadge
+      SESSION_COMPLETE_COPY.newPrLabel
     );
+
+    expect(nodeText(screen.getByTestId('top-lift-medallion-weight'))).toBe(
+      formatWeightKg(70)
+    );
+    expect(nodeText(screen.getByTestId('top-lift-medallion-lift'))).toBe(
+      squatRow.liftName.toUpperCase()
+    );
+    expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.newPrLabel
+    );
+    expect(
+      flattenedStyle(screen.getByTestId('top-lift-pill')).backgroundColor
+    ).toBe(TOP_LIFT_PILL_BACKGROUND.dark);
+
+    const todayCard = screen.getByTestId('today-workout-card');
+    expect(flattenedStyle(todayCard)).toMatchObject({
+      backgroundColor: darkPalette.card,
+      borderColor: darkPalette.border,
+    });
+    expect(flattenedStyle(screen.getByTestId('today-workout-title')).color).toBe(
+      darkPalette.inkPrimary
+    );
+    expect(
+      flattenedStyle(screen.getByTestId('today-workout-divider')).backgroundColor
+    ).toBe(darkPalette.border);
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
       formatVolumeDeltaKg(450)
     );
-    expect(
-      screen.getByText(SESSION_COMPLETE_COPY.volumeToday)
-    ).toBeTruthy();
+    expect(screen.getByTestId('today-volume-label')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeToday
+    );
     expect(screen.getByTestId('hero-volume-warmup-note')).toHaveTextContent(
       SESSION_COMPLETE_COPY.volumeIncludesWarmups
     );
     expect(
       flattenedStyle(screen.getByTestId('hero-volume-warmup-note')).color
-    ).toBe(darkPalette.inkSecondary);
+    ).toBe(darkPalette.inkMuted);
+
+    const lifetimeCard = screen.getByTestId('lifetime-vault-card');
+    expect(flattenedStyle(lifetimeCard)).toMatchObject({
+      backgroundColor: darkPalette.card,
+      borderColor: darkPalette.border,
+    });
     expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
       formatWeightKgLabel(800)
     );
     expect(
-      screen.getByText(formatLifetimeSessionsLabel(3))
-    ).toBeTruthy();
+      flattenedStyle(screen.getByTestId('lifetime-vault-divider')).backgroundColor
+    ).toBe(darkPalette.border);
+    expect(screen.getByTestId('lifetime-sessions-count')).toHaveTextContent(
+      formatLocalizedNumber(3)
+    );
+    expect(screen.getByTestId('lifetime-sessions-label')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.sessionPlural
+    );
+    expect(
+      flattenedStyle(screen.getByTestId('hero-lifetime-column')).flex
+    ).toBe(1);
+    expect(
+      flattenedStyle(screen.getByTestId('lifetime-sessions-column')).flex
+    ).toBe(1);
+
     expect(screen.getByTestId('next-up-label')).toHaveTextContent(
       nextUpAfterWorkoutA
     );
@@ -785,19 +1044,15 @@ describe('Session Complete & Banked payoff', () => {
     );
     expect(screen.queryByTestId('governor-card')).toBeNull();
 
-    const hero = screen.getByTestId('banked-hero-card');
-    expect(flattenedStyle(hero).backgroundColor).toBe(darkPalette.card);
-    expect(flattenedStyle(hero).borderColor).toBe(darkPalette.border);
-    expect(
-      flattenedStyle(screen.getByTestId('hero-stats-divider')).backgroundColor
-    ).toBe(darkPalette.border);
-    const lockBadge = screen.getByTestId('vault-locked-badge');
-    expect(flattenedStyle(lockBadge).backgroundColor).toBe(
-      darkPalette.selectedTint
-    );
-    expect(flattenedStyle(lockBadge).borderColor).toBe(
-      darkPalette.selectedBorder
-    );
+    for (const removedId of [
+      'banked-hero-card',
+      'vault-locked-badge',
+      'hero-stats-row',
+      'hero-stats-divider',
+      'affirmation-strip',
+    ]) {
+      expect(screen.queryByTestId(removedId)).toBeNull();
+    }
 
     // Opening Screen 5 with seeded banked data must not fabricate a session.
     const seeded = useSessionStore.getState();
@@ -846,6 +1101,19 @@ describe('Session Complete & Banked payoff', () => {
     expect(
       screen.getByTestId('effort-chip-solid').props.accessibilityState
     ).toMatchObject({ selected: false });
+    const selectedChip = screen.getByTestId('effort-chip-easy');
+    expect(flattenedStyle(selectedChip)).toMatchObject({
+      backgroundColor: lightPalette.selectedTint,
+      borderColor: lightPalette.selectedBorder,
+      borderWidth: 1,
+      borderRadius: radii.pill,
+    });
+    expect(
+      flattenedStyle(within(selectedChip).getByText(EFFORT_COPY.easy)).color
+    ).toBe(SELECTED_CHIP_TEXT_COLOR.light);
+    expect(
+      within(selectedChip).queryByText(SESSION_COMPLETE_COPY.checkmark)
+    ).toBeNull();
 
     // Re-mounting the banked screen (same store) keeps the logged values.
     await screen.unmount();
@@ -952,9 +1220,12 @@ describe('Session Complete & Banked payoff', () => {
     expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
       formatWeightKgLabel(200)
     );
-    expect(
-      screen.getByText(formatLifetimeSessionsLabel(2))
-    ).toBeTruthy();
+    expect(screen.getByTestId('lifetime-sessions-count')).toHaveTextContent(
+      formatLocalizedNumber(2)
+    );
+    expect(screen.getByTestId('lifetime-sessions-label')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.sessionPlural
+    );
     expect(screen.queryByTestId('carried-forward-summary')).toBeNull();
     expect(
       screen.queryByText(carriedForwardOrLastTimePattern)
@@ -1039,12 +1310,18 @@ describe('Session Complete & Banked payoff', () => {
     await flushLedgerPersistence();
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
+    const bankedState = useSessionStore.getState();
+    const squatRow = expectedLiftRow(
+      bankedState.completedSets,
+      bankedState.targetWeightKg,
+      'squat'
+    );
     expect(screen.getByTestId('hero-lift-row-squat')).toBeTruthy();
     expect(screen.getByTestId('hero-lift-name-squat')).toHaveTextContent(
-      'Squat'
+      squatRow.liftName
     );
     expect(screen.getByTestId('hero-lift-summary-squat')).toHaveTextContent(
-      heroUniformSummary(1, 5, 70)
+      squatRow.summary
     );
     expect(
       screen.getByTestId('hero-session-summary')
@@ -1058,9 +1335,12 @@ describe('Session Complete & Banked payoff', () => {
     expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
       formatWeightKgLabel(920)
     );
-    expect(
-      screen.getByText(formatLifetimeSessionsLabel(1))
-    ).toBeTruthy();
+    expect(screen.getByTestId('lifetime-sessions-count')).toHaveTextContent(
+      formatLocalizedNumber(1)
+    );
+    expect(screen.getByTestId('lifetime-sessions-label')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.sessionSingular
+    );
     expect(screen.getByTestId('next-up-label')).toHaveTextContent(
       nextUpAfterWorkoutA
     );
@@ -1089,72 +1369,86 @@ describe('Session Complete & Banked payoff', () => {
     });
 
     const screen = await renderScreen('light');
+    const expectedRows = buildHeroLiftRows(halfBatteryWorkoutBSets, 20);
 
     expect(childTestIds(screen.getByTestId('hero-session-summary'))).toEqual([
-      'hero-lift-row-squat',
-      'hero-lift-row-overhead-press',
+      ...expectedRows.map((row) => `hero-lift-row-${row.liftId}`),
     ]);
     expect(screen.queryByTestId('hero-lift-row-deadlift')).toBeNull();
-    expect(screen.getByTestId('hero-lift-name-squat')).toHaveTextContent(
-      'Squat'
-    );
-    expect(screen.getByTestId('hero-lift-summary-squat')).toHaveTextContent(
-      heroUniformSummary(3, 5, 70)
-    );
-    expect(
-      screen.getByTestId('hero-lift-name-overhead-press')
-    ).toHaveTextContent('Overhead press');
-    expect(
-      screen.getByTestId('hero-lift-summary-overhead-press')
-    ).toHaveTextContent(heroUniformSummary(3, 5, 20));
-    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
-      formatVolumeDeltaKg(1920)
-    );
+    for (const row of expectedRows) {
+      expect(
+        screen.getByTestId(`hero-lift-name-${row.liftId}`)
+      ).toHaveTextContent(row.liftName);
+      expect(
+        screen.getByTestId(`hero-lift-summary-${row.liftId}`)
+      ).toHaveTextContent(row.summary);
+    }
+    const volumeDelta = screen.getByTestId('hero-volume-delta');
+    expect(volumeDelta).toHaveTextContent(formatVolumeDeltaKg(1920));
+    expect(volumeDelta).toHaveTextContent(/,/);
     expect(screen.getByTestId('hero-volume-warmup-note')).toHaveTextContent(
       SESSION_COMPLETE_COPY.volumeIncludesWarmups
     );
-    expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
-      formatWeightKgLabel(1920)
+    const lifetimeTotal = screen.getByTestId('hero-lifetime-total');
+    expect(lifetimeTotal).toHaveTextContent(formatWeightKgLabel(1920));
+    expect(lifetimeTotal).toHaveTextContent(/,/);
+    expect(screen.getByTestId('lifetime-sessions-count')).toHaveTextContent(
+      formatLocalizedNumber(1)
+    );
+    expect(screen.getByTestId('lifetime-sessions-label')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.sessionSingular
+    );
+    expect(nodeText(screen.getByTestId('top-lift-medallion-weight'))).toBe(
+      formatWeightKg(70)
+    );
+    expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.newPrLabel
     );
   });
 
   it.each(['light', 'dark'] as const)(
     'omits the warm-up volume note when no warm-up sets were logged in %s theme',
     async (theme) => {
+      const workOnlySets: CompletedSetRecord[] = [
+        {
+          liftId: 'overhead-press',
+          role: 'work',
+          ordinal: 1,
+          reps: 5,
+          targetWeightKg: 20,
+        },
+        {
+          liftId: 'overhead-press',
+          role: 'work',
+          ordinal: 2,
+          reps: 5,
+          targetWeightKg: 20,
+        },
+        {
+          liftId: 'overhead-press',
+          role: 'work',
+          ordinal: 3,
+          reps: 5,
+          targetWeightKg: 20,
+        },
+      ];
       resetStore({
         phase: 'banked',
         battery: 'half',
         workoutId: 'B',
         targetWeightKg: 20,
-        completedSets: [
-          {
-            liftId: 'overhead-press',
-            role: 'work',
-            ordinal: 1,
-            reps: 5,
-            targetWeightKg: 20,
-          },
-          {
-            liftId: 'overhead-press',
-            role: 'work',
-            ordinal: 2,
-            reps: 5,
-            targetWeightKg: 20,
-          },
-          {
-            liftId: 'overhead-press',
-            role: 'work',
-            ordinal: 3,
-            reps: 5,
-            targetWeightKg: 20,
-          },
-        ],
+        completedSets: workOnlySets,
         sessionsBanked: 1,
         lifetimeBankKg: 300,
       });
       const palette = theme === 'light' ? lightPalette : darkPalette;
 
       const screen = await renderScreen(theme);
+      const expectedRow = expectedLiftRow(
+        workOnlySets,
+        20,
+        'overhead-press'
+      );
 
       expect(
         screen.getByTestId('hero-lift-row-overhead-press')
@@ -1163,8 +1457,8 @@ describe('Session Complete & Banked payoff', () => {
       const liftSummary = screen.getByTestId(
         'hero-lift-summary-overhead-press'
       );
-      expect(liftName).toHaveTextContent('Overhead press');
-      expect(liftSummary).toHaveTextContent(heroUniformSummary(3, 5, 20));
+      expect(liftName).toHaveTextContent(expectedRow.liftName);
+      expect(liftSummary).toHaveTextContent(expectedRow.summary);
       expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
       expect(
         screen.queryByText(SESSION_COMPLETE_COPY.volumeIncludesWarmups)
@@ -1181,6 +1475,46 @@ describe('Session Complete & Banked payoff', () => {
     }
   );
 
+  it.each(['light', 'dark'] as const)(
+    'omits the warm-up volume note when warm-up sets have zero reps in %s theme',
+    async (theme) => {
+      resetStore({
+        phase: 'banked',
+        battery: 'half',
+        workoutId: 'B',
+        targetWeightKg: 20,
+        completedSets: [
+          {
+            liftId: 'squat',
+            role: 'warmup',
+            ordinal: 1,
+            reps: 0,
+            targetWeightKg: 20,
+          },
+          {
+            liftId: 'overhead-press',
+            role: 'work',
+            ordinal: 1,
+            reps: 5,
+            targetWeightKg: 20,
+          },
+        ],
+        sessionsBanked: 1,
+        lifetimeBankKg: 100,
+      });
+
+      const screen = await renderScreen(theme);
+
+      expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
+      expect(
+        screen.queryByText(SESSION_COMPLETE_COPY.volumeIncludesWarmups)
+      ).toBeNull();
+      expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+        formatVolumeDeltaKg(100)
+      );
+    }
+  );
+
   it('banks a warm-up-only early exit with work-free row copy and warm-up volume', async () => {
     const screen = await renderScreen('light');
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
@@ -1189,61 +1523,77 @@ describe('Session Complete & Banked payoff', () => {
     await fireEvent.press(screen.getByTestId('bank-today-button'));
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
+    const bankedSets =
+      useSessionStore.getState().lastSession?.completedSets ?? [];
+    const squatRow = expectedLiftRow(bankedSets, 20, 'squat');
     expect(childTestIds(screen.getByTestId('hero-session-summary'))).toEqual([
-      'hero-lift-row-squat',
+      `hero-lift-row-${squatRow.liftId}`,
     ]);
     const summary = screen.getByTestId('hero-lift-summary-squat');
-    expect(summary).toHaveTextContent(heroWarmupOnlySummary(2, 10));
+    expect(summary).toHaveTextContent(squatRow.summary);
     expect(summary).not.toHaveTextContent(HERO_SUMMARY_COPY.atSeparator.trim());
+    expect(nodeText(summary)).toContain(HERO_SUMMARY_COPY.setsSeparator);
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
       formatVolumeDeltaKg(300)
     );
     expect(screen.getByTestId('hero-volume-warmup-note')).toHaveTextContent(
       SESSION_COMPLETE_COPY.volumeIncludesWarmups
     );
+    expect(nodeText(screen.getByTestId('top-lift-medallion-weight'))).toBe(
+      formatWeightKg(40)
+    );
+    expect(nodeText(screen.getByTestId('top-lift-medallion-lift'))).toBe(
+      squatRow.liftName.toUpperCase()
+    );
+    expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.topLiftLabel
+    );
     // 5 × 20 kg + 5 × 40 kg, counted at each set’s logged warm-up load.
     expect(useSessionStore.getState().lastSession?.addedKg).toBe(300);
   });
 
   it('renders missed-rep work sets as a comma-joined row without slash fractions', async () => {
+    const missedRepSets: CompletedSetRecord[] = [
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 1,
+        reps: 5,
+        targetReps: 5,
+        targetWeightKg: 70,
+      },
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 2,
+        reps: 5,
+        targetReps: 5,
+        targetWeightKg: 70,
+      },
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 3,
+        reps: 4,
+        targetReps: 5,
+        targetWeightKg: 70,
+      },
+    ];
     resetStore({
       phase: 'banked',
       battery: 'full',
       targetWeightKg: 20,
-      completedSets: [
-        {
-          liftId: 'squat',
-          role: 'work',
-          ordinal: 1,
-          reps: 5,
-          targetReps: 5,
-          targetWeightKg: 70,
-        },
-        {
-          liftId: 'squat',
-          role: 'work',
-          ordinal: 2,
-          reps: 5,
-          targetReps: 5,
-          targetWeightKg: 70,
-        },
-        {
-          liftId: 'squat',
-          role: 'work',
-          ordinal: 3,
-          reps: 4,
-          targetReps: 5,
-          targetWeightKg: 70,
-        },
-      ],
+      completedSets: missedRepSets,
       sessionsBanked: 1,
       lifetimeBankKg: 980,
     });
 
     const screen = await renderScreen('light');
+    const expectedRow = expectedLiftRow(missedRepSets, 20, 'squat');
 
     const summary = screen.getByTestId('hero-lift-summary-squat');
-    expect(summary).toHaveTextContent(heroRepsListSummary([5, 5, 4], 70));
+    expect(summary).toHaveTextContent(expectedRow.summary);
+    expect(nodeText(summary)).toContain(HERO_SUMMARY_COPY.repsSeparator);
     expect(summary).not.toHaveTextContent(/\d\/\d/);
     expect(summary).not.toHaveTextContent('•');
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
@@ -1264,16 +1614,18 @@ describe('Session Complete & Banked payoff', () => {
     });
 
     const screen = await renderScreen('light', 360);
+    const expectedRows = buildHeroLiftRows(fullBatteryWorkoutASets, 20);
 
     expect(childTestIds(screen.getByTestId('hero-session-summary'))).toEqual([
-      'hero-lift-row-squat',
-      'hero-lift-row-bench-press',
-      'hero-lift-row-barbell-row',
+      ...expectedRows.map((row) => `hero-lift-row-${row.liftId}`),
     ]);
-    for (const liftId of ['squat', 'bench-press', 'barbell-row']) {
+    for (const expectedRow of expectedRows) {
+      const liftId = expectedRow.liftId;
       const row = screen.getByTestId(`hero-lift-row-${liftId}`);
       const name = screen.getByTestId(`hero-lift-name-${liftId}`);
       const summary = screen.getByTestId(`hero-lift-summary-${liftId}`);
+      expect(name).toHaveTextContent(expectedRow.liftName);
+      expect(summary).toHaveTextContent(expectedRow.summary);
       expect(flattenedStyle(row).flexDirection).toBe('row');
       expect(flattenedStyle(row).flexWrap).toBe('nowrap');
       expect(name.props.numberOfLines).toBe(1);
@@ -1283,15 +1635,6 @@ describe('Session Complete & Banked payoff', () => {
       expect(summary).not.toHaveTextContent('•');
       expect(summary).not.toHaveTextContent(/\n/);
     }
-    expect(screen.getByTestId('hero-lift-summary-squat')).toHaveTextContent(
-      heroUniformSummary(5, 5, 70)
-    );
-    expect(
-      screen.getByTestId('hero-lift-summary-bench-press')
-    ).toHaveTextContent(heroUniformSummary(5, 5, 20));
-    expect(
-      screen.getByTestId('hero-lift-summary-barbell-row')
-    ).toHaveTextContent(heroUniformSummary(5, 5, 20));
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
       formatVolumeDeltaKg(3320)
     );
@@ -1303,16 +1646,103 @@ describe('Session Complete & Banked payoff', () => {
     await bankAfterWarmup(screen);
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
-    expect(screen.getByTestId('session-complete-title')).toHaveTextContent(
-      SESSION_COMPLETE_COPY.title
+    const title = screen.getByTestId('session-complete-title');
+    expect(title).toHaveTextContent(SESSION_COMPLETE_COPY.title);
+    expect(flattenedStyle(title).color).toBe(darkPalette.inkPrimary);
+    expect(screen.queryByText(SESSION_COMPLETE_COPY.subtitle)).toBeNull();
+
+    const todayCard = screen.getByTestId('today-workout-card');
+    const lifetimeCard = screen.getByTestId('lifetime-vault-card');
+    expect(flattenedStyle(todayCard)).toMatchObject({
+      backgroundColor: darkPalette.card,
+      borderColor: darkPalette.border,
+    });
+    expect(flattenedStyle(lifetimeCard)).toMatchObject({
+      backgroundColor: darkPalette.card,
+      borderColor: darkPalette.border,
+    });
+    expect(flattenedStyle(screen.getByTestId('today-workout-title')).color).toBe(
+      darkPalette.inkPrimary
     );
-    expect(screen.getByTestId('banked-hero-card')).toBeTruthy();
-    expect(screen.getByTestId('affirmation-strip')).toBeTruthy();
-    expect(flattenedStyle(screen.getByTestId('banked-hero-card')).borderColor).toBe(
-      darkPalette.border
+
+    const banner = screen.getByTestId('affirmation-banner');
+    expect(flattenedStyle(banner)).toMatchObject({
+      backgroundColor: darkPalette.selectedTint,
+      borderColor: darkPalette.selectedBorder,
+      borderWidth: 1,
+      borderRadius: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    });
+    expect(screen.getByTestId('affirmation-checkmark')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.checkmark
     );
     expect(
-      flattenedStyle(screen.getByTestId('return-home-button')).backgroundColor
-    ).toBe(darkPalette.accentPrimary);
+      flattenedStyle(screen.getByTestId('affirmation-checkmark')).color
+    ).toBe(SELECTED_CHIP_TEXT_COLOR.dark);
+    expect(screen.getByTestId('affirmation-text')).toHaveTextContent(
+      DOPAMINE_SNACKS[0]
+    );
+    expect(
+      flattenedStyle(screen.getByTestId('affirmation-text')).color
+    ).toBe(SELECTED_CHIP_TEXT_COLOR.dark);
+
+    expect(
+      flattenedStyle(screen.getByTestId('today-workout-divider')).backgroundColor
+    ).toBe(darkPalette.border);
+    expect(
+      flattenedStyle(screen.getByTestId('lifetime-vault-divider')).backgroundColor
+    ).toBe(darkPalette.border);
+
+    const bridge = screen.getByTestId('forward-momentum-bridge');
+    expect(flattenedStyle(bridge)).toMatchObject({
+      backgroundColor: BRIDGE_BACKGROUND_BY_MODE.dark,
+      borderColor: darkPalette.border,
+    });
+    expect(flattenedStyle(screen.getByTestId('next-up-label')).color).toBe(
+      darkPalette.inkPrimary
+    );
+
+    const unselectedChip = screen.getByTestId('effort-chip-easy');
+    expect(flattenedStyle(unselectedChip)).toMatchObject({
+      backgroundColor: darkPalette.card,
+      borderColor: darkPalette.border,
+    });
+    await fireEvent.press(unselectedChip);
+    const selectedChip = screen.getByTestId('effort-chip-easy');
+    expect(flattenedStyle(selectedChip)).toMatchObject({
+      backgroundColor: darkPalette.selectedTint,
+      borderColor: darkPalette.selectedBorder,
+    });
+    expect(
+      flattenedStyle(within(selectedChip).getByText(EFFORT_COPY.easy)).color
+    ).toBe(SELECTED_CHIP_TEXT_COLOR.dark);
+    expect(
+      within(selectedChip).queryByText(SESSION_COMPLETE_COPY.checkmark)
+    ).toBeNull();
+    await flushLedgerPersistence();
+
+    expect(flattenedStyle(screen.getByTestId('session-note-input'))).toMatchObject(
+      {
+        backgroundColor: darkPalette.card,
+        borderColor: darkPalette.border,
+        color: darkPalette.inkPrimary,
+      }
+    );
+
+    const returnHomeButton = screen.getByTestId('return-home-button');
+    expect(flattenedStyle(returnHomeButton).backgroundColor).toBe(
+      darkPalette.accentPrimary
+    );
+    const ctaLabel = within(returnHomeButton).getByText(
+      SESSION_COMPLETE_COPY.cta
+    );
+    expect(flattenedStyle(ctaLabel)).toMatchObject({
+      color: WHITE_TEXT_COLOR,
+      fontFamily: fontFamilies.extrabold,
+      fontSize: 16,
+    });
+    expect(screen.queryByTestId('banked-hero-card')).toBeNull();
+    expect(screen.queryByTestId('affirmation-strip')).toBeNull();
   });
 });
