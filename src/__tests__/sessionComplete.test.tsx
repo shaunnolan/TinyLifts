@@ -16,6 +16,7 @@ import { ACTIVE_SET_COPY } from '../copy/activeSetCopy';
 import {
   formatActiveSetPill,
   formatLifetimeSessionsLabel,
+  formatMuteToggleLabel,
   formatProgramWorkoutPill,
   formatSessionCompletePill,
   formatVolumeDeltaKg,
@@ -46,7 +47,13 @@ import {
 import {
   clearLifetimeLedgerStorage,
   flushLedgerPersistence,
+  loadLifetimeLedger,
 } from '../storage/ledgerStorage';
+import {
+  clearProgressionStorage,
+  flushProgressionPersistence,
+  loadProgressionState,
+} from '../storage/progressionStorage';
 import {
   hydrateLedgerFromStorage,
   useSessionStore,
@@ -96,9 +103,11 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'full',
     targetWeightKg: 20,
+    liftWeights: {},
     sessionsBanked: 0,
     lifetimeBankKg: 0,
     completedSets: [],
+    pendingDeloads: [],
     completedRunwaySteps: [],
     runwayExpanded: false,
     sessionEffort: DEFAULT_EFFORT_LEVEL,
@@ -170,6 +179,7 @@ describe('Session Complete & Banked payoff', () => {
   beforeEach(async () => {
     await AsyncStorage.clear();
     await clearLifetimeLedgerStorage();
+    await clearProgressionStorage();
     resetStore();
     jest.clearAllMocks();
     resetVaultLockFeedbackForTests();
@@ -178,6 +188,14 @@ describe('Session Complete & Banked payoff', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it('keeps the Workout banked. headline and labels the primary CTA Done', () => {
+    expect(SESSION_COMPLETE_COPY.title).toBe('Workout banked.');
+    expect(SESSION_COMPLETE_COPY.cta).toBe('Done');
+    expect(SESSION_COMPLETE_COPY.cta).not.toBe(
+      SESSION_COMPLETE_COPY.legacy.bankWorkoutCta
+    );
   });
 
   it('renders the unified banked hero card, compact bridge, optional logging, and pinned CTA after banking early', async () => {
@@ -305,14 +323,20 @@ describe('Session Complete & Banked payoff', () => {
     expect(screen.getByTestId('governor-card')).toBeTruthy();
     expect(screen.getByText(GOVERNOR_COPY.title)).toBeTruthy();
 
-    // Pinned safe-area footer CTA with sentence case label.
-    expect(screen.getByText(SESSION_COMPLETE_COPY.cta)).toBeTruthy();
-    expect(screen.getByTestId('return-home-button')).toBeTruthy();
+    // Pinned safe-area footer CTA with concise label.
+    const returnHomeButton = screen.getByTestId('return-home-button');
+    expect(returnHomeButton).toBeTruthy();
+    expect(
+      within(returnHomeButton).getByText(SESSION_COMPLETE_COPY.cta)
+    ).toBeTruthy();
     expect(screen.getByTestId('session-complete-footer')).toBeTruthy();
     expect(
       within(screen.getByTestId('banked-screen-scroll')).queryByTestId(
         'return-home-button'
       )
+    ).toBeNull();
+    expect(
+      screen.queryByText(SESSION_COMPLETE_COPY.legacy.bankWorkoutCta)
     ).toBeNull();
     expect(
       screen.queryByText(SESSION_COMPLETE_COPY.legacy.uppercaseCta)
@@ -369,10 +393,11 @@ describe('Session Complete & Banked payoff', () => {
     expect(impactAsyncMock).not.toHaveBeenCalled();
     expect(setAudioModeAsyncMock).not.toHaveBeenCalled();
     expect(createAudioPlayerMock).not.toHaveBeenCalled();
-    expect(screen.getByTestId('feedback-mute-toggle')).toBeTruthy();
+    expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
+    expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
   });
 
-  it('toggles feedback mute from the screen header and persists it', async () => {
+  it('toggles feedback mute from the Launch header and persists it', async () => {
     const screen = await renderScreen('light');
     expect(screen.getByTestId('launch-screen')).toBeTruthy();
     expect(useSessionStore.getState().feedbackMuted).toBe(false);
@@ -385,6 +410,153 @@ describe('Session Complete & Banked payoff', () => {
     resetStore();
     await hydrateLedgerFromStorage();
     expect(useSessionStore.getState().feedbackMuted).toBe(true);
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'omits the speaker/mute toggle from the Screen 5 header in %s theme',
+    async (theme) => {
+      const screen = await renderScreen(theme);
+      await bankAfterWarmup(screen);
+
+      expect(screen.getByTestId('banked-screen')).toBeTruthy();
+      expect(
+        screen.getByText(
+          formatSessionCompletePill(BATTERY_META.full.label, 'A')
+        )
+      ).toBeTruthy();
+      expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
+      expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+      expect(
+        screen.queryByLabelText(formatMuteToggleLabel(false))
+      ).toBeNull();
+      expect(
+        screen.queryByLabelText(formatMuteToggleLabel(true))
+      ).toBeNull();
+    }
+  );
+
+  it('commits an active session with completed sets once when Screen 5 opens', async () => {
+    resetStore({ battery: 'low' });
+    await act(async () => {
+      useSessionStore.getState().startEmptyBar();
+      useSessionStore.getState().completeCurrentSet();
+    });
+    expect(useSessionStore.getState().phase).toBe('active');
+    expect(useSessionStore.getState().completedSets).toHaveLength(1);
+
+    await act(async () => {
+      useSessionStore.getState().ensureSessionCommitted();
+      useSessionStore.getState().ensureSessionCommitted();
+    });
+
+    const state = useSessionStore.getState();
+    expect(state.phase).toBe('banked');
+    expect(state.sessionsBanked).toBe(1);
+    expect(state.lifetimeBankKg).toBe(100);
+    expect(state.workoutId).toBe('B');
+    expect(state.sessionHistory).toHaveLength(1);
+    expect(state.lastSession?.workoutId).toBe('A');
+
+    await flushLedgerPersistence();
+    const stored = await loadLifetimeLedger();
+    expect(stored?.sessionsBanked).toBe(1);
+    expect(stored?.sessionHistory).toHaveLength(1);
+    expect(stored?.lastSession?.workoutId).toBe('A');
+  });
+
+  it('re-persists an already-banked session as soon as Screen 5 opens', async () => {
+    const completedSets: CompletedSetRecord[] = [
+      { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
+    ];
+    const bankedSession = {
+      id: 'session-1',
+      programId: 'stronglifts-5x5' as const,
+      workoutId: 'A' as const,
+      battery: 'full' as const,
+      completedSets,
+      addedKg: 100,
+      effort: null,
+      note: '',
+      safeBonus: false,
+      nextUpWorkoutId: 'B' as const,
+      nextUpLabel: nextUpAfterWorkoutA,
+      bankedAt: '2026-01-01T10:00:00.000Z',
+    };
+    resetStore({
+      phase: 'banked',
+      workoutId: 'B',
+      sessionsBanked: 1,
+      lifetimeBankKg: 100,
+      completedSets,
+      lastSession: bankedSession,
+      sessionHistory: [bankedSession],
+    });
+    expect(await loadLifetimeLedger()).toBeNull();
+
+    const screen = await renderScreen('light');
+    expect(screen.getByTestId('banked-screen')).toBeTruthy();
+
+    await flushLedgerPersistence();
+    await flushProgressionPersistence();
+
+    const stored = await loadLifetimeLedger();
+    expect(stored?.sessionsBanked).toBe(1);
+    expect(stored?.lifetimeBankKg).toBe(100);
+    expect(stored?.sessionHistory).toHaveLength(1);
+    expect(stored?.lastSession).toMatchObject({
+      id: 'session-1',
+      workoutId: 'A',
+      addedKg: 100,
+    });
+    expect(await loadProgressionState()).toEqual({
+      version: 1,
+      liftWeights: {},
+      pendingDeloads: [],
+    });
+    const state = useSessionStore.getState();
+    expect(state.sessionsBanked).toBe(1);
+    expect(state.workoutId).toBe('B');
+    expect(state.lastSession?.id).toBe('session-1');
+  });
+
+  it('commits the banked session automatically on Screen 5 open and never duplicates it', async () => {
+    const screen = await renderScreen('light');
+    await bankAfterWarmup(screen);
+    expect(screen.getByTestId('banked-screen')).toBeTruthy();
+
+    const firstSessionId = useSessionStore.getState().lastSession?.id;
+    expect(firstSessionId).toBeTruthy();
+    expect(useSessionStore.getState().sessionsBanked).toBe(1);
+
+    // Re-mounting Screen 5 re-runs the open commit but must stay idempotent.
+    await screen.unmount();
+    const remounted = await renderScreen('light');
+    expect(remounted.getByTestId('banked-screen')).toBeTruthy();
+    expect(useSessionStore.getState().sessionsBanked).toBe(1);
+    expect(useSessionStore.getState().sessionHistory).toHaveLength(1);
+    expect(useSessionStore.getState().workoutId).toBe('B');
+    expect(useSessionStore.getState().lastSession?.id).toBe(firstSessionId);
+    await remounted.unmount();
+
+    // Force-close right after Screen 5 opens: flush disk writes, wipe memory,
+    // and hydrate as a cold app start without ever pressing Done.
+    await flushLedgerPersistence();
+    await flushProgressionPersistence();
+    resetStore();
+    await hydrateLedgerFromStorage();
+
+    const restored = useSessionStore.getState();
+    expect(restored.sessionsBanked).toBe(1);
+    expect(restored.lifetimeBankKg).toBe(100);
+    expect(restored.workoutId).toBe('B');
+    expect(restored.sessionHistory).toHaveLength(1);
+    expect(restored.lastSession).toMatchObject({
+      id: firstSessionId,
+      workoutId: 'A',
+      nextUpWorkoutId: 'B',
+      addedKg: 100,
+    });
+    expect(restored.lastSession?.completedSets).toHaveLength(1);
   });
 
   it('randomizes the embedded affirmation per mount using the rotating pool', async () => {
@@ -463,6 +635,13 @@ describe('Session Complete & Banked payoff', () => {
     expect(flattenedStyle(lockBadge).borderColor).toBe(
       darkPalette.selectedBorder
     );
+
+    // Opening Screen 5 with seeded banked data must not fabricate a session.
+    const seeded = useSessionStore.getState();
+    expect(seeded.sessionsBanked).toBe(3);
+    expect(seeded.lifetimeBankKg).toBe(800);
+    expect(seeded.workoutId).toBe('A');
+    expect(seeded.lastSession).toBeNull();
   });
 
   it('saves Easy | Solid | Grind and an optional note across re-render and restart', async () => {
@@ -470,10 +649,27 @@ describe('Session Complete & Banked payoff', () => {
     await bankAfterWarmup(screen);
 
     await fireEvent.press(screen.getByTestId('effort-chip-easy'));
+    await flushLedgerPersistence();
+    const afterEffort = await loadLifetimeLedger();
+    expect(afterEffort?.sessionsBanked).toBe(1);
+    expect(afterEffort?.sessionHistory).toHaveLength(1);
+    expect(afterEffort?.lastSession).toMatchObject({
+      effort: 'easy',
+      note: '',
+    });
+
     await fireEvent.changeText(
       screen.getByTestId('session-note-input'),
       'Felt smooth today'
     );
+    await flushLedgerPersistence();
+    const afterNote = await loadLifetimeLedger();
+    expect(afterNote?.sessionsBanked).toBe(1);
+    expect(afterNote?.sessionHistory).toHaveLength(1);
+    expect(afterNote?.lastSession).toMatchObject({
+      effort: 'easy',
+      note: 'Felt smooth today',
+    });
 
     expect(useSessionStore.getState().sessionEffort).toBe('easy');
     expect(useSessionStore.getState().sessionNote).toBe('Felt smooth today');
@@ -509,6 +705,7 @@ describe('Session Complete & Banked payoff', () => {
     });
     expect(useSessionStore.getState().lifetimeBankKg).toBe(100);
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
+    expect(useSessionStore.getState().sessionHistory).toHaveLength(1);
 
     const restarted = await renderScreen('light');
     expect(restarted.getByTestId('launch-screen')).toBeTruthy();
@@ -556,10 +753,17 @@ describe('Session Complete & Banked payoff', () => {
       screen.getByTestId('session-note-input'),
       'Heavy but finished'
     );
-    await flushLedgerPersistence();
 
     await fireEvent.press(screen.getByTestId('return-home-button'));
+    await flushLedgerPersistence();
     expect(screen.getByTestId('launch-screen')).toBeTruthy();
+    const storedAfterDone = await loadLifetimeLedger();
+    expect(storedAfterDone?.sessionsBanked).toBe(1);
+    expect(storedAfterDone?.sessionHistory).toHaveLength(1);
+    expect(storedAfterDone?.lastSession).toMatchObject({
+      effort: 'grind',
+      note: 'Heavy but finished',
+    });
     expect(
       screen.getByText(
         formatProgramWorkoutPill(
