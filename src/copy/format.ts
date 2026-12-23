@@ -221,7 +221,7 @@ export function formatNextUpLabel(input: {
 }): string {
   return `Next up: Workout ${input.workoutId} • ${
     input.liftName
-  } — Empty bar (${input.reps} reps × ${formatWeightKg(input.weightKg)} kg)`;
+  } — Empty bar (${input.reps} × ${formatWeightKg(input.weightKg)} kg)`;
 }
 
 export function formatSessionCount(count: number): string {
@@ -232,12 +232,16 @@ export function formatLifetimeSessionsLabel(count: number): string {
   return `Lifetime · ${formatSessionCount(count)}`;
 }
 
+export function formatLocalizedNumber(value: number): string {
+  return Number(value).toLocaleString('en-US');
+}
+
 export function formatVolumeDeltaKg(addedKg: number): string {
-  return `+${formatWeightKg(addedKg)} kg`;
+  return `+${formatLocalizedNumber(addedKg)} kg`;
 }
 
 export function formatWeightKgLabel(weightKg: number): string {
-  return `${formatWeightKg(weightKg)} kg`;
+  return `${formatLocalizedNumber(weightKg)} kg`;
 }
 
 export function formatSessionCompletePill(

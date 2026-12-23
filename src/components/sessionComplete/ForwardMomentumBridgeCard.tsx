@@ -10,6 +10,11 @@ import {
 } from '../../theme/tokens';
 import { AppText } from '../ui';
 
+const BRIDGE_BACKGROUND_BY_MODE = {
+  light: '#F8FAFC',
+  dark: '#1B232C',
+} as const;
+
 export interface ForwardMomentumBridgeCardProps {
   nextUpLabel: string;
 }
@@ -17,7 +22,7 @@ export interface ForwardMomentumBridgeCardProps {
 export function ForwardMomentumBridgeCard({
   nextUpLabel,
 }: ForwardMomentumBridgeCardProps) {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
 
   return (
     <View
@@ -25,21 +30,24 @@ export function ForwardMomentumBridgeCard({
       style={[
         styles.card,
         {
-          backgroundColor: colors.card,
+          backgroundColor: BRIDGE_BACKGROUND_BY_MODE[mode],
           borderColor: colors.border,
         },
       ]}
     >
       <View style={styles.row}>
-        <View testID="bookmark-icon">
-          <Svg width={14} height={18} viewBox="0 0 14 18">
-            <Path d="M1 1h12v15l-6-3-6 3z" fill={colors.inkSecondary} />
+        <View testID="bookmark-icon" style={styles.bookmarkIcon}>
+          <Svg width={12} height={15} viewBox="0 0 14 18">
+            <Path d="M1 1h12v15l-6-3-6 3z" fill={colors.inkMuted} />
           </Svg>
         </View>
         <View style={styles.copy}>
           <AppText
             variant="body-md"
             color="primary"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
             style={styles.nextUpLabel}
             testID="next-up-label"
           >
@@ -47,7 +55,7 @@ export function ForwardMomentumBridgeCard({
           </AppText>
           <AppText
             testID="forward-momentum-subtext"
-            variant="body-sm"
+            variant="caption"
             color="secondary"
           >
             {SESSION_COMPLETE_COPY.forwardMomentumSubtext}
@@ -61,13 +69,21 @@ export function ForwardMomentumBridgeCard({
 const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
-    borderRadius: radii.card,
-    padding: spacing.cardPaddingCompact,
+    borderRadius: radii.pill,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.cardPaddingCompact,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
+    gap: 8,
+  },
+  bookmarkIcon: {
+    width: 12,
+    // Match the 18px Next up line box so the icon centers on the first line.
+    height: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   copy: {
     flex: 1,
@@ -75,5 +91,8 @@ const styles = StyleSheet.create({
   },
   nextUpLabel: {
     fontFamily: fontFamilies.semibold,
+    fontSize: 13,
+    lineHeight: 18,
+    flexShrink: 1,
   },
 });

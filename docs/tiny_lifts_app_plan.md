@@ -125,7 +125,7 @@
 * **Rep Input (Work Sets):** Primary `Done — 5 reps` + secondary `Hit fewer than 5 reps`, which reveals a neutral 4-button row `[ 1 ] [ 2 ] [ 3 ] [ 4 ]`.
 * **Objective Language (Scoped by Screen):**
   - *Screen 3 (transient rest notice, more work sets remaining):* `"Gravity won that rep — set logged. Rest up for the next one."` / `"{logged} of 5 reps logged. Same weight next time."`
-  - *Screen 5 (end-of-session affirmation slot, no `"Rest up"`):* `"Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover."`
+  - *Screen 5 (affirmation banner, no `"Rest up"`):* `"Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover."`
 * **Automated 3-Stall 10% Deload:** If the same working weight falls short across 3 consecutive sessions, seamlessly reduce the target by 10%: *"Building speed: dropping weight 10% to move the bar fast today."*
 
 ### I. "The Governor" (Hyperfocus Safeguard)
@@ -255,11 +255,13 @@
 6. **Primary Action:** `Continue to Bench press`
 
 ### Screen 5: Session Complete & "Banked" Payoff
-1. **Header:**
-   - Session context (e.g., `Low Battery session • Workout A`).
-   - Concise title: `Workout banked.`
-   - Subtitle: `Every single rep counted today.`
-   - No speaker/mute toggle in this header (there is no active timer or cue on Screen 5); keep the top row to the status pill so header controls never overlap.
+1. **Header & Affirmation:**
+   - Session context pill: e.g., `Low Battery session • Workout A`.
+   - Title: `Workout banked.` (`28px` extra-bold Figtree, primary ink `#12161A` / `#F8FAFC`). **No subtitle.**
+   - Directly below the title: soft green affirmation banner with a checkmark prefix and one rotating anti-shame affirmation (visual treatment in the style guide). Display **one** message only—never stack a separate missed-rep banner.
+     - **Default (all work sets hit 5 reps, or warm-up-only session):** Display one short rotating affirmation per session (e.g., *"Inertia: defeated. You got under the bar today. Future you says thanks."* or *"Even the smallest deposit earns interest. Banked. Go rest."*).
+     - **Missed work set:** Derive from the session's recorded *work-set* outcomes (never warm-ups, and never leftover banner state from Screen 3). Replace the rotating affirmation with end-of-session copy omitting `"Rest up"` (e.g., `Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover.`, using the most recent missed work set if more than one fell short).
+   - No speaker/mute toggle in this header (there is no active timer or cue on Screen 5); keep the top row to the status pill so header controls never overlap. There is currently no settings gear or other header control on this screen.
 2. **Automatic Commit & Persistence:**
    - Opening Screen 5 commits and persists the finished session immediately (ledger, session history, workout rotation, and progression) so force-closing the app never loses it.
    - Opening Screen 5 is idempotent: re-opening/re-mounting re-persists without double-counting sessions or advancing the workout rotation twice.
@@ -267,28 +269,38 @@
 3. **Multi-Sensory Payoff Trigger:**
    - Haptic: Dual resonant "vault lock" tactile pattern (respecting the saved mute/haptics preference).
    - Audio: Warm, subtle mechanical thud/chime (respecting the saved mute preference; must not interrupt background audio).
-   - Visual confirmation of the session being locked/deposited (animation style and card structure governed by the style guide; no confetti).
-4. **Unified Session Summary & Additive Cumulative Ledger:**
-   - Confirmation label (`Vault locked`) paired with the completed lift/session summary:
-     - Uniform rep count across logged sets: `{sets} × {reps} @ {weight} kg` (e.g., `Squat • 1 × 5 @ 20 kg`).
-     - Uneven rep counts across logged sets: `{sets} sets · {total_reps} reps @ {weight} kg` (e.g., `Squat • 2 sets · 3 reps @ 20 kg`). Never join per-set rep counts with `/` after `×` (e.g., avoid `2 × 1/2`).
-     - Adapt concisely for Half/Full Battery multi-lift sessions.
-   - Two-stat volume summary: session volume added (e.g., `+100 kg` / `Volume today`) and lifetime cumulative volume with session count (e.g., `200 kg` / `Lifetime · 2 sessions`, handling singular/plural `1 session` vs. `2 sessions`).
+   - Visual confirmation of the session being banked (commemorative top-lift medallion and card structure governed by the style guide; no confetti).
+4. **Card 1 — "Today's workout" (Current Session Only):**
+   - Separate card headed `Today's workout` (`14px` semibold sentence case), covering today's session only.
+   - **Top-lift medallion & pill:** A responsive `76×76` (`72×72` at `≤360px` width) circular commemorative weight-plate medallion on an `80×80` viewBox showing only the dynamic token weight (auto-sized numeral horizontally centered and raised slightly above vertical center: `18px`/`y=44` for 1–2 digits, `15px`/`y=43` for 3 digits, `13px`/`y=42.5` for decimals or longer values, plus `7.5px` `KG` tucked 10.5 units beneath each numeral baseline at `y=54.5`/`53.5`/`53` respectively) with filled laurel wreaths and six paired leaf clusters per branch pushed out near the rim meeting at a bottom-center anchor dot, subtle notch ring, no inner green ring, larger collar, and light/dark token palettes. **No lift name inside the medallion.** Stack it above a horizontal pill (`6px` gap, `18px` height, `0 8px` padding, `10px` bold tracked text): `NEW PR` when 1+ work-set lifts are a PR, `TOP LIFT` when work sets exist but no PR, quiet `WARM-UP` for a warm-up-only exit.
+   - **Token weight priority & PR logic:** If any completed work-set lifts are PRs, the coin shows the highest working weight among today's PR lifts (even when a non-PR lift is heavier, e.g. a `50 kg` Bench PR beats a `70 kg` non-PR Squat). Otherwise it shows the highest working weight among today's completed work sets; warm-up-only falls back to the highest logged warm-up load. A lift's first logged work set counts as a PR; each lift's top work weight is compared against its previous saved best (warm-ups never count).
+   - **Stacked two-column lift rows with identification:** One row per lift in first-logged order beside the medallion; lift name left-aligned in sentence case inside a `flex items-center` identity group, compact work-set-only summary right-aligned (`tabular-nums`, single line, no wrap before `@`, no `•` bullets or mixed `·`/`•` separators—only `×`, `@`, `·`, `,`):
+     - Uniform work reps & weight (1+ work sets): `{sets} × {reps} @ {weight} kg` (e.g., `3 × 5 @ 70 kg`, `1 × 5 @ 70 kg`).
+     - Uneven work reps at one weight: `{reps joined with ", "} @ {weight} kg` (e.g., `5, 5, 4 @ 70 kg`). Never join per-set rep counts with `/` after `×` (e.g., avoid `2 × 1/2`).
+     - Fallback when work sets differ in weight: `{sets} sets · {total_reps} reps @ top {max_weight} kg`.
+     - 0 logged work sets (abandoned during warm-ups): `{n} warm-up set · {total_reps} reps` (singular) / `{n} warm-up sets · {total_reps} reps` (plural) (e.g., `2 warm-up sets · 10 reps`).
+     - Warm-up sets never mix into work-set counts, reps, or displayed working weights.
+     - **PR state (1+ PR lifts):** Render a compact flat inline `PR` pill directly after the lift name on EVERY PR row (multiple PRs supported): `15px` height, `0 4.5px` padding, `9999` radius, `9px` bold uppercase, `0.4px` tracking, line-height `1`, `5px` left margin, vertically centered. Light `#ECFDF5` fill / `1px #A7F3D0` border / `#047857` text; dark `#0D2820` fill / `1px #065F46` border / `#34D399` text. Keep set/weight strings in normal ink on PR rows.
+     - **TOP LIFT state (work sets, no PRs):** No inline pills; tint ONLY the weight portion (e.g. `70 kg` in `1 × 5 @ 70 kg`) emerald (`#047857` light / `#34D399` dark, font-weight `600`) on rows matching the coin weight (tied rows all tint); leave non-matching rows and set/rep prefixes neutral.
+     - **Warm-up-only state:** No PR pills or weight tinting; work-free warm-up summary and `WARM-UP` pill.
+     - **Narrow viewport (`≤360px`):** Use the `72px` coin, `12px` gap before the lift list, `13px` row text, `flex items-center` on the lift-name + `PR` pill group, and no-wrap summary so lines like `Overhead press [PR]   5, 5, 4 @ 70 kg` stay on one clean line without overlap or awkward wraps.
+   - **Centered session volume below divider (trimmed vertical padding):** `+{volumeToday.toLocaleString()} kg` (e.g., `+1,920 kg`) above one centered `13px` regular label: `Volume today · incl. warm-ups` when 1+ warm-up sets contributed, or `Volume today` when 0 warm-up sets were logged (keep the suffix inline, never stacked). Lift rows keep a comfortable `14–16px` gap from the token stack (`12px` at `≤360px`).
+   - **Warm-Up-Inclusive Volume:** `Volume today` and `Lifetime` sum `weight × reps logged` across all logged sets (warm-ups + work sets) using each set's actual logged weight, so every rep moved counts—including warm-up-only early exits.
    - **Strict Additive Rule:** Never display streaks, overdue days, missed workouts, or calendar grids.
-5. **Randomized "Dopamine Snack" Affirmation / Missed-Work-Set Note:**
-   - Display **one** message inside the unified summary card—never stack a separate missed-rep banner alongside the affirmation.
-   - **Default (all work sets hit 5 reps, or warm-up-only session):** Display one short rotating affirmation per session (e.g., *"Inertia: defeated. You got under the bar today. Future you says thanks."* or *"Even the smallest deposit earns interest. Banked. Go rest."*).
-   - **Missed work set:** Derive from the session's recorded *work-set* outcomes (never warm-ups, and never leftover banner state from Screen 3). Replace the rotating affirmation with end-of-session copy omitting `"Rest up"` (e.g., `Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover.`, using the most recent missed work set if more than one fell short).
+5. **Card 2 — "Lifetime vault" (Additive Cumulative Ledger):**
+   - Separate card with breathing room below Today's workout, headed by a small hollow outline padlock icon + `Lifetime vault` (`13px` semibold sentence case).
+   - **50/50 two-column stat split** separated by a vertical divider, with each column's value and label centered within its column—no prose sentences and no concatenated `Lifetime · N sessions` label: left `{lifetimeVolume.toLocaleString()} kg` above `Total volume`; right `{totalSessions.toLocaleString()}` above `Session` / `Sessions` (singular/pluralized).
 6. **The Forward Momentum Bridge:**
    - Always advance the scheduled workout rotation once a session is banked (including warm-up-only and partial Low Battery sessions), e.g., `Workout A` → `Workout B` → `Workout A`.
-   - Include the upcoming workout label alongside its first lift so repeating a shared lift (like Squat) clearly signals progression (e.g., `Next up: Workout B • Squat — Empty bar (5 reps × 20 kg)` with subtext `Your spot is saved.`).
-7. **Optional 2-Tap Logging:**
-   - Effort question: `How did it feel today?` with three options: `Easy` | `Solid` | `Grind`.
+   - Separate compact single-line card (small muted bookmark icon vertically centered with the first text line): `Next up: Workout B • Squat — Empty bar (5 × 20 kg)` with subtext `Your spot is saved.` Keep the compact `{reps} × {barWeight} kg` form on one line with no wrap or orphaned `20 kg)` at `360px`. Include the upcoming workout label alongside its first lift so repeating a shared lift (like Squat) clearly signals progression.
+7. **Optional 2-Tap Logging (Reflection):**
+   - Effort question: `How did it feel today?` with three options: `Easy` | `Solid` | `Grind` (unselected chips, no pre-selection).
    - **No Prior-Session Echo:** Do not display previous/carried-forward effort ratings anywhere on Screen 5 (including inside the Forward Momentum Bridge or beside the effort prompt).
    - **Default State:** Unselected (`null`) by default—closing without tapping leaves effort unrecorded.
-   - Optional quick note text field.
+   - Optional quick note text field (`Quick note (optional)...`).
    - **Auto-Save:** Effort and note selections persist on change and again before closing, with no duplicate session entries.
-8. **Primary CTA:** `Done` (the session is already committed and persisted when Screen 5 opens; saves any entered effort/note and closes cleanly to Launch).
+8. **Other Retained Elements:** Deload notices (e.g., `Next session` card with the `"Building speed: dropping weight 10% to move the bar fast today."` message and weight change) and the Full Battery-only `"The Governor"` Safe Bonus card (style guide §5.10) render as separate cards with unchanged behavior.
+9. **Primary CTA:** `Done` (pinned bottom footer; the session is already committed and persisted when Screen 5 opens; saves any entered effort/note and closes cleanly to Launch).
 
 ---
 
@@ -314,7 +326,7 @@
 ## 5. Behavioral Edge Cases & System Rules
 
 ### A. Missed Reps & Deloading
-* Missing target *work-set* reps never triggers punitive failure banners or Screen 2 banners. Transient feedback appears only on Screen 3 when another work set remains, and end-of-session messaging replaces the Screen 5 affirmation slot (per §2.H and Screens 3 & 5).
+* Missing target *work-set* reps never triggers punitive failure banners or Screen 2 banners. Transient feedback appears only on Screen 3 when another work set remains, and end-of-session messaging replaces the rotating quote in the Screen 5 affirmation banner (per §2.H and Screens 3 & 5).
 * Warm-up sets never trigger missed-rep feedback and never count toward the 3-session deload rule.
 * If the same working weight falls short for 3 consecutive sessions, trigger deload: reduce working weight by 10% for the next session.
 * Prompt: *"Building speed: dropping weight 10% to move the bar fast today."*
@@ -338,6 +350,6 @@
   - Persist all logged sets to session history and the lifetime bank.
   - Advance the scheduled workout rotation (e.g., `Workout A` → `Workout B`).
   - Leave working weights unchanged for lifts whose work sets were not completed; do not count warm-ups or unattempted work sets toward the 3-session stall/deload counter.
-  - Show the normal rotating affirmation inside the hero card unless a logged *work* set fell short.
+   - Show the normal rotating affirmation in the Screen 5 affirmation banner unless a logged *work* set fell short.
   - Keep effort (`Easy | Solid | Grind`) unselected (`null`) by default.
 * **Single Commit:** Persist the banked session and advance the workout rotation exactly once per completed session—opening Screen 5 commits and re-persists idempotently, and the `Done` CTA never double-advances or double-counts.

@@ -94,24 +94,29 @@ export const EMPTY_LIFETIME_LEDGER: LifetimeBankLedger = {
 export const MAX_SESSION_HISTORY = 50;
 
 /**
- * Effective load for a completed set. Warm-up sets use the empty bar weight;
- * work sets use the session's target weight.
+ * Effective load for a completed set. Prefer the actual weight logged for the
+ * set (including each warm-up ramp step). Legacy records without a per-set
+ * weight fall back to bar weight for warm-ups and the session target weight
+ * for work sets.
  */
 export function effectiveSetWeightKg(
-  set: Pick<CompletedSetRecord, 'role'>,
+  set: Pick<CompletedSetRecord, 'role'> & { targetWeightKg?: number },
   targetWeightKg: number,
   barWeightKg: number = DEFAULT_BAR_WEIGHT_KG
 ): number {
-  if (set.role === 'warmup') {
-    return barWeightKg;
+  if (
+    typeof set.targetWeightKg === 'number' &&
+    Number.isFinite(set.targetWeightKg)
+  ) {
+    return set.targetWeightKg;
   }
-  return targetWeightKg;
+  return set.role === 'warmup' ? barWeightKg : targetWeightKg;
 }
 
 /**
  * Additive lifetime ledger formula: sum of (reps × effective weight) across
- * every actually completed set. Warm-up reps count at bar weight; work reps
- * count at the session target weight.
+ * every actually completed set, including warm-ups at their actual logged
+ * loads (so every rep moved counts, even on warm-up-only exits).
  */
 export function computeBankedKg(
   completedSets: readonly CompletedSetRecord[],
@@ -238,20 +243,86 @@ export function totalCompletedReps(
   return completedSets.reduce((sum, set) => sum + set.reps, 0);
 }
 
+export interface HeroLiftRow {
+  liftId: LiftId;
+  liftName: string;
+  summary: string;
+}
+
+function formatHeroWeightKg(weightKg: number): string {
+  return `${formatWeightKg(weightKg)} ${HERO_SUMMARY_COPY.weightUnit}`;
+}
+
+function formatRepsCount(totalReps: number): string {
+  return `${totalReps} ${
+    totalReps === 1
+      ? HERO_SUMMARY_COPY.repSingular
+      : HERO_SUMMARY_COPY.repPlural
+  }`;
+}
+
 /**
- * Concise sets × reps @ weight summary, e.g.:
- * - "Squat • 1 × 5 @ 20 kg" (single lift / single weight)
- * - "Squat • 2 × 5 @ 20/70 kg" (warm-up + work weight)
- * - "Squat 6 × 5 @ 20 kg • Bench press 5 × 5 @ 20 kg" (multi-lift)
+ * Work-set-only summary for one lift. Warm-up sets never contribute counts,
+ * reps, or displayed working weights:
+ * - Uniform work reps & weight: "3 × 5 @ 70 kg" / "1 × 5 @ 70 kg"
+ * - Uneven work reps at one weight: "5, 5, 4 @ 70 kg"
+ * - Work sets at different weights: "3 sets · 14 reps @ top 75 kg"
+ * - No logged work sets: "2 warm-up sets · 10 reps" / "1 warm-up set · 5 reps"
  */
-export function formatHeroSessionSummary(
-  completedSets: readonly CompletedSetRecord[],
-  targetWeightKg: number = DEFAULT_BAR_WEIGHT_KG
+function formatHeroLiftSummary(
+  sets: readonly CompletedSetRecord[],
+  targetWeightKg: number
 ): string {
-  if (completedSets.length === 0) {
-    return HERO_SUMMARY_COPY.empty;
+  const workSets = sets.filter((set) => set.role === 'work');
+  if (workSets.length === 0) {
+    const warmupSets = sets.filter((set) => set.role === 'warmup');
+    const totalReps = warmupSets.reduce((sum, set) => sum + set.reps, 0);
+    return `${warmupSets.length} ${
+      warmupSets.length === 1
+        ? HERO_SUMMARY_COPY.warmupSetSingular
+        : HERO_SUMMARY_COPY.warmupSetPlural
+    }${HERO_SUMMARY_COPY.setsSeparator}${formatRepsCount(totalReps)}`;
   }
 
+  const workWeights = workSets.map((set) =>
+    effectiveSetWeightKg(set, targetWeightKg)
+  );
+  const firstWeight = workWeights[0];
+  const uniformWeight = workWeights.every(
+    (weightKg) => Math.abs(weightKg - firstWeight) < 1e-9
+  );
+
+  if (!uniformWeight) {
+    const topWeight = Math.max(...workWeights);
+    const totalReps = workSets.reduce((sum, set) => sum + set.reps, 0);
+    return `${workSets.length} ${HERO_SUMMARY_COPY.setsWord}${
+      HERO_SUMMARY_COPY.setsSeparator
+    }${formatRepsCount(totalReps)}${HERO_SUMMARY_COPY.atSeparator}${
+      HERO_SUMMARY_COPY.topPrefix
+    } ${formatHeroWeightKg(topWeight)}`;
+  }
+
+  const repsList = workSets.map((set) => set.reps);
+  const uniformReps = repsList.every((reps) => reps === repsList[0]);
+  if (uniformReps) {
+    return `${workSets.length}${HERO_SUMMARY_COPY.timesSeparator}${
+      repsList[0]
+    }${HERO_SUMMARY_COPY.atSeparator}${formatHeroWeightKg(firstWeight)}`;
+  }
+  return `${repsList.join(HERO_SUMMARY_COPY.repsSeparator)}${
+    HERO_SUMMARY_COPY.atSeparator
+  }${formatHeroWeightKg(firstWeight)}`;
+}
+
+/**
+ * One summary row per lift in first-logged order, with work-set-only summaries
+ * (warm-ups are excluded from counts/weights and only surface as a fallback
+ * for lifts with zero logged work sets).
+ */
+export function buildHeroLiftRows(
+  completedSets: readonly CompletedSetRecord[],
+  targetWeightKg: number = DEFAULT_BAR_WEIGHT_KG
+): HeroLiftRow[] {
   const setsByLift = new Map<LiftId, CompletedSetRecord[]>();
   for (const set of completedSets) {
     const existing = setsByLift.get(set.liftId);
@@ -262,37 +333,247 @@ export function formatHeroSessionSummary(
     }
   }
 
-  const segments = [...setsByLift.entries()].map(([liftId, sets]) => {
-    const repsValues = Array.from(new Set(sets.map((set) => set.reps)));
-    const weights: number[] = [];
-    for (const set of sets) {
-      const weightKg = effectiveSetWeightKg(set, targetWeightKg);
-      if (!weights.some((existing) => Math.abs(existing - weightKg) < 1e-9)) {
-        weights.push(weightKg);
+  return [...setsByLift.entries()].map(([liftId, sets]) => ({
+    liftId,
+    liftName: sentenceCaseLiftName(liftId),
+    summary: formatHeroLiftSummary(sets, targetWeightKg),
+  }));
+}
+
+export type TopLiftKind = 'personal-record' | 'top-lift' | 'warm-up';
+
+export interface TopLiftSummary {
+  liftId: LiftId;
+  /** Sentence case, e.g. "Squat", "Overhead press". */
+  liftName: string;
+  /** Effective weight for display in the medallion. */
+  weightKg: number;
+  isPersonalRecord: boolean;
+  kind: TopLiftKind;
+}
+
+export interface TodayWorkoutRow extends HeroLiftRow {
+  isPersonalRecord: boolean;
+  workWeightKg: number | null;
+  /** Summary text before the trailing `{weight} kg` portion. */
+  summaryPrefix: string;
+  /** Trailing `{weight} kg` portion, or null for warm-up-only rows. */
+  weightLabel: string | null;
+}
+
+function pickHeaviestSet(
+  sets: readonly CompletedSetRecord[],
+  targetWeightKg: number
+): { set: CompletedSetRecord; weightKg: number } {
+  let bestSet = sets[0];
+  let bestWeightKg = effectiveSetWeightKg(bestSet, targetWeightKg);
+  for (let index = 1; index < sets.length; index += 1) {
+    const candidate = sets[index];
+    const candidateWeightKg = effectiveSetWeightKg(candidate, targetWeightKg);
+    if (candidateWeightKg > bestWeightKg + 1e-9) {
+      bestSet = candidate;
+      bestWeightKg = candidateWeightKg;
+    }
+  }
+  return { set: bestSet, weightKg: bestWeightKg };
+}
+
+function groupSetsByLift(
+  completedSets: readonly CompletedSetRecord[]
+): Map<LiftId, CompletedSetRecord[]> {
+  const setsByLift = new Map<LiftId, CompletedSetRecord[]>();
+  for (const set of completedSets) {
+    const existing = setsByLift.get(set.liftId);
+    if (existing) {
+      existing.push(set);
+    } else {
+      setsByLift.set(set.liftId, [set]);
+    }
+  }
+  return setsByLift;
+}
+
+function previousBestWorkWeightKg(
+  liftId: LiftId,
+  targetWeightKg: number,
+  previousSessions: readonly BankedSessionLog[]
+): number | null {
+  let previousBest: number | null = null;
+  for (const session of previousSessions) {
+    for (const previousSet of session.completedSets) {
+      if (previousSet.role !== 'work' || previousSet.liftId !== liftId) {
+        continue;
+      }
+      const previousWeightKg = effectiveSetWeightKg(
+        previousSet,
+        targetWeightKg
+      );
+      if (previousBest === null || previousWeightKg > previousBest) {
+        previousBest = previousWeightKg;
       }
     }
-    const weightLabel = `${weights
-      .map((weight) => formatWeightKg(weight))
-      .join(HERO_SUMMARY_COPY.weightJoin)} ${HERO_SUMMARY_COPY.weightUnit}`;
-    const stats =
-      repsValues.length === 1
-        ? `${sets.length}${HERO_SUMMARY_COPY.timesSeparator}${repsValues[0]}${HERO_SUMMARY_COPY.atSeparator}${weightLabel}`
-        : (() => {
-            const totalReps = sets.reduce((sum, set) => sum + set.reps, 0);
-            return `${sets.length} ${HERO_SUMMARY_COPY.setsWord}${HERO_SUMMARY_COPY.setsSeparator}${totalReps} ${
-              totalReps === 1
-                ? HERO_SUMMARY_COPY.repSingular
-                : HERO_SUMMARY_COPY.repPlural
-            }${HERO_SUMMARY_COPY.atSeparator}${weightLabel}`;
-          })();
-    return { name: sentenceCaseLiftName(liftId), stats };
-  });
-
-  if (segments.length === 1) {
-    return `${segments[0].name}${HERO_SUMMARY_COPY.liftSeparator}${segments[0].stats}`;
   }
-  return segments
-    .map((segment) => `${segment.name} ${segment.stats}`)
+  return previousBest;
+}
+
+function liftWorkWeightKg(
+  workSets: readonly CompletedSetRecord[],
+  targetWeightKg: number
+): number | null {
+  if (workSets.length === 0) {
+    return null;
+  }
+  return pickHeaviestSet(workSets, targetWeightKg).weightKg;
+}
+
+function isLiftPersonalRecord(
+  liftId: LiftId,
+  liftWorkSets: readonly CompletedSetRecord[],
+  targetWeightKg: number,
+  previousSessions: readonly BankedSessionLog[]
+): boolean {
+  const topWeightKg = liftWorkWeightKg(liftWorkSets, targetWeightKg);
+  if (topWeightKg === null) {
+    return false;
+  }
+  const previousBest = previousBestWorkWeightKg(
+    liftId,
+    targetWeightKg,
+    previousSessions
+  );
+  return previousBest === null || topWeightKg > previousBest + 1e-9;
+}
+
+/**
+ * Medallion token summary. If any completed work-set lift is a PR, the coin
+ * celebrates the heaviest PR working weight (even when a non-PR lift is
+ * heavier). Otherwise it shows the heaviest completed work weight, or the
+ * heaviest warm-up load for a warm-up-only exit.
+ */
+export function buildTopLiftSummary(
+  completedSets: readonly CompletedSetRecord[],
+  targetWeightKg: number = DEFAULT_BAR_WEIGHT_KG,
+  previousSessions: readonly BankedSessionLog[] = []
+): TopLiftSummary | null {
+  if (completedSets.length === 0) {
+    return null;
+  }
+
+  const workSets = completedSets.filter((set) => set.role === 'work');
+  if (workSets.length === 0) {
+    const topSet = pickHeaviestSet(completedSets, targetWeightKg);
+    return {
+      liftId: topSet.set.liftId,
+      liftName: sentenceCaseLiftName(topSet.set.liftId),
+      weightKg: topSet.weightKg,
+      isPersonalRecord: false,
+      kind: 'warm-up',
+    };
+  }
+
+  const workSetsByLift = groupSetsByLift(workSets);
+  let bestPersonalRecord: { liftId: LiftId; weightKg: number } | null = null;
+  for (const [liftId, liftWorkSets] of workSetsByLift) {
+    if (
+      !isLiftPersonalRecord(
+        liftId,
+        liftWorkSets,
+        targetWeightKg,
+        previousSessions
+      )
+    ) {
+      continue;
+    }
+    const topWeightKg = liftWorkWeightKg(liftWorkSets, targetWeightKg);
+    if (
+      topWeightKg !== null &&
+      (bestPersonalRecord === null ||
+        topWeightKg > bestPersonalRecord.weightKg + 1e-9)
+    ) {
+      bestPersonalRecord = { liftId, weightKg: topWeightKg };
+    }
+  }
+
+  if (bestPersonalRecord) {
+    return {
+      liftId: bestPersonalRecord.liftId,
+      liftName: sentenceCaseLiftName(bestPersonalRecord.liftId),
+      weightKg: bestPersonalRecord.weightKg,
+      isPersonalRecord: true,
+      kind: 'personal-record',
+    };
+  }
+
+  const topWorkSet = pickHeaviestSet(workSets, targetWeightKg);
+  return {
+    liftId: topWorkSet.set.liftId,
+    liftName: sentenceCaseLiftName(topWorkSet.set.liftId),
+    weightKg: topWorkSet.weightKg,
+    isPersonalRecord: false,
+    kind: 'top-lift',
+  };
+}
+
+/**
+ * Screen 5 lift rows with PR state and split weight suffix so the card can add
+ * inline PR pills or tint the matching TOP LIFT weight without re-parsing copy.
+ */
+export function buildTodayWorkoutRows(
+  completedSets: readonly CompletedSetRecord[],
+  targetWeightKg: number = DEFAULT_BAR_WEIGHT_KG,
+  previousSessions: readonly BankedSessionLog[] = []
+): TodayWorkoutRow[] {
+  const setsByLift = groupSetsByLift(completedSets);
+  return [...setsByLift.entries()].map(([liftId, sets]) => {
+    const liftWorkSets = sets.filter((set) => set.role === 'work');
+    const summary = formatHeroLiftSummary(sets, targetWeightKg);
+    const workWeightKg = liftWorkWeightKg(liftWorkSets, targetWeightKg);
+    const isPersonalRecord = isLiftPersonalRecord(
+      liftId,
+      liftWorkSets,
+      targetWeightKg,
+      previousSessions
+    );
+    let summaryPrefix = summary;
+    let weightLabel: string | null = null;
+    if (workWeightKg !== null) {
+      const suffix = `${formatWeightKg(workWeightKg)} ${
+        HERO_SUMMARY_COPY.weightUnit
+      }`;
+      if (summary.endsWith(suffix)) {
+        summaryPrefix = summary.slice(0, summary.length - suffix.length);
+        weightLabel = suffix;
+      }
+    }
+    return {
+      liftId,
+      liftName: sentenceCaseLiftName(liftId),
+      summary,
+      isPersonalRecord,
+      workWeightKg,
+      summaryPrefix,
+      weightLabel,
+    };
+  });
+}
+
+/**
+ * Legacy single-string hero summary kept for compatibility. The Screen 5 card
+ * renders `buildHeroLiftRows` as stacked two-column rows instead.
+ */
+export function formatHeroSessionSummary(
+  completedSets: readonly CompletedSetRecord[],
+  targetWeightKg: number = DEFAULT_BAR_WEIGHT_KG
+): string {
+  const rows = buildHeroLiftRows(completedSets, targetWeightKg);
+  if (rows.length === 0) {
+    return HERO_SUMMARY_COPY.empty;
+  }
+  if (rows.length === 1) {
+    return `${rows[0].liftName}${HERO_SUMMARY_COPY.liftSeparator}${rows[0].summary}`;
+  }
+  return rows
+    .map((row) => `${row.liftName} ${row.summary}`)
     .join(HERO_SUMMARY_COPY.multiLiftSeparator);
 }
 

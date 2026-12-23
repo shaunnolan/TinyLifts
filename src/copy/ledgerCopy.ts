@@ -35,6 +35,10 @@ export const HERO_SUMMARY_COPY = {
   repPlural: 'reps',
   weightJoin: '/',
   weightUnit: 'kg',
+  topPrefix: 'top',
+  repsSeparator: ', ',
+  warmupSetSingular: 'warm-up set',
+  warmupSetPlural: 'warm-up sets',
 } as const;
 
 /**

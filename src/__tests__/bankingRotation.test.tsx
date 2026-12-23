@@ -10,7 +10,10 @@ import {
   formatActiveSetPill,
   formatProgramWorkoutPill,
   formatSessionCompletePill,
+  formatVolumeDeltaKg,
 } from '../copy/format';
+import { HERO_SUMMARY_COPY } from '../copy/ledgerCopy';
+import { SESSION_COMPLETE_COPY } from '../copy/sessionCompleteCopy';
 import {
   BATTERY_META,
   LIFT_NAMES,
@@ -80,6 +83,18 @@ async function finishRest() {
   });
 }
 
+function heroWarmupOnlySummary(sets: number, totalReps: number): string {
+  return `${sets} ${
+    sets === 1
+      ? HERO_SUMMARY_COPY.warmupSetSingular
+      : HERO_SUMMARY_COPY.warmupSetPlural
+  }${HERO_SUMMARY_COPY.setsSeparator}${totalReps} ${
+    totalReps === 1
+      ? HERO_SUMMARY_COPY.repSingular
+      : HERO_SUMMARY_COPY.repPlural
+  }`;
+}
+
 describe('Bank today routing and workout rotation', () => {
   beforeEach(async () => {
     await AsyncStorage.clear();
@@ -146,6 +161,26 @@ describe('Bank today routing and workout rotation', () => {
     expect(screen.getByTestId('forward-momentum-subtext')).toHaveTextContent(
       /\S/
     );
+    expect(screen.getByTestId('hero-lift-row-squat')).toBeTruthy();
+    expect(screen.getByTestId('hero-lift-name-squat')).toHaveTextContent(
+      'Squat'
+    );
+    const warmupSummary = screen.getByTestId('hero-lift-summary-squat');
+    expect(warmupSummary).toHaveTextContent(heroWarmupOnlySummary(1, 5));
+    expect(warmupSummary).not.toHaveTextContent('•');
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(100)
+    );
+    expect(screen.getByTestId('today-volume-label')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeTodayWithWarmups
+    );
+    expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
+    expect(screen.queryByTestId('top-lift-medallion-lift')).toBeNull();
+    expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.warmupLabel
+    );
+    expect(screen.queryByTestId('hero-lift-pr-pill-squat')).toBeNull();
+    expect(screen.queryByTestId('hero-lift-weight-squat')).toBeNull();
     expect(
       DOPAMINE_SNACKS.some((quote) => screen.queryByText(quote) !== null)
     ).toBe(true);

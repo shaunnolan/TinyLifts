@@ -15,6 +15,11 @@ import {
 } from '../../theme/tokens';
 import { AppText } from '../ui';
 
+const SELECTED_CHIP_TEXT_COLOR = {
+  light: '#065F46',
+  dark: '#A7F3D0',
+} as const;
+
 export interface EffortLoggerProps {
   effort: EffortLevel | null;
   note: string;
@@ -28,7 +33,7 @@ export function EffortLogger({
   onSelectEffort,
   onChangeNote,
 }: EffortLoggerProps) {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
 
   return (
     <View style={styles.container} testID="effort-logger">
@@ -64,23 +69,21 @@ export function EffortLogger({
                   borderColor: selected
                     ? colors.selectedBorder
                     : colors.border,
-                  borderWidth: selected ? 1.5 : 1,
                   opacity: pressed ? 0.85 : 1,
                 },
               ]}
             >
               <AppText
                 variant="body-md"
-                color={selected ? 'primary' : 'secondary'}
-                style={selected ? styles.selectedLabel : undefined}
+                color="secondary"
+                style={
+                  selected
+                    ? { color: SELECTED_CHIP_TEXT_COLOR[mode] }
+                    : undefined
+                }
               >
                 {option.label}
               </AppText>
-              {selected ? (
-                <AppText variant="caption" color="accent">
-                  {SESSION_COMPLETE_COPY.checkmark}
-                </AppText>
-              ) : null}
             </Pressable>
           );
         })}
@@ -123,23 +126,20 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: touchTargets.min,
     borderRadius: radii.pill,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 4,
     paddingHorizontal: 8,
   },
-  selectedLabel: {
-    fontFamily: fontFamilies.bold,
-  },
   noteInput: {
-    minHeight: touchTargets.min,
+    height: 44,
+    minHeight: 44,
     borderWidth: 1,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.cardPaddingCompact,
-    paddingVertical: 10,
+    paddingVertical: spacing.cardPaddingCompact,
     fontFamily: fontFamilies.regular,
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 18,
   },
 });
