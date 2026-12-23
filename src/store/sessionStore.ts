@@ -290,6 +290,47 @@ function getRestCompletedPatch(): RestCompletedPatch {
   };
 }
 
+/**
+ * Leaving the breather (CTA tap or silent expiry) commits the bar to Work
+ * set 1's target stack so the active set opens as an unchanged loaded bar.
+ */
+function getBreatherCompletedPatch(
+  state: SessionStoreState
+): Pick<
+  SessionStoreState,
+  | 'phase'
+  | 'breatherEndsAt'
+  | 'restEndsAt'
+  | 'restDurationMs'
+  | 'restCuePlayed'
+  | 'lastSetFeedback'
+  | 'loadedPlatesPerSideKg'
+> {
+  const plan = selectSessionPlan(state);
+  const upcomingSet = getCurrentPlannedSet(
+    plan,
+    state.completedSets,
+    state.liftWeights
+  );
+  const targetWeightKg = upcomingSet
+    ? selectSetWeightKg(state, upcomingSet)
+    : state.targetWeightKg;
+  const targetPlatesPerSideKg = solvePlateLoading({
+    targetWeightKg,
+    currentPlatesPerSideKg: state.loadedPlatesPerSideKg,
+    mode: 'workset',
+  }).targetPlatesPerSideKg;
+  return {
+    phase: 'active',
+    breatherEndsAt: null,
+    restEndsAt: null,
+    restDurationMs: REST_DURATION_MS,
+    restCuePlayed: false,
+    lastSetFeedback: null,
+    loadedPlatesPerSideKg: targetPlatesPerSideKg,
+  };
+}
+
 function isFinalWarmupBeforeWorkSetOne(
   currentSet: PlannedSet,
   nextSet: PlannedSet
@@ -503,28 +544,14 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   finishBreather: () =>
     set((state) =>
       state.phase === 'breather'
-        ? {
-            phase: 'active',
-            breatherEndsAt: null,
-            restEndsAt: null,
-            restDurationMs: REST_DURATION_MS,
-            restCuePlayed: false,
-            lastSetFeedback: null,
-          }
+        ? getBreatherCompletedPatch(state)
         : state
     ),
 
   skipBreather: () =>
     set((state) =>
       state.phase === 'breather'
-        ? {
-            phase: 'active',
-            breatherEndsAt: null,
-            restEndsAt: null,
-            restDurationMs: REST_DURATION_MS,
-            restCuePlayed: false,
-            lastSetFeedback: null,
-          }
+        ? getBreatherCompletedPatch(state)
         : state
     ),
 
