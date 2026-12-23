@@ -833,12 +833,21 @@ export async function hydrateLedgerFromStorage(): Promise<LifetimeBankLedger | n
     if (state.sessionsBanked > ledger.sessionsBanked) {
       return state;
     }
+    // Restore the rotation recorded by the last banked session on a cold
+    // start. Only do this while still on Launch so an in-progress session
+    // (e.g. started before hydration resolves) is never retargeted.
+    const canRestoreRotation =
+      state.phase === 'launch' && state.completedSets.length === 0;
     return {
       lifetimeBankKg: ledger.lifetimeBankKg,
       sessionsBanked: ledger.sessionsBanked,
       lastSession: ledger.lastSession,
       sessionHistory: ledger.sessionHistory,
       feedbackMuted: ledger.feedbackMuted,
+      workoutId:
+        canRestoreRotation && ledger.lastSession
+          ? ledger.lastSession.nextUpWorkoutId
+          : state.workoutId,
     };
   });
 

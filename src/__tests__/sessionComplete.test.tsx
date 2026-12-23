@@ -548,6 +548,7 @@ describe('Session Complete & Banked payoff', () => {
     const restored = useSessionStore.getState();
     expect(restored.sessionsBanked).toBe(1);
     expect(restored.lifetimeBankKg).toBe(100);
+    expect(restored.workoutId).toBe('B');
     expect(restored.sessionHistory).toHaveLength(1);
     expect(restored.lastSession).toMatchObject({
       id: firstSessionId,

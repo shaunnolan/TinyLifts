@@ -166,6 +166,7 @@ describe('Session store ledger + session log persistence', () => {
 
     expect(restored).not.toBeNull();
     const hydrated = useSessionStore.getState();
+    expect(hydrated.workoutId).toBe('B');
     expect(hydrated.lifetimeBankKg).toBe(100);
     expect(hydrated.sessionsBanked).toBe(1);
     expect(hydrated.lastSession?.effort).toBe('grind');
