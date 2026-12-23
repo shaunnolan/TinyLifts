@@ -312,14 +312,13 @@ function getBreatherCompletedPatch(
     state.completedSets,
     state.liftWeights
   );
-  const targetWeightKg = upcomingSet
-    ? selectSetWeightKg(state, upcomingSet)
-    : state.targetWeightKg;
-  const targetPlatesPerSideKg = solvePlateLoading({
-    targetWeightKg,
-    currentPlatesPerSideKg: state.loadedPlatesPerSideKg,
-    mode: 'workset',
-  }).targetPlatesPerSideKg;
+  const targetPlatesPerSideKg = upcomingSet
+    ? platesForWeight(
+        selectSetWeightKg(state, upcomingSet),
+        state.loadedPlatesPerSideKg,
+        upcomingSet.role
+      )
+    : state.loadedPlatesPerSideKg;
   return {
     phase: 'active',
     breatherEndsAt: null,
