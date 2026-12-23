@@ -30,15 +30,16 @@ const TOKEN_COLORS = {
   },
 } as const;
 
-// Numerals are optically centered in the r=19 collar (cy=40) using Figtree
-// cap heights (~12/10/9 units at 18/15/13px). The unit baseline sits 8.5 units
-// lower so the numeral-to-unit ink gap stays consistent (~2.5 units).
+// Numerals are horizontally centered and sit slightly above the r=19 collar
+// center (cy=40) using Figtree cap heights (~12/10/9 units at 18/15/13px).
+// The unit baseline sits 10.5 units lower so the numeral-to-unit ink gap stays
+// consistent (~4.5 units).
 const TOKEN_NUMERAL_BASELINES = {
-  18: 46,
-  15: 45,
-  13: 44.5,
+  18: 44,
+  15: 43,
+  13: 42.5,
 } as const;
-const TOKEN_UNIT_BASELINE_OFFSET = 8.5;
+const TOKEN_UNIT_BASELINE_OFFSET = 10.5;
 
 /**
  * Commemorative top-lift token and status pill rendered as one vertically

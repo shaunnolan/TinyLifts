@@ -125,10 +125,10 @@ const VIEWPORT_CASES = [
 ] as const;
 
 const WEIGHT_FONT_CASES = [
-  [100, 15, 45, 53.5],
-  [72.5, 13, 44.5, 53],
-  [102.5, 13, 44.5, 53],
-  [1000, 13, 44.5, 53],
+  [100, 15, 43, 53.5],
+  [72.5, 13, 42.5, 53],
+  [102.5, 13, 42.5, 53],
+  [1000, 13, 42.5, 53],
 ] as const;
 
 const RESPONSIVE_WEIGHT_CASES = VIEWPORT_CASES.flatMap(
@@ -658,7 +658,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           processColor(medallion.ink)
         );
         expect(Number(weightLabel.props.font.fontSize)).toBe(18);
-        expect(firstNumber(weightLabel.props.y)).toBe(46);
+        expect(firstNumber(weightLabel.props.y)).toBe(44);
         expect(
           resolvedColor(
             screen.getByTestId('top-lift-medallion-unit').props.fill
@@ -894,7 +894,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         processColor(medallion.ink)
       );
       expect(firstNumber(weightLabel.props.x)).toBe(40);
-      expect(firstNumber(weightLabel.props.y)).toBe(44.5);
+      expect(firstNumber(weightLabel.props.y)).toBe(42.5);
 
       const unitLabel = screen.getByTestId('top-lift-medallion-unit');
       expect(nodeText(unitLabel)).toBe(

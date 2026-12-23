@@ -562,7 +562,7 @@ describe('Session Complete & Banked payoff', () => {
     const medallionWeight = screen.getByTestId('top-lift-medallion-weight');
     expect(nodeText(medallionWeight)).toBe(formatWeightKg(20));
     expect(Number(medallionWeight.props.font.fontSize)).toBe(18);
-    expect(firstNumber(medallionWeight.props.y)).toBe(46);
+    expect(firstNumber(medallionWeight.props.y)).toBe(44);
     const medallionUnit = screen.getByTestId('top-lift-medallion-unit');
     expect(nodeText(medallionUnit)).toBe(
       HERO_SUMMARY_COPY.weightUnit.toUpperCase()
@@ -1874,9 +1874,9 @@ describe('Session Complete & Banked payoff', () => {
   });
 
   it.each([
-    [70, 18, 46, 54.5],
-    [100, 15, 45, 53.5],
-    [72.5, 13, 44.5, 53],
+    [70, 18, 44, 54.5],
+    [100, 15, 43, 53.5],
+    [72.5, 13, 42.5, 53],
   ] as const)(
     'auto-sizes the medallion weight %s kg label to %spx at y=%s',
     async (weightKg, expectedFontSize, expectedY, expectedUnitY) => {
