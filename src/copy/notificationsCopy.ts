@@ -1,48 +1,46 @@
+export const GENTLE_REMINDERS_HEADING = 'Gentle reminders';
+export const GENTLE_REMINDERS_SUBTITLE =
+  'Tied to your routine. Zero pressure, no counts.';
+
 export const NOTIFICATION_PREFERENCES_COPY = {
-  header: 'Gentle reminders (optional)',
-  headerPrefix: 'Gentle reminders',
-  intro: 'Tied to your routine. Zero pressure, no counts.',
+  heading: GENTLE_REMINDERS_HEADING,
+  /** Legacy alias kept for existing imports. */
+  header: GENTLE_REMINDERS_HEADING,
+  subtitle: GENTLE_REMINDERS_SUBTITLE,
+  /** Legacy alias kept for existing imports. */
+  intro: GENTLE_REMINDERS_SUBTITLE,
   reengagementLabel: 'Gentle check-in',
   reengagementDescription:
-    'A quiet hello after a few quiet days. No catch-up needed.',
-  summaryOff: 'Off',
-  expandedGlyph: '⌃',
-  collapsedGlyph: '⌄',
-  checkedGlyph: '✓',
+    'A friendly hello after a few days off. No catch-up needed.',
 } as const;
 
 export const NOTIFICATION_CHANNEL_COPY = {
-  name: 'Gentle reminders',
+  name: GENTLE_REMINDERS_HEADING,
   description: 'Optional routine questions and quiet check-ins.',
 } as const;
 
-export function formatNotificationPreferencesSummary(
-  enabledCount: number
+export function formatGentleReminderToggleAccessibilityLabel(
+  reminderLabel: string
 ): string {
-  return enabledCount > 0
-    ? `${enabledCount} on`
-    : NOTIFICATION_PREFERENCES_COPY.summaryOff;
+  return `${GENTLE_REMINDERS_HEADING}, ${reminderLabel}`;
 }
 
+/** Backwards-compatible alias for the former preferences accessibility label. */
 export function formatNotificationPreferencesAccessibilityLabel(
-  summary: string
+  reminderLabel: string
 ): string {
-  return `${NOTIFICATION_PREFERENCES_COPY.headerPrefix}, ${summary}`;
+  return formatGentleReminderToggleAccessibilityLabel(reminderLabel);
 }
 
 /** Static and representative formatted copy for policy/catalogue tests. */
 export function allNotificationUiCopy(): string[] {
   return [
-    NOTIFICATION_PREFERENCES_COPY.header,
-    NOTIFICATION_PREFERENCES_COPY.headerPrefix,
-    NOTIFICATION_PREFERENCES_COPY.intro,
+    GENTLE_REMINDERS_HEADING,
+    GENTLE_REMINDERS_SUBTITLE,
     NOTIFICATION_PREFERENCES_COPY.reengagementLabel,
     NOTIFICATION_PREFERENCES_COPY.reengagementDescription,
-    NOTIFICATION_PREFERENCES_COPY.summaryOff,
-    formatNotificationPreferencesSummary(1),
-    formatNotificationPreferencesSummary(2),
-    formatNotificationPreferencesAccessibilityLabel(
-      formatNotificationPreferencesSummary(0)
+    formatGentleReminderToggleAccessibilityLabel(
+      NOTIFICATION_PREFERENCES_COPY.reengagementLabel
     ),
     NOTIFICATION_CHANNEL_COPY.name,
     NOTIFICATION_CHANNEL_COPY.description,

@@ -1,4 +1,7 @@
-import { allNotificationUiCopy } from '../copy/notificationsCopy';
+import {
+  NOTIFICATION_PREFERENCES_COPY,
+  allNotificationUiCopy,
+} from '../copy/notificationsCopy';
 
 export type TransitionAnchorId = 'heading-home' | 'sneakers-on';
 
@@ -11,7 +14,7 @@ export interface TransitionAnchorDefinition {
   id: TransitionAnchorId;
   /** Short routine question shown as the notification title and setting label. */
   label: string;
-  /** Quiet, sentence-case explanation for the preferences list. */
+  /** Quiet, sentence-case explanation for the Settings reminders card. */
   description: string;
   /** Routine-anchored clock time; a prompt tied to a daily habit, not an alarm. */
   hour: number;
@@ -51,6 +54,39 @@ export const TRANSITION_ANCHORS: Record<
 
 export const TRANSITION_ANCHOR_LIST: readonly TransitionAnchorDefinition[] =
   TRANSITION_ANCHOR_IDS.map((id) => TRANSITION_ANCHORS[id]);
+
+export const REENGAGEMENT_REMINDER_ID = 'gentle-check-in';
+
+export type GentleReminderRowId = TransitionAnchorId | 'reengagement';
+
+export interface GentleReminderRowDefinition {
+  id: GentleReminderRowId;
+  /** Stable testID for the row's toggle switch. */
+  testID: string;
+  /** Bold row title and matching notification title. */
+  label: string;
+  /** Muted explanation beneath the row title. */
+  description: string;
+}
+
+const TRANSITION_ANCHOR_ROWS: readonly GentleReminderRowDefinition[] =
+  TRANSITION_ANCHOR_LIST.map((anchor) => ({
+    id: anchor.id,
+    testID: `gentle-reminder-${anchor.id}`,
+    label: anchor.label,
+    description: anchor.description,
+  }));
+
+/** Ordered rows shown in the Root Settings Gentle reminders card. */
+export const GENTLE_REMINDER_ROWS: readonly GentleReminderRowDefinition[] = [
+  ...TRANSITION_ANCHOR_ROWS,
+  {
+    id: 'reengagement',
+    testID: `gentle-reminder-${REENGAGEMENT_REMINDER_ID}`,
+    label: NOTIFICATION_PREFERENCES_COPY.reengagementLabel,
+    description: NOTIFICATION_PREFERENCES_COPY.reengagementDescription,
+  },
+];
 
 export const REENGAGEMENT_NOTIFICATION_TITLE = 'Tiny Lifts';
 
@@ -114,8 +150,13 @@ export function allNotificationCopy(): string[] {
     anchor.description,
     ...anchor.copyPool,
   ]);
+  const settingsRows = GENTLE_REMINDER_ROWS.flatMap((row) => [
+    row.label,
+    row.description,
+  ]);
   return [
     ...anchors,
+    ...settingsRows,
     REENGAGEMENT_NOTIFICATION_TITLE,
     ...REENGAGEMENT_NUDGE_COPY,
     ...allNotificationUiCopy(),
