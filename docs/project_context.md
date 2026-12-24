@@ -16,13 +16,13 @@ Stack: Expo (SDK 58) + React Native + Expo Router, strict TypeScript, Zustand st
 
 Implemented flows include:
 
-- **Launch & triage (Screen 1):** 2-Minute Runway checklist, Low/Half/Full battery selector, Empty Bar Contract with first-set preview, cue-mode control, Settings entry, and notification preferences.
+- **Launch & triage (Screen 1):** 2-Minute Runway checklist, Low/Half/Full battery selector, Empty Bar Contract with first-set preview, cue-mode control, and Settings entry; the screen ends beneath `Start first set` (no reminder controls on Launch).
 - **Active set (Screen 2):** battery-aware session plans, scaled warm-up ramp, first-set preview, LIFO plate loading, plate-change strips, barbell sleeve, rep logging/short-set feedback, and transitions into rest, breather, or station shift.
 - **Pre-work Set Breather:** optional 60-second breather before the first work set.
 - **Rest timer (Screen 3):** timed rest with +30s/skip controls, single-cue feedback, rest snacks, and delta preview.
 - **Station shift (Screen 4):** same-rack and separate-station unload/load plans for lift transitions.
 - **Session complete (Screen 5):** banked confirmation, today's workout, lifetime vault, deload notices, forward momentum bridge, effort/note logging, Governor safe bonus, affirmations, and workout rotation.
-- **Settings (Screens A/B):** theme, feedback, commercial/home equipment profiles, plate availability/pair counts, and custom bar weight validation.
+- **Settings (Screens A/B):** theme, feedback, commercial/home equipment profiles, plate availability/pair counts, custom bar weight validation, and the inline Gentle reminders toggle card (`Heading home?`, `Sneakers on?`, `Gentle check-in`).
 - **Android native features:** home-screen widget next-action snapshot with a `tinylifts://` deep link, plus local transition-anchor and gentle re-engagement notifications.
 
 The product specs describe intended v1 behavior; this list is a snapshot, not a changelog. If code and spec disagree while you are working, treat it as a docs/implementation sync task instead of silently choosing one.
@@ -32,15 +32,15 @@ The product specs describe intended v1 behavior; this list is a snapshot, not a 
 | Spec area | Primary code | Notes |
 | :--- | :--- | :--- |
 | App shell & routing | `app/_layout.tsx`, `app/index.tsx`, `app/session/start.tsx`, `app/settings/*.tsx` | `_layout.tsx` loads fonts and waits for settings hydration. `app/index.tsx` renders Launch and switches session phases. `app/session/start.tsx` is the widget deep-link alias; settings route files are thin wrappers. |
-| Screen 1 Launch | Launch branch of `app/index.tsx`; `src/components/BatterySelector.tsx`, `src/components/RunwayChecklist.tsx`, `src/components/EmptyBarSleeve.tsx`, `src/components/BarbellSleeve.tsx`, `src/components/NotificationPreferencesCard.tsx`, `src/components/CueModeToggle.tsx`, `src/components/settings/SettingsEntryButton.tsx` | First-set preview comes from `src/program/firstSetPreview.ts`. |
+| Screen 1 Launch | Launch branch of `app/index.tsx`; `src/components/BatterySelector.tsx`, `src/components/RunwayChecklist.tsx`, `src/components/EmptyBarSleeve.tsx`, `src/components/BarbellSleeve.tsx`, `src/components/CueModeToggle.tsx`, `src/components/settings/SettingsEntryButton.tsx` | First-set preview comes from `src/program/firstSetPreview.ts`. Launch has no gentle-reminder UI; those controls live in Root Settings. |
 | Screen 2 Active Set | `ActiveSetScreen` in `app/index.tsx`; `src/components/NeutralRepGrid.tsx`, `src/components/BarbellSleeve.tsx`, `src/components/RightSleeveBase.tsx`, `src/components/PlateChangeStrip.tsx`, `src/components/EmptyBarSleeve.tsx`; `src/program/*`, `src/solver/plateSolver.ts` | Planning in `programEngine.ts`; warm-up ramp in `warmup.ts`; first-set preview in `firstSetPreview.ts`; plate loading/diff in `plateSolver.ts`. |
 | Pre-work Set Breather | `src/components/PreworkBreatherScreen.tsx`, `src/breather/breatherTimer.ts` | Phase `breather`, wall-clock countdown, enabled via `preferencesStore`. |
 | Screen 3 Rest timer | `src/components/RestTimerScreen.tsx`, `src/components/RestControls.tsx`, `src/components/CueModeToggle.tsx`; `src/rest/*`; `src/feedback/vaultLockFeedback.ts` | Rest timer, cue config/feedback, and delta preview. |
 | Screen 4 Station shift | `src/components/StationShiftScreen.tsx`, `src/program/stationShift.ts`, `src/copy/stationShiftCopy.ts` | Builds the unload/load plan and copy for the next lift. |
 | Screen 5 Session complete | `src/components/SessionCompleteScreen.tsx`, `src/components/sessionComplete/*`, `src/ledger/*`, `src/copy/sessionCompleteCopy.ts`, `src/copy/ledgerCopy.ts` | Banking, lifetime vault, effort logging, Governor card, next-up rotation. |
-| Settings A/B | `app/settings/index.tsx`, `app/settings/equipment.tsx`, `src/components/settings/*`, `src/settings/settings.ts` | Schema/defaults/validation/normalization in `settings.ts`; persisted by `settingsStore.ts`. |
+| Settings A/B | `app/settings/index.tsx`, `app/settings/equipment.tsx`, `src/components/settings/*`, `src/settings/settings.ts` | Schema/defaults/validation/normalization in `settings.ts`; persisted by `settingsStore.ts`. Root Settings includes the inline Gentle reminders section (`GentleRemindersSection.tsx`, `ToggleSwitch.tsx`). |
 | Android widget | `src/widget/*`, `src/hooks/useWidgetIntegration.ts`, `modules/tiny-lifts-widget/`, `plugins/tiny-lifts-widget/`, `plugins/withTinyLiftsWidget.js`, `plugins/withAndroidCmakeObjectPath.js`, `src/copy/widgetCopy.json`, `src/copy/launchCopy.ts` | Deep link comes from `launchCopy.ts`. Native templates consume `__WIDGET_*__` tokens substituted from JSON. |
-| Notifications | `src/notifications/*`, `src/hooks/useNotificationLifecycle.ts`, `src/components/NotificationPreferencesCard.tsx`, `src/storage/notificationPreferenceStorage.ts` | Transition anchors, re-engagement nudges, permission/channel scheduling, and preferences UI. |
+| Notifications | `src/notifications/*`, `src/hooks/useNotificationLifecycle.ts`, `src/components/settings/GentleRemindersSection.tsx`, `src/components/settings/ToggleSwitch.tsx`, `src/copy/notificationsCopy.ts`, `src/storage/notificationPreferenceStorage.ts` | Transition anchors, re-engagement nudges, permission/channel scheduling, and the Root Settings gentle-reminders toggle card. `src/components/NotificationPreferencesCard.tsx` remains a compatibility re-export. |
 | UI primitives & theme | `src/components/ui.tsx`, `src/theme/ThemeProvider.tsx`, `src/theme/tokens.ts` | Shared primitives and light/dark tokens. |
 | Copy | `src/copy/*` | Single source of truth for user-facing copy and formatters; see `copy_and_testing_guide.md`. |
 
@@ -64,7 +64,7 @@ Storage keys and payload shapes are data contracts; preserve them and keep norma
 | `tiny-lifts/lifetime-bank/v1` | `src/storage/ledgerStorage.ts` | `LifetimeBankLedger`: lifetime volume, session count, last session, up to 50 session logs, feedback mute flag. |
 | `tiny-lifts/station-environment/v1` | `src/storage/stationPreferenceStorage.ts` | `same-rack` or `separate-station`. |
 | `tiny-lifts/prework-breather/v1` | `src/storage/breatherPreferenceStorage.ts` | `"true"` / `"false"` pre-work breather enabled flag. |
-| `tiny-lifts/notification-preferences/v1` | `src/storage/notificationPreferenceStorage.ts` | Notification preference flags. |
+| `tiny-lifts/notification-preferences/v1` | `src/storage/notificationPreferenceStorage.ts` | Gentle reminder preference flags (`anchors`, `reengagement`), edited from Root Settings. |
 
 The active session itself is kept in memory; only the state above is persisted across launches.
 

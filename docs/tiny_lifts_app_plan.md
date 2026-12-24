@@ -144,7 +144,7 @@
 * **Rule:** When returning after an extended absence (>14 days), welcome back warmly:
   - *"Good to see you back. No penalties, no catch-up needed."*
   - Suggest an automatic 15–20% weight tune-up: *"Let's ease back in at 55 kg today to keep things smooth."*
-* **Automatic & Shame-Free:** The re-entry card appears automatically once the return interval exceeds 14 days; there is no toggle or settings control—do not add a re-entry UI toggle. The optional `Gentle check-in` notification in gentle reminders is a separate feature.
+* **Automatic & Shame-Free:** The re-entry card appears automatically once the return interval exceeds 14 days; there is no toggle or settings control—do not add a re-entry UI toggle. The optional `Gentle check-in` notification under gentle reminders in Root Settings is a separate feature.
 
 ### L. Local-Device Settings & Equipment Profile
 * **Persistence & Defaults:** Settings persist locally on the device (AsyncStorage), hydrate before the app renders, and normalize corrupt or older payloads to valid defaults. Defaults are ready to lift immediately—no setup wall or onboarding gate—and Root Settings displays the quiet caption `Progress is saved on this device.`
@@ -157,9 +157,11 @@
   - `equipment.customBarWeightKg`: Last valid custom weight (valid `> 0` and `≤ 50 kg`); default `20`.
   - `equipment.commercialPlates`: Default `[25, 20, 15, 10, 5, 2.5, 1.25]` (`0.5` off; unlimited pairs for each active size; an empty list means bar-only).
   - `equipment.homePlatePairs`: Default `{25: 0, 20: 1, 15: 0, 10: 1, 5: 1, 2.5: 1, 1.25: 1, 0.5: 0}` → `97.5 kg` max with a `20 kg` bar; `maxLoadKg = barWeightKg + Σ(size × 2 × pairs[size])`; each size accepts integer pairs `0–20`.
-* **Settings Entry & Screens:** The Launch header gear (`Open settings`) opens Root Settings; the entry is shown on Launch only. Root Settings contains exactly three cards (Appearance, Feedback, Equipment & plates summary row) plus the centered local-save caption. Equipment & plates contains three cards (Environment, Bar weight, Available plates); Cards 1 and 2 keep identical vertical starting positions when switching environments, and shorter viewports scroll vertically.
+  - Gentle reminder flags: `heading-home`, `sneakers-on`, and `reengagement`; all default off and persist separately in `tiny-lifts/notification-preferences/v1`. Their controls live in Root Settings; preference, permission, and notification scheduling logic is unchanged.
+* **Settings Entry & Screens:** The Launch header gear (`Open settings`) opens Root Settings; the entry is shown on Launch only. Root Settings contains four sections in fixed order: three cards (Appearance, Feedback, Equipment & plates summary row) followed by the Gentle reminders section (section heading and subtitle above one inline three-row toggle card), plus the centered local-save caption. Equipment & plates contains three cards (Environment, Bar weight, Available plates); Cards 1 and 2 keep identical vertical starting positions when switching environments, and shorter viewports scroll vertically.
 * **Theme & Feedback Behavior:** Theme selection applies immediately across canvas, cards, text, controls, and status bar and persists. Feedback selection writes the persisted setting, active cue mode (`sound-and-haptics` / `haptics-only`), and legacy audio-mute state together; choosing either option unmutes, and the speaker/mute toggle switches between `Sound & haptics` and `Tactile only` both ways. The active-screen 3-state cue cycle (`Sound + haptics` → `Haptics only` → `Silent` → `Sound + haptics`) still works: entering `Haptics only` selects `Tactile only` in Settings, while entering `Silent` keeps `Tactile only` selected and audio muted so the legacy silent state remains reachable through the cycle without adding a third Settings option.
 * **Equipment Behavior:** All equipment changes persist and apply live to warm-ups, solvers, delta previews, labels, station shift, Screen 5 next-up, and the widget. Commercial gym defaults include every standard size except `0.5 kg`; each size can be toggled freely, including enabling `0.5 kg` or unticking every size for bar-only lifting. Home rack defaults allow one pair each of `20`, `10`, `5`, `2.5`, and `1.25 kg` (`97.5 kg` max with a `20 kg` bar); each size supports `0–20` pairs and updates max load live. Custom bar weight keeps the last valid value for calculations while input is invalid and shows the quiet note `Enter 0.5–50 kg` on invalid blur; the draft stays as typed (no snapping), and re-selecting `Custom` restores the last valid value. No setup is required before the first lift.
+* **Gentle Reminders Behavior:** Gentle reminders render only in Root Settings—never on Launch. The section heading is `Gentle reminders` (no `(optional)` suffix and no summary count) with subtitle `Tied to your routine. Zero pressure, no counts.` above one non-collapsible card with three rows: `Heading home?` / `A quiet question on the way home.`, `Sneakers on?` / `A gentle nudge before the day starts.`, and `Gentle check-in` / `A friendly hello after a few days off. No catch-up needed.` Each row has a pill toggle switch; there are no checkmarks, mint row fills, emerald row borders, chevrons, accordion rows, or nested borders. Toggling calls the existing notification preference store actions, requests permission when enabling, schedules or cancels notifications, and persists immediately; timing and permission behavior stay unchanged (no new time pickers).
 
 ---
 
@@ -199,6 +201,7 @@
    - Primary: `Start first set` across all states
    - Secondary: `View full overview`
    - Context footer: `Squat first • Bench next • Row last`
+6. **Screen End:** Launch ends cleanly beneath `Start first set` with balanced bottom safe-area padding. Do not render a reminder accordion, toggle switches, chevrons, counts, or reminder helper text on Launch; gentle reminder controls live in Root Settings (Screen A).
 
 ### Screen 2: Active Set (Work Set 1 Example)
 1. **Top Header:**
@@ -333,15 +336,20 @@
 
 ### Screen A: Settings (Root)
 1. **Entry & Navigation:** Opened from the Launch header gear button (`Open settings`); Launch-only entry. Left back chevron (`Go back`) returns to Launch. Headline: `Settings`.
-2. **Cards (three only, matching card tokens in style guide §5.13):**
+2. **Sections (four in fixed order; card tokens in style guide §5.13 and §5.16):**
    - **Appearance:** segmented `Light | Dark | System`; default `System`. Applies the selected theme immediately across the app and persists; Option A selected styling, no checkmarks.
    - **Feedback:** segmented `Sound & haptics | Tactile only`; default `Sound & haptics`. `Tactile only` mutes audio cues while keeping haptics enabled; syncs both ways with the sound/mute toggle and 3-state cue cycle; persists immediately; Option A selected styling, no checkmarks.
    - **Equipment & plates:** tappable navigation row with a right chevron and live muted one-line summary; opens Screen B. Exact summary formats (`fmtKg` strips trailing `.0`):
      - `Commercial gym · {fmtKg(barWeightKg)} kg bar · down to {smallestActive} kg` — default `Commercial gym · 20 kg bar · down to 1.25 kg`; enabling `0.5 kg` updates it to `down to 0.5 kg`.
      - `Commercial gym · {fmtKg(barWeightKg)} kg bar · bar only` — when no commercial plate sizes are active.
      - `Home rack · {fmtKg(barWeightKg)} kg bar · {fmtKg(maxLoadKg)} kg max` — default `Home rack · 20 kg bar · 97.5 kg max`.
+   - **Gentle reminders:** fourth section, placed after Equipment & plates and before the spacer/caption. Left-aligned section heading `Gentle reminders` (no `(optional)`, no count) with `13px` muted subtitle `Tied to your routine. Zero pressure, no counts.` directly beneath, above one non-collapsible card (`16px` radius, Light `#FFFFFF` / `1px solid #DDE3E8`, Dark card surface / hairline border) with no nested borders. Three horizontal rows separated by `1px` hairline dividers (`#EEF2F5` Light / existing dark divider):
+     - `Heading home?` / `A quiet question on the way home.`
+     - `Sneakers on?` / `A gentle nudge before the day starts.`
+     - `Gentle check-in` / `A friendly hello after a few days off. No catch-up needed.`
+     - Row titles are bold primary ink (`#12161A` Light / light ink Dark); descriptions are smaller muted slate (`#56606B` Light / `#94A3B8` Dark) and wrap cleanly at `360px` without colliding with the switch. Each row ends with a right-aligned, vertically centered pill toggle switch (ON solid `#10B981`; OFF `#CBD5E1` Light / `#334155` Dark; white circular thumb sliding right/left, reduced-motion honored) with at least a `44×44px` tap target. Switches expose `role="switch"`, `aria-checked`, checked state, and title/description association via `aria-labelledby` / `aria-describedby` with `nativeID` on the row text, plus a focus-visible outline. No checkmarks, mint fills, emerald row borders, chevrons, or accordion chrome. Toggles persist immediately and reuse the existing notification permission/scheduling actions unchanged; no new time pickers or scheduling changes.
 3. **Bottom Caption:** Quiet centered muted caption at the bottom of the canvas: `Progress is saved on this device.`
-4. **Defaults & Persistence:** Theme, feedback, and equipment persist locally on the device; corrupt or older stored payloads normalize to defaults. Defaults are ready to lift immediately with no setup wall. Shadows, colors, and card/tile tokens are governed by style guide §5.13–§5.15.
+4. **Defaults & Persistence:** Theme, feedback, equipment, and gentle reminder preferences persist locally on the device (reminder flags in `tiny-lifts/notification-preferences/v1`); corrupt or older stored payloads normalize to defaults. Defaults are ready to lift immediately with no setup wall. Shadows, colors, and card/tile tokens are governed by style guide §5.13–§5.16.
 
 ### Screen B: Equipment & plates
 1. **Header:** Left back chevron (`Go back`) returns to Root Settings; headline `Equipment & plates`.
@@ -404,7 +412,7 @@
 * If return interval exceeds 14 days:
   - Offer a 15–20% weight reduction option: *"Ease back in at 55 kg today to keep things smooth."*
   - Suppress dates, gaps, or missed workout counts.
-* Re-entry is automatic and shame-free—do not add a toggle or settings control for it. The optional `Gentle check-in` notification under gentle reminders is separate.
+* Re-entry is automatic and shame-free—do not add a toggle or settings control for it. The optional `Gentle check-in` notification under gentle reminders in Root Settings is separate.
 
 ### C. Hyperfocus Cap
 * On Full Battery days, the session stops at the planned lifts.

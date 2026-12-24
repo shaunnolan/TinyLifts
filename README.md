@@ -5,7 +5,7 @@ Tiny Lifts is an ADHD-friendly strength-training app built with Expo + React Nat
 
 ## Project status
 
-Implemented flows include Launch & energy triage (2-Minute Runway, battery selector, Empty Bar Contract with first-set preview), the active set with scaled warm-up ramp and LIFO plate loading, the Pre-Work Set Breather, Rest Timer, Station Shift, Session Complete & Lifetime Vault, Settings/Equipment & plates, the Android home-screen widget, and local notification scheduling.
+Implemented flows include Launch & energy triage (2-Minute Runway, battery selector, Empty Bar Contract with first-set preview), the active set with scaled warm-up ramp and LIFO plate loading, the Pre-Work Set Breather, Rest Timer, Station Shift, Session Complete & Lifetime Vault, Settings (including the inline Gentle reminders toggle card) and Equipment & plates, the Android home-screen widget, and local notification scheduling.
 
 The documents below are the product/design specification. Check the code, tests, and GitHub Issues/PRs for the latest implementation state and open decisions.
 
