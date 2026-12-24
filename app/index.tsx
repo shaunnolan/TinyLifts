@@ -34,7 +34,6 @@ import {
 } from '../src/copy/format';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { radii } from '../src/theme/tokens';
-import { formatCarryoverSummary } from '../src/ledger/ledgerMath';
 import {
   BATTERY_META,
   generateWarmupRamp,
@@ -319,7 +318,6 @@ export default function EmptyBarSmokeScreen() {
     programId,
     workoutId,
     battery,
-    lastSession,
     setBattery,
     startEmptyBar,
     equipmentConfig,
@@ -378,9 +376,6 @@ export default function EmptyBarSmokeScreen() {
           mode: 'workset',
         })
       : null;
-  const carryoverSummary = lastSession
-    ? formatCarryoverSummary(lastSession.effort, lastSession.note)
-    : '';
 
   return (
     <ScreenContainer testID="launch-screen">
@@ -399,19 +394,6 @@ export default function EmptyBarSmokeScreen() {
           {ACTIVE_SET_COPY.launchSubtitle}
         </AppText>
       </View>
-
-      {carryoverSummary ? (
-        <SurfaceCard compact>
-          <View testID="last-session-carryover" style={styles.cardStack}>
-            <AppText variant="caption" color="secondary">
-              {ACTIVE_SET_COPY.lastSessionBanked}
-            </AppText>
-            <AppText variant="body-sm" color="primary">
-              {carryoverSummary}
-            </AppText>
-          </View>
-        </SurfaceCard>
-      ) : null}
 
       <RunwayChecklist />
 
