@@ -8,15 +8,15 @@ import {
 } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
-import { DELTA_BADGE_COLORS } from '../components/BarbellSleeve';
+import { PLATE_CHANGE_COLORS } from '../components/PlateChangeStrip';
 import { STATUS_PILL_COLORS } from '../components/ui';
-import { ACTIVE_SET_COPY } from '../copy/activeSetCopy';
+import { ACTIVE_SET_COPY, PLATE_CHANGE_COPY } from '../copy/activeSetCopy';
 import {
   formatActiveSetPill,
-  formatAddPerSide,
   formatRepsWeight,
   formatSetRoleLabel,
 } from '../copy/format';
+import { formatWeightKg } from '../copy/weight';
 import { LIFT_NAMES } from '../program/programEngine';
 import {
   DEFAULT_APP_SETTINGS,
@@ -144,18 +144,26 @@ describe('Active set card polish', () => {
       });
       expect(screen.queryByText(/Target:/)).toBeNull();
 
-      const addBadge = screen.getByTestId('delta-badge-add');
-      expect(flattenedStyle(addBadge)).toMatchObject({
-        backgroundColor: DELTA_BADGE_COLORS[theme].backgroundColor,
+      expect(screen.getByTestId('plate-change-each-side')).toHaveTextContent(
+        PLATE_CHANGE_COPY.eachSide
+      );
+      expect(screen.queryByTestId('plate-change-remove')).toBeNull();
+      const addStrip = screen.getByTestId('plate-change-add');
+      expect(flattenedStyle(addStrip)).toMatchObject({
+        backgroundColor: PLATE_CHANGE_COLORS[theme].addStrip,
         borderWidth: 0,
       });
-      const addText = within(addBadge).getByText(formatAddPerSide(5));
-      expect(flattenedStyle(addText)).toMatchObject({
-        color: DELTA_BADGE_COLORS[theme].color,
-        fontSize: typography['body-sm'].fontSize,
-        fontFamily: fontFamilies.semibold,
-        fontVariant: ['tabular-nums'],
+      expect(
+        within(addStrip).getByText(PLATE_CHANGE_COPY.add)
+      ).toBeTruthy();
+      const addToken = screen.getByTestId('plate-change-add-token-0');
+      expect(within(addToken).getByText(formatWeightKg(5))).toBeTruthy();
+      expect(flattenedStyle(addToken)).toMatchObject({
+        backgroundColor: PLATE_CHANGE_COLORS[theme].addChipFill,
+        borderColor: PLATE_CHANGE_COLORS[theme].addChipBorder,
       });
+      expect(screen.getByTestId('delta-add-span')).toBeTruthy();
+      expect(screen.queryByTestId('delta-badge-add')).toBeNull();
       expect(screen.getByTestId('delta-add-arrow')).toBeTruthy();
     }
   );
@@ -168,12 +176,31 @@ describe('Active set card polish', () => {
     }
 
     const preview = within(screen.getByTestId('breather-delta-preview'));
-    for (const testID of ['delta-badge-remove', 'delta-badge-add']) {
-      expect(flattenedStyle(preview.getByTestId(testID))).toMatchObject({
-        backgroundColor: DELTA_BADGE_COLORS.dark.backgroundColor,
-        borderWidth: 0,
-      });
-    }
+    expect(
+      flattenedStyle(preview.getByTestId('plate-change-remove'))
+    ).toMatchObject({
+      backgroundColor: PLATE_CHANGE_COLORS.dark.removeStrip,
+      borderWidth: 0,
+    });
+    expect(
+      flattenedStyle(preview.getByTestId('plate-change-add'))
+    ).toMatchObject({
+      backgroundColor: PLATE_CHANGE_COLORS.dark.addStrip,
+      borderWidth: 0,
+    });
+    expect(
+      preview.getAllByTestId(/^plate-change-remove-token-/)
+    ).toHaveLength(4);
+    expect(
+      within(preview.getByTestId('plate-change-remove-token-0')).getByText(
+        formatWeightKg(5)
+      )
+    ).toBeTruthy();
+    expect(
+      within(preview.getByTestId('plate-change-add-token-0')).getByText(
+        formatWeightKg(25)
+      )
+    ).toBeTruthy();
     await skipBreather();
 
     const expectedLabel = formatSetRoleLabel(workSetOne);
@@ -192,7 +219,13 @@ describe('Active set card polish', () => {
     });
     expect(screen.queryByTestId('warmup-set-cue')).toBeNull();
     expect(screen.queryByText(/Target:/)).toBeNull();
-    expect(screen.queryByTestId('delta-badges')).toBeNull();
+    expect(screen.getByTestId('plate-change-none')).toHaveTextContent(
+      PLATE_CHANGE_COPY.noChange
+    );
+    expect(screen.queryByTestId('plate-change-remove')).toBeNull();
+    expect(screen.queryByTestId('plate-change-add')).toBeNull();
+    expect(screen.queryByTestId('delta-add-arrow')).toBeNull();
+    expect(screen.queryByTestId('delta-add-span')).toBeNull();
 
     const settle = useSessionStore.getState();
     expect(settle.loadedPlatesPerSideKg).toEqual([25]);

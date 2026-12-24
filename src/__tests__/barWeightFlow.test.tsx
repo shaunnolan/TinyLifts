@@ -8,14 +8,17 @@ import {
 } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
-import { ACTIVE_SET_COPY, FIRST_SET_LABELS } from '../copy/activeSetCopy';
+import {
+  ACTIVE_SET_COPY,
+  FIRST_SET_LABELS,
+  PLATE_CHANGE_COPY,
+} from '../copy/activeSetCopy';
 import {
   COMPACT_PLATE_HEIGHT,
   COMPACT_PLATE_WIDTH,
 } from '../components/BarbellSleeve';
 import {
   formatActiveSetPill,
-  formatAddPerSide,
   formatBreatherTargetLine,
   formatEmptyBarSleeveAccessibilityLabel,
   formatFirstSetCardTitle,
@@ -41,7 +44,10 @@ import {
   type EquipmentConfig,
   type EquipmentSettings,
 } from '../settings/settings';
-import { solvePlateLoading } from '../solver/plateSolver';
+import {
+  getPlateChange,
+  solvePlateLoading,
+} from '../solver/plateSolver';
 import { usePreferencesStore } from '../store/preferencesStore';
 import {
   selectSessionPlan,
@@ -317,10 +323,37 @@ describe('Bar weight and plate profile flow', () => {
           )
         ).toBe(formatWeightKg(plateKg));
       });
-      if (expectedPlatePlan.addPerSideKg > 0) {
-        expect(sleeve.getByTestId('delta-badge-add')).toHaveTextContent(
-          formatAddPerSide(expectedPlatePlan.addPerSideKg)
-        );
+      const change = getPlateChange(
+        loaded,
+        expectedPlatePlan.targetPlatesPerSideKg
+      );
+      if (change.remove.length > 0) {
+        const removeStrip = within(sleeve.getByTestId('plate-change-remove'));
+        change.remove.forEach((plateKg, tokenIndex) => {
+          expect(
+            within(
+              removeStrip.getByTestId(
+                `plate-change-remove-token-${tokenIndex}`
+              )
+            ).getByText(formatWeightKg(plateKg))
+          ).toBeTruthy();
+        });
+      } else {
+        expect(sleeve.queryByTestId('plate-change-remove')).toBeNull();
+      }
+      if (change.add.length > 0) {
+        const addStrip = within(sleeve.getByTestId('plate-change-add'));
+        change.add.forEach((plateKg, tokenIndex) => {
+          expect(
+            within(
+              addStrip.getByTestId(`plate-change-add-token-${tokenIndex}`)
+            ).getByText(formatWeightKg(plateKg))
+          ).toBeTruthy();
+        });
+        expect(sleeve.getByTestId('delta-add-span')).toBeTruthy();
+      } else {
+        expect(sleeve.queryByTestId('plate-change-add')).toBeNull();
+        expect(sleeve.queryByTestId('delta-add-span')).toBeNull();
       }
 
       await fireEvent.press(getByTestId('done-reps-button'));
@@ -361,6 +394,12 @@ describe('Bar weight and plate profile flow', () => {
     expect(getByTestId('active-set-rounded-note')).toHaveTextContent(
       expectedWorkPlan.note!
     );
+    expect(
+      workSleeve.getByTestId('plate-change-none')
+    ).toHaveTextContent(PLATE_CHANGE_COPY.noChange);
+    expect(workSleeve.queryByTestId('plate-change-add')).toBeNull();
+    expect(workSleeve.queryByTestId('plate-change-remove')).toBeNull();
+    expect(workSleeve.queryByTestId('delta-add-span')).toBeNull();
 
     await fireEvent.press(getByTestId('done-reps-button'));
     expect(getByTestId('banked-screen')).toBeTruthy();

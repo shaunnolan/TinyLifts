@@ -836,3 +836,26 @@ export function solvePlateLoading(request: PlateLoadRequest): PlateLoadPlan {
 
 /** Alias kept for callers that describe the solver by its LIFO behaviour. */
 export const solveLifoPlateLoading = solvePlateLoading;
+
+export interface PlateChange {
+  unchangedCount: number;
+  remove: number[];
+  add: number[];
+}
+
+/**
+ * Physical plate change between two inner -> outer stacks on one side.
+ * Uses the same rounded common-prefix LIFO diff as the plate solver:
+ * removals are outermost-first, additions are innermost-first.
+ */
+export function getPlateChange(
+  prevPlatesPerSide: readonly number[],
+  nextPlatesPerSide: readonly number[]
+): PlateChange {
+  const diff = diffPlateStacks(prevPlatesPerSide, nextPlatesPerSide);
+  return {
+    unchangedCount: diff.sharedPrefix.length,
+    remove: [...diff.toRemove],
+    add: [...diff.toAdd],
+  };
+}

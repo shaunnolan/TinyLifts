@@ -19,15 +19,14 @@ import {
 } from '../breather/breatherTimer';
 import { DELTA_ARROW_ADD_COLOR } from '../components/BarbellSleeve';
 import { STATUS_PILL_COLORS } from '../components/ui';
+import { PLATE_CHANGE_COPY } from '../copy/activeSetCopy';
 import {
   formatActiveSetPill,
-  formatAddPerSide,
   formatBreatherStatusLabel,
   formatBreatherTargetLine,
   formatDeltaInstruction,
   formatKeepCurrentWeightInstruction,
   formatKeepOnBar,
-  formatRemovePill,
   formatSetPrescription,
   NEXT_CHANGE_PREFIX,
 } from '../copy/format';
@@ -173,9 +172,14 @@ function expectSettledWorkSetSleeve(
   expect(
     sleeveQueries.getByTestId('sleeve-instruction').props.children
   ).toBe(formatKeepOnBar(expectedPlatesPerSideKg));
-  expect(sleeveQueries.queryByTestId('delta-badges')).toBeNull();
+  expect(
+    sleeveQueries.getByTestId('plate-change-none')
+  ).toHaveTextContent(PLATE_CHANGE_COPY.noChange);
+  expect(sleeveQueries.queryByTestId('plate-change-remove')).toBeNull();
+  expect(sleeveQueries.queryByTestId('plate-change-add')).toBeNull();
   expect(sleeveQueries.queryByTestId('delta-add-arrow')).toBeNull();
   expect(sleeveQueries.queryByTestId('delta-remove-arrow')).toBeNull();
+  expect(sleeveQueries.queryByTestId('delta-add-span')).toBeNull();
   expect(sleeveQueries.queryAllByTestId(/^plate-group-add-/)).toHaveLength(0);
   expect(sleeveQueries.queryAllByTestId(/^plate-group-remove-/)).toHaveLength(0);
   expectedPlatesPerSideKg.forEach((plateKg, index) => {
@@ -341,12 +345,25 @@ describe('Pre-work set breather', () => {
       formatWeightKg(25)
     );
     expect(sleeveQueries.queryByTestId('plate-group-remove-0')).toBeNull();
-    expect(sleeveQueries.getByTestId('delta-badge-add')).toHaveTextContent(
-      formatAddPerSide(25)
+    expect(
+      sleeveQueries.getByTestId('plate-change-each-side')
+    ).toHaveTextContent(PLATE_CHANGE_COPY.eachSide);
+    const removedTokens = sleeveQueries.getAllByTestId(
+      /^plate-change-remove-token-/
     );
-    expect(sleeveQueries.getByTestId('delta-badge-remove')).toHaveTextContent(
-      formatRemovePill(20)
-    );
+    expect(removedTokens).toHaveLength(4);
+    for (const token of removedTokens) {
+      expect(within(token).getByText(formatWeightKg(5))).toBeTruthy();
+    }
+    const addStrip = within(sleeveQueries.getByTestId('plate-change-add'));
+    expect(
+      within(addStrip.getByTestId('plate-change-add-token-0')).getByText(
+        formatWeightKg(25)
+      )
+    ).toBeTruthy();
+    expect(sleeveQueries.queryByTestId('delta-badge-add')).toBeNull();
+    expect(sleeveQueries.queryByTestId('delta-badge-remove')).toBeNull();
+    expect(sleeveQueries.getByTestId('delta-add-span')).toBeTruthy();
     const arrowShaft = sleeveQueries.getByTestId('delta-add-arrow-shaft');
     expect(resolvedColor(arrowShaft.props.stroke)).toBe(
       processColor(DELTA_ARROW_ADD_COLOR)
@@ -535,9 +552,14 @@ describe('Pre-work set breather', () => {
     expect(getByText(formatSetPrescription(5, 20))).toBeTruthy();
     expect(queryByTestId('active-barbell-sleeve')).toBeNull();
     expect(queryByTestId('sleeve-instruction')).toBeNull();
-    expect(queryByTestId('delta-badges')).toBeNull();
+    expect(getByTestId('plate-change-none')).toHaveTextContent(
+      PLATE_CHANGE_COPY.noChange
+    );
+    expect(queryByTestId('plate-change-remove')).toBeNull();
+    expect(queryByTestId('plate-change-add')).toBeNull();
     expect(queryByTestId('delta-add-arrow')).toBeNull();
     expect(queryByTestId('delta-remove-arrow')).toBeNull();
+    expect(queryByTestId('delta-add-span')).toBeNull();
 
     await fireEvent.press(getByTestId('done-reps-button'));
     expect(getByTestId('banked-screen')).toBeTruthy();

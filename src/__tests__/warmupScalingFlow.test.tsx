@@ -1,9 +1,17 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  within,
+} from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
-import { ACTIVE_SET_COPY } from '../copy/activeSetCopy';
+import {
+  ACTIVE_SET_COPY,
+  PLATE_CHANGE_COPY,
+} from '../copy/activeSetCopy';
 import {
   BREATHER_CTA_LABEL,
   BREATHER_COPY,
@@ -12,11 +20,9 @@ import {
 } from '../breather/breatherTimer';
 import {
   formatActiveSetPill,
-  formatAddPerSide,
   formatBreatherTargetLine,
   formatKeepOnBar,
   formatOptionalEmptyBarPrimerCue,
-  formatRemovePill,
   formatRepsWeight,
   formatVolumeDeltaKg,
 } from '../copy/format';
@@ -136,9 +142,17 @@ describe('Low Battery warm-up flow', () => {
     expect(getByTestId('empty-bar-primer-cue')).toHaveTextContent(
       formatOptionalEmptyBarPrimerCue(20)
     );
-    expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      formatAddPerSide(5)
+    expect(getByTestId('plate-change-each-side')).toHaveTextContent(
+      PLATE_CHANGE_COPY.eachSide
     );
+    expect(queryByTestId('plate-change-remove')).toBeNull();
+    expect(
+      within(getByTestId('plate-change-add')).getByText(
+        formatWeightKg(5)
+      )
+    ).toBeTruthy();
+    expect(queryByTestId('delta-badge-add')).toBeNull();
+    expect(getByTestId('delta-add-span')).toBeTruthy();
     expect(queryByTestId('sleeve-instruction')).toBeNull();
     expect(queryByTestId('plate-halo-add-0')).toBeNull();
     expect(textContent(getByTestId('plate-label-add-0'))).toBe(
@@ -161,10 +175,22 @@ describe('Low Battery warm-up flow', () => {
     );
     expect(queryByTestId('empty-bar-primer-cue')).toBeNull();
     expect(queryByText(/Target:/)).toBeNull();
-    expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      formatAddPerSide(5)
+    expect(queryByTestId('plate-change-remove')).toBeNull();
+    expect(
+      within(getByTestId('plate-change-add')).getByText(
+        formatWeightKg(5)
+      )
+    ).toBeTruthy();
+    const span = getByTestId('delta-add-span');
+    const addedPlate = getByTestId('plate-rect-add-1');
+    expect(Number(span.props.x1)).toBeCloseTo(
+      Number(addedPlate.props.x),
+      3
     );
-    expect(queryByTestId('delta-badge-remove')).toBeNull();
+    expect(Number(span.props.x1)).not.toBeCloseTo(
+      Number(getByTestId('plate-rect-keep-0').props.x),
+      3
+    );
     expect(getByTestId('sleeve-instruction').props.children).toBe(
       formatKeepOnBar([5])
     );
@@ -191,10 +217,12 @@ describe('Low Battery warm-up flow', () => {
     expect(getByTestId('warmup-set-cue')).toHaveTextContent(
       ACTIVE_SET_COPY.warmupCue
     );
-    expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      formatAddPerSide(5)
-    );
-    expect(queryByTestId('delta-badge-remove')).toBeNull();
+    expect(queryByTestId('plate-change-remove')).toBeNull();
+    expect(
+      within(getByTestId('plate-change-add')).getByText(
+        formatWeightKg(5)
+      )
+    ).toBeTruthy();
     expect(getByTestId('sleeve-instruction').props.children).toBe(
       formatKeepOnBar([5, 5])
     );
@@ -222,10 +250,12 @@ describe('Low Battery warm-up flow', () => {
     expect(getByTestId('warmup-set-cue')).toHaveTextContent(
       ACTIVE_SET_COPY.warmupCue
     );
-    expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      formatAddPerSide(5)
-    );
-    expect(queryByTestId('delta-badge-remove')).toBeNull();
+    expect(queryByTestId('plate-change-remove')).toBeNull();
+    expect(
+      within(getByTestId('plate-change-add')).getByText(
+        formatWeightKg(5)
+      )
+    ).toBeTruthy();
     expect(getByTestId('sleeve-instruction').props.children).toBe(
       formatKeepOnBar([5, 5, 5])
     );
@@ -262,12 +292,26 @@ describe('Low Battery warm-up flow', () => {
     expect(getByText(formatBreatherTargetLine(5, 70))).toBeTruthy();
     expect(getByText(BREATHER_CTA_LABEL)).toBeTruthy();
     expect(getByTestId('breather-delta-preview')).toBeTruthy();
-    expect(getByTestId('delta-badge-remove')).toHaveTextContent(
-      formatRemovePill(20)
+    expect(getByTestId('plate-change-each-side')).toHaveTextContent(
+      PLATE_CHANGE_COPY.eachSide
     );
-    expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      formatAddPerSide(25)
+    const removeStrip = within(getByTestId('plate-change-remove'));
+    const removedTokens = removeStrip.getAllByTestId(
+      /^plate-change-remove-token-/
     );
+    expect(removedTokens).toHaveLength(4);
+    for (const token of removedTokens) {
+      expect(within(token).getByText(formatWeightKg(5))).toBeTruthy();
+    }
+    const addStrip = within(getByTestId('plate-change-add'));
+    expect(
+      addStrip.getByTestId('plate-change-add-token-0')
+    ).toBeTruthy();
+    expect(within(addStrip.getByTestId('plate-change-add-token-0')).getByText(
+      formatWeightKg(25)
+    )).toBeTruthy();
+    expect(queryByTestId('delta-badge-remove')).toBeNull();
+    expect(queryByTestId('delta-badge-add')).toBeNull();
     expect(textContent(getByTestId('plate-label-add-0'))).toBe(
       formatWeightKg(25)
     );
@@ -287,11 +331,16 @@ describe('Low Battery warm-up flow', () => {
     expect(textContent(getByTestId('plate-label-keep-0'))).toBe(
       formatWeightKg(25)
     );
-    expect(queryByTestId('delta-badges')).toBeNull();
+    expect(getByTestId('plate-change-none')).toHaveTextContent(
+      PLATE_CHANGE_COPY.noChange
+    );
+    expect(queryByTestId('plate-change-remove')).toBeNull();
+    expect(queryByTestId('plate-change-add')).toBeNull();
     expect(queryByTestId('delta-badge-add')).toBeNull();
     expect(queryByTestId('delta-badge-remove')).toBeNull();
     expect(queryByTestId('delta-add-arrow')).toBeNull();
     expect(queryByTestId('delta-remove-arrow')).toBeNull();
+    expect(queryByTestId('delta-add-span')).toBeNull();
     expect(queryByTestId('plate-group-add-0')).toBeNull();
     expect(queryByTestId('plate-group-remove-0')).toBeNull();
     expect(queryByText(/Target:/)).toBeNull();

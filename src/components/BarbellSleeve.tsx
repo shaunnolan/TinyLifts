@@ -14,10 +14,8 @@ import {
 } from 'react-native-svg';
 import {
   DELTA_SUBLINE_SEPARATOR,
-  formatAddPerSide,
   formatBarbellSleeveAccessibilityLabel,
   formatKeepOnBar,
-  formatRemovePill,
   formatSlideOff,
 } from '../copy/format';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -65,11 +63,6 @@ const REMOVE_OUTLINE_COLOR = DELTA_ARROW_REMOVE_COLOR;
 const REMOVE_PLATE_OPACITY = 0.55;
 const DELTA_OUTLINE_PADDING = 3;
 const FALLBACK_LABEL_FONT_SIZE = 13.5;
-
-export const DELTA_BADGE_COLORS = {
-  light: { backgroundColor: '#F4F7F9', color: '#475569' },
-  dark: { backgroundColor: '#1B232C', color: '#CBD5E1' },
-} as const;
 
 const GEOMETRY = EMPTY_BAR_SLEEVE_GEOMETRY;
 const VIEWBOX_WIDTH = GEOMETRY.viewBoxWidth;
@@ -216,8 +209,8 @@ export function getPlateLabelFontSize(weightKg: number): number {
 }
 
 /**
- * Quiet secondary instruction beneath the delta pill. Only returns copy when
- * it adds new information beyond the per-side pill: LIFO unload order for two
+ * Quiet secondary instruction beneath the plate-change strip. Only returns copy when
+ * it adds new information beyond the strip: LIFO unload order for two
  * or more removed plates and/or kept plates. Returns null for single-plate
  * removals or pure additions with no kept plates, and for empty unchanged bars.
  */
@@ -283,6 +276,9 @@ export interface BarbellSleeveProps {
   reduceMotion?: boolean;
   /** Hide the quiet helper line when surrounding screen context makes it redundant. */
   showSubline?: boolean;
+  /** Number of inner plates that stay unchanged (defaults to the plan prefix). */
+  unchangedCount?: number;
+  children?: React.ReactNode;
 }
 
 export function BarbellSleeve({
@@ -290,6 +286,8 @@ export function BarbellSleeve({
   testID,
   reduceMotion: reduceMotionOverride,
   showSubline = true,
+  unchangedCount,
+  children,
 }: BarbellSleeveProps) {
   const { mode } = useTheme();
   const systemReduceMotion = useReducedMotion();
@@ -302,7 +300,7 @@ export function BarbellSleeve({
   const progress = useRef(new Animated.Value(1)).current;
   const settle = useRef(new Animated.Value(1)).current;
 
-  const sharedCount = plan.sharedPrefix.length;
+  const sharedCount = unchangedCount ?? plan.sharedPrefix.length;
   const isSwap = plan.toRemove.length > 0 && plan.toAdd.length > 0;
 
   const loadedGeometry = useMemo(() => {
@@ -428,10 +426,6 @@ export function BarbellSleeve({
     outputRange: [0, 1],
     extrapolate: 'clamp',
   });
-
-  const addPerSide = plan.addPerSideKg;
-  const removePerSide = plan.removePerSideKg;
-  const deltaBadgeColors = DELTA_BADGE_COLORS[mode];
 
   const renderPlateGroup = (
     kind: 'keep' | 'add' | 'remove',
@@ -597,6 +591,15 @@ export function BarbellSleeve({
     arrowKind === 'add'
       ? DELTA_ARROW_ADD_COLOR
       : DELTA_ARROW_REMOVE_COLOR;
+  const addedFirstPlate = addedPlates[0];
+  const addedLastPlate = addedPlates[addedPlates.length - 1];
+  const addedSpanY = addedPlates.length > 0
+    ? Math.min(
+        GEOMETRY.viewBoxHeight - 4,
+        Math.max(...addedPlates.map((plate) => plate.y + plate.height)) + 6
+      )
+    : 0;
+  const addedSpanColor = mode === 'light' ? '#059669' : '#10B981';
   const deltaSubline = showSubline ? buildDeltaSubline(plan) : null;
 
   return (
@@ -652,6 +655,20 @@ export function BarbellSleeve({
           {!isSwap
             ? removedPlates.map((plate) => renderRemovalOutline(plate))
             : null}
+
+          {hasAddedPlates && addedFirstPlate && addedLastPlate ? (
+            <Line
+              testID="delta-add-span"
+              x1={addedFirstPlate.x}
+              y1={addedSpanY}
+              x2={addedLastPlate.x + addedLastPlate.width}
+              y2={addedSpanY}
+              stroke={addedSpanColor}
+              strokeWidth={2}
+              strokeLinecap="round"
+              fill="none"
+            />
+          ) : null}
 
           {showDeltaArrow ? (
             arrowKind === 'add' ? (
@@ -717,50 +734,7 @@ export function BarbellSleeve({
         </RightSleeveBase>
       </View>
 
-      {(addPerSide > 0 || removePerSide > 0) && (
-        <View testID="delta-badges" style={styles.deltaBadges}>
-          {removePerSide > 0 && (
-            <View
-              testID="delta-badge-remove"
-              style={[
-                styles.deltaBadge,
-                { backgroundColor: deltaBadgeColors.backgroundColor },
-              ]}
-            >
-              <AppText
-                variant="body-sm"
-                tabular
-                style={[
-                  styles.deltaBadgeText,
-                  { color: deltaBadgeColors.color },
-                ]}
-              >
-                {formatRemovePill(removePerSide)}
-              </AppText>
-            </View>
-          )}
-          {addPerSide > 0 && (
-            <View
-              testID="delta-badge-add"
-              style={[
-                styles.deltaBadge,
-                { backgroundColor: deltaBadgeColors.backgroundColor },
-              ]}
-            >
-              <AppText
-                variant="body-sm"
-                tabular
-                style={[
-                  styles.deltaBadgeText,
-                  { color: deltaBadgeColors.color },
-                ]}
-              >
-                {formatAddPerSide(addPerSide)}
-              </AppText>
-            </View>
-          )}
-        </View>
-      )}
+      {children}
 
       {deltaSubline ? (
         <AppText
@@ -796,20 +770,6 @@ const styles = StyleSheet.create({
   svgWrap: {
     width: '100%',
     position: 'relative',
-  },
-  deltaBadges: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  deltaBadge: {
-    borderWidth: 0,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  deltaBadgeText: {
-    fontFamily: fontFamilies.semibold,
   },
   instruction: {
     fontWeight: '400',

@@ -9,7 +9,13 @@ import {
   RightSleeveBase,
 } from './RightSleeveBase';
 
-export function EmptyBarSleeve({ weightKg = 20 }: { weightKg?: number }) {
+export function EmptyBarSleeve({
+  weightKg = 20,
+  children,
+}: {
+  weightKg?: number;
+  children?: React.ReactNode;
+}) {
   const { mode } = useTheme();
   const [containerWidth, setContainerWidth] = useState(
     EMPTY_BAR_SLEEVE_GEOMETRY.viewBoxWidth
@@ -35,6 +41,7 @@ export function EmptyBarSleeve({ weightKg = 20 }: { weightKg?: number }) {
           accessibilityLabel={formatEmptyBarSleeveAccessibilityLabel(weightKg)}
         />
       </View>
+      {children}
     </View>
   );
 }

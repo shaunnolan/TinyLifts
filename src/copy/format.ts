@@ -1,4 +1,4 @@
-import { FIRST_SET_LABELS } from './activeSetCopy';
+import { FIRST_SET_LABELS, PLATE_CHANGE_COPY } from './activeSetCopy';
 import { formatWeightKg } from './weight';
 
 export type SetRole = 'warmup' | 'work';
@@ -254,6 +254,29 @@ export function formatNextUpPrefix(input: {
 
 export function formatNextUpWeight(reps: number, weightKg: number): string {
   return `(${reps} × ${formatWeightKg(weightKg)} kg)`;
+}
+
+export function formatPlateChangeAccessibilityLabel(change: {
+  remove: readonly number[];
+  add: readonly number[];
+}): string {
+  const parts: string[] = [];
+  if (change.remove.length > 0) {
+    parts.push(
+      `remove ${change.remove.map(formatWeightKg).join(', ')} kg`
+    );
+  }
+  if (change.add.length > 0) {
+    parts.push(`add ${change.add.map(formatWeightKg).join(', ')} kg`);
+  }
+  if (parts.length === 0) {
+    return `${PLATE_CHANGE_COPY.eachSide}: ${PLATE_CHANGE_COPY.noChange.toLowerCase()}.`;
+  }
+  return `${PLATE_CHANGE_COPY.eachSide}: ${parts
+    .map((part, index) =>
+      index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)
+    )
+    .join('. ')}.`;
 }
 
 export function formatSessionCount(count: number): string {

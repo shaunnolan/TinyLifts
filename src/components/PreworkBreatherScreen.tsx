@@ -15,6 +15,7 @@ import {
 } from '../breather/breatherTimer';
 import { getCurrentPlannedSet } from '../program/programEngine';
 import { buildBreatherDeltaPreview } from '../rest/deltaPreview';
+import { getPlateChange } from '../solver/plateSolver';
 import {
   selectSessionPlan,
   selectSetWeightKg,
@@ -24,6 +25,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { fontFamilies } from '../theme/tokens';
 import { BarbellSleeve } from './BarbellSleeve';
 import { CueModeToggle } from './CueModeToggle';
+import { PlateChangeStrip } from './PlateChangeStrip';
 import {
   AppText,
   PrimaryButton,
@@ -144,6 +146,11 @@ export function PreworkBreatherScreen() {
   }
 
   const countdownLabel = formatBreatherTime(remainingMs);
+  const breatherTargetPlan = breatherData.deltaPreview.targetPlan;
+  const breatherPlateChange = getPlateChange(
+    breatherTargetPlan.currentPlatesPerSideKg,
+    breatherTargetPlan.targetPlatesPerSideKg
+  );
 
   return (
     <ScreenContainer
@@ -218,9 +225,19 @@ export function PreworkBreatherScreen() {
           <View testID="breather-delta-preview" style={styles.deltaBlock}>
             <BarbellSleeve
               testID="breather-barbell-sleeve"
-              plan={breatherData.deltaPreview.targetPlan}
+              plan={breatherTargetPlan}
               showSubline={false}
-            />
+              unchangedCount={breatherPlateChange.unchangedCount}
+            >
+              <PlateChangeStrip
+                previousPlatesPerSide={
+                  breatherTargetPlan.currentPlatesPerSideKg
+                }
+                nextPlatesPerSide={
+                  breatherTargetPlan.targetPlatesPerSideKg
+                }
+              />
+            </BarbellSleeve>
           </View>
         </View>
       </SurfaceCard>

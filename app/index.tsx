@@ -6,6 +6,7 @@ import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
 import { NotificationPreferencesCard } from '../src/components/NotificationPreferencesCard';
+import { PlateChangeStrip } from '../src/components/PlateChangeStrip';
 import { PreworkBreatherScreen } from '../src/components/PreworkBreatherScreen';
 import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
@@ -41,7 +42,10 @@ import {
   getCurrentPlannedSet,
   shouldShowEmptyBarPrimerCue,
 } from '../src/program/programEngine';
-import { solvePlateLoading } from '../src/solver/plateSolver';
+import {
+  getPlateChange,
+  solvePlateLoading,
+} from '../src/solver/plateSolver';
 import {
   selectSessionPlan,
   selectSetWeightKg,
@@ -169,6 +173,16 @@ function ActiveSetScreen() {
   }
 
   const isWarmupSet = currentSet.role === 'warmup';
+  const activePlateChange = getPlateChange(
+    platePlan.currentPlatesPerSideKg,
+    platePlan.targetPlatesPerSideKg
+  );
+  const activePlateChangeStrip = (
+    <PlateChangeStrip
+      previousPlatesPerSide={platePlan.currentPlatesPerSideKg}
+      nextPlatesPerSide={platePlan.targetPlatesPerSideKg}
+    />
+  );
 
   return (
     <ScreenContainer
@@ -268,9 +282,14 @@ function ActiveSetScreen() {
             <BarbellSleeve
               testID="active-barbell-sleeve"
               plan={platePlan}
-            />
+              unchangedCount={activePlateChange.unchangedCount}
+            >
+              {activePlateChangeStrip}
+            </BarbellSleeve>
           ) : (
-            <EmptyBarSleeve weightKg={equipmentConfig.barWeightKg} />
+            <EmptyBarSleeve weightKg={equipmentConfig.barWeightKg}>
+              {activePlateChangeStrip}
+            </EmptyBarSleeve>
           )}
           {platePlan.note ? (
             <AppText
