@@ -9,7 +9,6 @@ import {
   formatOptionalEmptyBarPrimerCue,
   formatProgramWorkoutPill,
   formatRepsWeight,
-  formatSetTargetLine,
 } from '../copy/format';
 import { formatWeightKg } from '../copy/weight';
 import { LIFT_NAMES, PROGRAMS } from '../program/programEngine';
@@ -90,7 +89,9 @@ describe('Empty Bar smoke path', () => {
 
     expect(getByTestId('active-set-screen')).toBeTruthy();
     expect(getByText(formatRepsWeight(5, 30))).toBeTruthy();
-    expect(getByText(formatSetTargetLine(5))).toBeTruthy();
+    expect(getByTestId('warmup-set-cue')).toHaveTextContent(
+      ACTIVE_SET_COPY.warmupCue
+    );
     expect(getByTestId('empty-bar-primer-cue')).toHaveTextContent(
       formatOptionalEmptyBarPrimerCue(20)
     );

@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
+import { ACTIVE_SET_COPY } from '../copy/activeSetCopy';
 import {
   BREATHER_CTA_LABEL,
   BREATHER_COPY,
@@ -17,7 +18,6 @@ import {
   formatOptionalEmptyBarPrimerCue,
   formatRemovePill,
   formatRepsWeight,
-  formatSetTargetLine,
   formatVolumeDeltaKg,
 } from '../copy/format';
 import { SESSION_COMPLETE_COPY } from '../copy/sessionCompleteCopy';
@@ -129,8 +129,10 @@ describe('Low Battery warm-up flow', () => {
     // Set 1: 30 kg starts the casual-first ramp with a quiet empty-bar cue.
     expect(getByText(warmupPill(1))).toBeTruthy();
     expect(getByText(formatRepsWeight(5, 30))).toBeTruthy();
-    expect(getByText(formatSetTargetLine(5))).toBeTruthy();
-    expect(queryByText(/^Empty bar • Target:/)).toBeNull();
+    expect(getByTestId('warmup-set-cue')).toHaveTextContent(
+      ACTIVE_SET_COPY.warmupCue
+    );
+    expect(queryByText(/Target:/)).toBeNull();
     expect(getByTestId('empty-bar-primer-cue')).toHaveTextContent(
       formatOptionalEmptyBarPrimerCue(20)
     );
@@ -154,9 +156,11 @@ describe('Low Battery warm-up flow', () => {
     // Set 2: 40 kg keeps the 5 kg and adds another 5 kg per side.
     expect(getByText(warmupPill(2))).toBeTruthy();
     expect(getByText(formatRepsWeight(5, 40))).toBeTruthy();
-    expect(getByText(formatSetTargetLine(5))).toBeTruthy();
+    expect(getByTestId('warmup-set-cue')).toHaveTextContent(
+      ACTIVE_SET_COPY.warmupCue
+    );
     expect(queryByTestId('empty-bar-primer-cue')).toBeNull();
-    expect(queryByText(/^Warm-up • Target:/)).toBeNull();
+    expect(queryByText(/Target:/)).toBeNull();
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
       formatAddPerSide(5)
     );
@@ -184,7 +188,9 @@ describe('Low Battery warm-up flow', () => {
     // Set 3: 50 kg keeps both 5 kg plates and adds a third 5 kg plate.
     expect(getByText(warmupPill(3))).toBeTruthy();
     expect(getByText(formatRepsWeight(3, 50))).toBeTruthy();
-    expect(getByText(formatSetTargetLine(3))).toBeTruthy();
+    expect(getByTestId('warmup-set-cue')).toHaveTextContent(
+      ACTIVE_SET_COPY.warmupCue
+    );
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
       formatAddPerSide(5)
     );
@@ -213,7 +219,9 @@ describe('Low Battery warm-up flow', () => {
     // Set 4: 60 kg keeps three 5 kg plates and adds a fourth.
     expect(getByText(warmupPill(4))).toBeTruthy();
     expect(getByText(formatRepsWeight(2, 60))).toBeTruthy();
-    expect(getByText(formatSetTargetLine(2))).toBeTruthy();
+    expect(getByTestId('warmup-set-cue')).toHaveTextContent(
+      ACTIVE_SET_COPY.warmupCue
+    );
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
       formatAddPerSide(5)
     );
@@ -271,7 +279,7 @@ describe('Low Battery warm-up flow', () => {
     // breather handoff commits the clean 25 kg-per-side work stack.
     expect(getByText(workPill(1, 1))).toBeTruthy();
     expect(getByText(formatRepsWeight(5, 70))).toBeTruthy();
-    expect(getByText(formatSetTargetLine(5))).toBeTruthy();
+    expect(queryByTestId('warmup-set-cue')).toBeNull();
     expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([25]);
     expect(getByTestId('sleeve-instruction').props.children).toBe(
       formatKeepOnBar([25])
@@ -286,8 +294,7 @@ describe('Low Battery warm-up flow', () => {
     expect(queryByTestId('delta-remove-arrow')).toBeNull();
     expect(queryByTestId('plate-group-add-0')).toBeNull();
     expect(queryByTestId('plate-group-remove-0')).toBeNull();
-    expect(queryByText(/^Work set • Target:/)).toBeNull();
-    expect(queryByText(/Empty bar • Target/)).toBeNull();
+    expect(queryByText(/Target:/)).toBeNull();
   });
 
   it('keeps Bank today available after every warm-up set', async () => {
@@ -312,7 +319,7 @@ describe('Low Battery warm-up flow', () => {
   it('handles 0 warm-up sets without a cue or empty state and omits the Screen 5 warm-up suffix', async () => {
     resetStore({ liftWeights: { squat: 20 } });
     const screen = await renderScreen();
-    const { getByTestId, getByText, queryByTestId } = screen;
+    const { getByTestId, getByText, queryByTestId, queryByText } = screen;
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
 
@@ -344,20 +351,25 @@ describe('Low Battery warm-up flow', () => {
   it('handles 1–3 warm-up sets with accurate counts and indexing', async () => {
     resetStore({ liftWeights: { squat: 30 } });
     const screen = await renderScreen();
-    const { getByTestId, getByText, queryByTestId } = screen;
+    const { getByTestId, getByText, queryByTestId, queryByText } = screen;
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
 
     expect(getByText(warmupPill(1, 2))).toBeTruthy();
     expect(getByText(formatRepsWeight(5, 20))).toBeTruthy();
-    expect(getByText(formatSetTargetLine(5, true))).toBeTruthy();
+    expect(getByTestId('warmup-set-cue')).toHaveTextContent(
+      ACTIVE_SET_COPY.warmupCue
+    );
+    expect(queryByText(/Target:/)).toBeNull();
     expect(queryByTestId('empty-bar-primer-cue')).toBeNull();
 
     await fireEvent.press(getByTestId('done-reps-button'));
 
     expect(getByText(warmupPill(2, 2))).toBeTruthy();
     expect(getByText(formatRepsWeight(2, 25))).toBeTruthy();
-    expect(getByText(formatSetTargetLine(2))).toBeTruthy();
+    expect(getByTestId('warmup-set-cue')).toHaveTextContent(
+      ACTIVE_SET_COPY.warmupCue
+    );
     expect(queryByTestId('empty-bar-primer-cue')).toBeNull();
 
     await fireEvent.press(getByTestId('done-reps-button'));
@@ -366,6 +378,8 @@ describe('Low Battery warm-up flow', () => {
 
     expect(getByText(workPill(1, 1))).toBeTruthy();
     expect(getByText(formatRepsWeight(5, 30))).toBeTruthy();
+    expect(queryByTestId('warmup-set-cue')).toBeNull();
+    expect(queryByText(/Target:/)).toBeNull();
   });
 
   it.each([

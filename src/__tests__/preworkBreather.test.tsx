@@ -18,6 +18,7 @@ import {
   isBreatherComplete,
 } from '../breather/breatherTimer';
 import { DELTA_ARROW_ADD_COLOR } from '../components/BarbellSleeve';
+import { STATUS_PILL_COLORS } from '../components/ui';
 import {
   formatActiveSetPill,
   formatAddPerSide,
@@ -280,8 +281,10 @@ describe('Pre-work set breather', () => {
       ).toBe(`${Math.round((59_000 / BREATHER_DURATION_MS) * 100)}%`);
 
       const pillStyle = flattenedStyle(getByTestId('breather-context-pill'));
-      expect(pillStyle.backgroundColor).toBe(palette.card);
-      expect(pillStyle.borderColor).toBe(palette.border);
+      expect(pillStyle.backgroundColor).toBe(
+        STATUS_PILL_COLORS[theme].passive.backgroundColor
+      );
+      expect(pillStyle.borderWidth).toBe(0);
       expect(getByText(formatBreatherStatusLabel('Squat'))).toBeTruthy();
       expect(getByTestId('cue-mode-toggle')).toBeTruthy();
 

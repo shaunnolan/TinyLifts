@@ -66,6 +66,11 @@ const REMOVE_PLATE_OPACITY = 0.55;
 const DELTA_OUTLINE_PADDING = 3;
 const FALLBACK_LABEL_FONT_SIZE = 13.5;
 
+export const DELTA_BADGE_COLORS = {
+  light: { backgroundColor: '#F4F7F9', color: '#475569' },
+  dark: { backgroundColor: '#1B232C', color: '#CBD5E1' },
+} as const;
+
 const GEOMETRY = EMPTY_BAR_SLEEVE_GEOMETRY;
 const VIEWBOX_WIDTH = GEOMETRY.viewBoxWidth;
 const CENTER_Y = SLEEVE_CENTER_Y;
@@ -426,8 +431,7 @@ export function BarbellSleeve({
 
   const addPerSide = plan.addPerSideKg;
   const removePerSide = plan.removePerSideKg;
-  const addBadgeTextColor = mode === 'light' ? '#065F46' : '#A7F3D0';
-  const removeBadgeTextColor = mode === 'light' ? '#991B1B' : '#FECACA';
+  const deltaBadgeColors = DELTA_BADGE_COLORS[mode];
 
   const renderPlateGroup = (
     kind: 'keep' | 'add' | 'remove',
@@ -720,16 +724,16 @@ export function BarbellSleeve({
               testID="delta-badge-remove"
               style={[
                 styles.deltaBadge,
-                {
-                  backgroundColor: mode === 'light' ? '#FEE2E2' : '#450A0A',
-                  borderColor: '#EF4444',
-                },
+                { backgroundColor: deltaBadgeColors.backgroundColor },
               ]}
             >
               <AppText
-                variant="caption"
+                variant="body-sm"
                 tabular
-                style={{ color: removeBadgeTextColor }}
+                style={[
+                  styles.deltaBadgeText,
+                  { color: deltaBadgeColors.color },
+                ]}
               >
                 {formatRemovePill(removePerSide)}
               </AppText>
@@ -740,17 +744,16 @@ export function BarbellSleeve({
               testID="delta-badge-add"
               style={[
                 styles.deltaBadge,
-                {
-                  backgroundColor:
-                    mode === 'light' ? '#D1FAE5' : '#064E3B',
-                  borderColor: mode === 'light' ? '#059669' : '#34D399',
-                },
+                { backgroundColor: deltaBadgeColors.backgroundColor },
               ]}
             >
               <AppText
-                variant="caption"
+                variant="body-sm"
                 tabular
-                style={{ color: addBadgeTextColor }}
+                style={[
+                  styles.deltaBadgeText,
+                  { color: deltaBadgeColors.color },
+                ]}
               >
                 {formatAddPerSide(addPerSide)}
               </AppText>
@@ -800,10 +803,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   deltaBadge: {
-    borderWidth: 1,
+    borderWidth: 0,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
+  },
+  deltaBadgeText: {
+    fontFamily: fontFamilies.semibold,
   },
   instruction: {
     fontWeight: '400',

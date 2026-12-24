@@ -174,7 +174,6 @@ export function RestTimerScreen() {
       <View style={styles.topRow}>
         <StatusPill
           label={formatRestStatusLabel(upcomingSet.liftName)}
-          accent
         />
         <CueModeToggle />
       </View>

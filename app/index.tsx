@@ -23,14 +23,13 @@ import { useNotificationLifecycle } from '../src/hooks/useNotificationLifecycle'
 import { useWidgetIntegration } from '../src/hooks/useWidgetIntegration';
 import { ACTIVE_SET_COPY } from '../src/copy/activeSetCopy';
 import {
-  formatActiveSetPill,
   formatDoneButtonLabel,
   formatFirstSetCardTitle,
   formatHitFewerRepsLabel,
   formatOptionalEmptyBarPrimerCue,
   formatProgramWorkoutPill,
   formatRepsWeight,
-  formatSetTargetLine,
+  formatSetRoleLabel,
 } from '../src/copy/format';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { radii } from '../src/theme/tokens';
@@ -170,8 +169,6 @@ function ActiveSetScreen() {
   }
 
   const isWarmupSet = currentSet.role === 'warmup';
-  const isEmptyBarTarget =
-    isWarmupSet && currentWeightKg <= barWeightKg + 1e-9;
 
   return (
     <ScreenContainer
@@ -247,16 +244,24 @@ function ActiveSetScreen() {
       <SurfaceCard>
         <View style={styles.cardStack}>
           <StatusPill
-            label={formatActiveSetPill(currentSet.liftName, currentSet)}
-            accent
+            testID="active-set-status-pill"
+            label={formatSetRoleLabel(currentSet)}
+            tone={isWarmupSet ? 'warmup' : 'work'}
           />
           <AppText variant="h2">{currentSet.liftName}</AppText>
           <AppText variant="display-1" tabular>
             {formatRepsWeight(currentSet.reps, currentWeightKg)}
           </AppText>
-          <AppText variant="body-md" color="secondary">
-            {formatSetTargetLine(currentSet.reps, isEmptyBarTarget)}
-          </AppText>
+          {isWarmupSet ? (
+            <AppText
+              testID="warmup-set-cue"
+              variant="body-sm"
+              color="secondary"
+              style={styles.warmupCue}
+            >
+              {ACTIVE_SET_COPY.warmupCue}
+            </AppText>
+          ) : null}
           {loadedPlatesPerSideKg.length > 0 ||
           platePlan.targetPlatesPerSideKg.length > 0 ||
           currentWeightKg > barWeightKg ? (
@@ -446,6 +451,10 @@ const styles = StyleSheet.create({
   },
   cardStack: {
     gap: 10,
+  },
+  warmupCue: {
+    fontSize: 13,
+    lineHeight: 18,
   },
   actions: {
     gap: 8,

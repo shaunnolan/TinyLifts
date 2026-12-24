@@ -22,7 +22,6 @@ import {
   formatNextUpLabel,
   formatRepsWeight,
   formatRoundedWeightNote,
-  formatSetTargetLine,
 } from '../copy/format';
 import { formatWeightKg } from '../copy/weight';
 import { SETTINGS_OPEN_ACCESSIBILITY_LABEL } from '../copy/settingsCopy';
@@ -296,7 +295,7 @@ describe('Bar weight and plate profile flow', () => {
       expect(
         getByText(formatRepsWeight(warmup.reps, expectedWeightKg))
       ).toBeTruthy();
-      expect(getByText(formatSetTargetLine(warmup.reps))).toBeTruthy();
+      expect(getByText(ACTIVE_SET_COPY.warmupCue)).toBeTruthy();
       const loaded = useSessionStore.getState().loadedPlatesPerSideKg;
       const expectedPlatePlan = solvePlateLoading({
         targetWeightKg: expectedWeightKg,

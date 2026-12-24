@@ -8,7 +8,7 @@ This project keeps user-facing copy and its tests in sync by making `src/copy/` 
 | :--- | :--- |
 | `src/copy/weight.ts` | Numeric weight rounding/formatting (`roundPlateWeight`, `formatWeightKg` / `fmtKg`, `WEIGHT_PRECISION`) shared by settings summaries, plate math, and labels. |
 | `src/copy/format.ts` | Cross-domain formatters and shared copy helpers (set pills, prescriptions, target lines, optional empty-bar primer cue, solver instructions, delta preview strings, station status/CTA, next-up labels, accessibility/status labels, volume/lifetime formatting, etc.). |
-| `src/copy/activeSetCopy.ts` | Static launch/active-set copy (`ACTIVE_SET_COPY`) and shared first-set labels (`FIRST_SET_LABELS`). |
+| `src/copy/activeSetCopy.ts` | Static launch/active-set copy (`ACTIVE_SET_COPY`, including the warm-up set cue) and shared first-set labels (`FIRST_SET_LABELS`). |
 | `src/copy/launchCopy.ts` | Batteries, runway checklist, lift/program display names, widget TS-side copy and widget formatters. |
 | `src/copy/restCopy.ts` | Rest snacks, single-cue copy, cue modes, rest controls, delta preview caption, breather copy. |
 | `src/copy/settingsCopy.ts` | Settings and Equipment & plates copy: screen titles, segmented option labels/arrays, custom bar weight validation and accessibility labels, local-save caption, equipment summary/max-load/bar-weight formatters, mini plate tile labels/accessibility, and home pair stepper accessibility labels. |

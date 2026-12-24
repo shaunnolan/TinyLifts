@@ -14,6 +14,7 @@ export const ACTIVE_SET_COPY = {
   lastSessionBanked: 'Last session banked',
   firstSetContract: FIRST_SET_CONTRACT_COPY,
   startFirstSet: START_FIRST_SET_COPY,
+  warmupCue: 'Smooth, controlled reps',
   // Legacy aliases kept for callers that still import the old copy keys.
   emptyBarContract: FIRST_SET_CONTRACT_COPY,
   startEmptyBar: START_FIRST_SET_COPY,

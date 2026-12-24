@@ -107,17 +107,17 @@ export function formatEmptyBarSleeveAccessibilityLabel(
 export function formatSetRoleLabel(set: PlannedSetRoleShape): string {
   return set.role === 'warmup'
     ? `Warm-up • Set ${set.ordinal} of ${set.totalInRole}`
-    : `Work set ${set.ordinal} of ${set.totalInRole}`;
+    : `Work set • Set ${set.ordinal} of ${set.totalInRole}`;
 }
 
 /** Existing callers in deltaPreview use this name. */
 export const formatPlannedSetRoleLabel = formatSetRoleLabel;
 
 export function formatActiveSetPill(
-  liftName: string,
+  _liftName: string,
   set: PlannedSetRoleShape
 ): string {
-  return `${liftName} • ${formatSetRoleLabel(set)}`;
+  return formatSetRoleLabel(set);
 }
 
 export function formatRepsWeight(reps: number, weightKg: number): string {
