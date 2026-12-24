@@ -68,6 +68,16 @@ describe('Warm-up ramp scaling', () => {
     ]);
   });
 
+  it('emits no warm-ups at or below the bar and keeps an intentional bar fallback only when later warm-ups load', () => {
+    expect(generateWarmupRamp(7, { barWeightKg: 7 })).toEqual([]);
+    expect(generateWarmupRamp(5, { barWeightKg: 7 })).toEqual([]);
+
+    const lightWork = generateWarmupRamp(20, { barWeightKg: 7 });
+    expect(lightWork.length).toBeGreaterThan(1);
+    expect(lightWork[0]).toEqual({ weightKg: 7, reps: 5 });
+    expect(lightWork[lightWork.length - 1].weightKg).toBeLessThan(20);
+  });
+
   it('snaps to a capped home rack inventory without exceeding pair limits', () => {
     const options = {
       barWeightKg: 20,
@@ -216,6 +226,106 @@ describe('Warm-up ramp scaling', () => {
     expect(full.exercises.map((exercise) => exercise.workSets)).toEqual([
       5, 5, 5,
     ]);
+  });
+
+  it('generates the same per-lift warm-up ramp for every lift in Half and Full Battery', () => {
+    const weights = {
+      squat: 70,
+      'bench-press': 70,
+      'barbell-row': 60,
+    };
+    const half = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'half',
+      undefined,
+      weights
+    );
+    const full = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'full',
+      undefined,
+      weights
+    );
+    const warmupsByLift = (plan: typeof full) => {
+      const sets = expandPlanSets(plan, weights).filter(
+        (set) => set.role === 'warmup'
+      );
+      return (['squat', 'bench-press', 'barbell-row'] as const).map((liftId) =>
+        sets
+          .filter((set) => set.liftId === liftId)
+          .map((set) => [
+            set.key,
+            set.ordinal,
+            set.totalInRole,
+            set.weightKg,
+            set.reps,
+          ])
+      );
+    };
+    const halfWarmups = warmupsByLift(half);
+    const fullWarmups = warmupsByLift(full);
+    expect(halfWarmups).toEqual(fullWarmups);
+    expect(halfWarmups).toEqual([
+      generateWarmupRamp(70).map((step, index) => [
+        `squat:warmup:${index + 1}`,
+        index + 1,
+        generateWarmupRamp(70).length,
+        step.weightKg,
+        step.reps,
+      ]),
+      generateWarmupRamp(70).map((step, index) => [
+        `bench-press:warmup:${index + 1}`,
+        index + 1,
+        generateWarmupRamp(70).length,
+        step.weightKg,
+        step.reps,
+      ]),
+      generateWarmupRamp(60).map((step, index) => [
+        `barbell-row:warmup:${index + 1}`,
+        index + 1,
+        generateWarmupRamp(60).length,
+        step.weightKg,
+        step.reps,
+      ]),
+    ]);
+    expect(half.exercises.map((exercise) => exercise.warmUpSets)).toEqual([
+      4, 4, 4,
+    ]);
+    expect(full.exercises.map((exercise) => exercise.warmUpSets)).toEqual([
+      4, 4, 4,
+    ]);
+  });
+
+  it('omits warm-ups on secondary lifts whose working weight is at or below the bar', () => {
+    const weights = { 'bench-press': 20, 'barbell-row': 15 };
+    const plan = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'half',
+      { barWeightKg: 20 },
+      weights
+    );
+    const sets = expandPlanSets(plan, weights);
+    expect(
+      sets.filter(
+        (set) =>
+          (set.liftId === 'bench-press' || set.liftId === 'barbell-row') &&
+          set.role === 'warmup'
+      )
+    ).toEqual([]);
+    expect(plan.exercises.map((exercise) => exercise.warmUpSets)).toEqual([
+      4, 0, 0,
+    ]);
+    expect(
+      sets.find((set) => set.liftId === 'bench-press' && set.role === 'work')
+        ?.weightKg
+    ).toBe(20);
+    expect(
+      sets.find((set) => set.liftId === 'barbell-row' && set.role === 'work')
+        ?.weightKg
+    ).toBe(20);
   });
 
   it('uses the full ramp when a working-weight override changes the load', () => {
@@ -371,6 +481,41 @@ describe('Warm-up ramp scaling', () => {
         'Optional: 5–10 reps with the empty bar (20 kg).'
       );
       expect(formatOptionalEmptyBarPrimerCue(7)).toContain('(7 kg)');
+    });
+
+    it('applies to qualifying secondary lifts while hiding 0 warm-up and deadlift cues', () => {
+      expect(
+        shouldShowEmptyBarPrimerCue({
+          liftId: 'bench-press',
+          liftName: 'Bench Press',
+          barWeightKg: 20,
+          warmups: generateWarmupRamp(70),
+        })
+      ).toBe(true);
+      expect(
+        shouldShowEmptyBarPrimerCue({
+          liftId: 'overhead-press',
+          liftName: 'Overhead Press',
+          barWeightKg: 20,
+          warmups: generateWarmupRamp(70),
+        })
+      ).toBe(true);
+      expect(
+        shouldShowEmptyBarPrimerCue({
+          liftId: 'bench-press',
+          liftName: 'Bench Press',
+          barWeightKg: 20,
+          warmups: generateWarmupRamp(20),
+        })
+      ).toBe(false);
+      expect(
+        shouldShowEmptyBarPrimerCue({
+          liftId: 'deadlift',
+          liftName: 'Deadlift',
+          barWeightKg: 20,
+          warmups: generateWarmupRamp(100),
+        })
+      ).toBe(false);
     });
   });
 });

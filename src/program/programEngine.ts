@@ -176,7 +176,7 @@ export const BATTERY_META: Record<BatteryLevel, BatteryMeta> = {
     label: BATTERY_COPY.half.label,
     segments: 2,
     caption: BATTERY_COPY.half.caption,
-    estimatedMinutes: 25,
+    estimatedMinutes: 30,
     detail: BATTERY_COPY.half.detail,
   },
   full: {
@@ -184,7 +184,7 @@ export const BATTERY_META: Record<BatteryLevel, BatteryMeta> = {
     label: BATTERY_COPY.full.label,
     segments: 4,
     caption: BATTERY_COPY.full.caption,
-    estimatedMinutes: 50,
+    estimatedMinutes: 55,
     detail: BATTERY_COPY.full.detail,
   },
 };
@@ -216,21 +216,22 @@ function reduceSetsForHalf(baseSets: number): number {
 
 function buildExercisePlan(
   exercise: ProgramExercise,
-  index: number,
   workSets: number,
-  equipment?: PlanEquipmentOptions
+  equipment?: PlanEquipmentOptions,
+  workingWeights?: WorkingWeightsKg
 ): ExercisePlan {
-  // Warm-up volume is identical across Low/Half/Full Battery. Battery only
-  // changes work-set volume and whether secondary lifts are included.
+  // Every lift gets the same scaled warm-up ramp for its actual working
+  // weight. Warm-up volume is identical across Low/Half/Full Battery; battery
+  // only changes work-set volume and whether secondary lifts are included.
   const planningWeightKg = resolvePlanningWorkingWeightKg(
     exercise.liftId,
-    undefined,
+    workingWeights,
     equipment
   );
-  const warmUpSets =
-    index === 0
-      ? generateWarmupRamp(planningWeightKg, toWarmupOptions(equipment)).length
-      : 0;
+  const warmUpSets = generateWarmupRamp(
+    planningWeightKg,
+    toWarmupOptions(equipment)
+  ).length;
   return {
     liftId: exercise.liftId,
     name: LIFT_NAMES[exercise.liftId],
@@ -245,7 +246,8 @@ export function generateSessionPlan(
   programId: ProgramId,
   workoutId: WorkoutId,
   battery: BatteryLevel,
-  options?: PlanEquipmentOptions
+  options?: PlanEquipmentOptions,
+  workingWeights?: WorkingWeightsKg
 ): SessionPlan {
   const program = PROGRAMS[programId];
   const meta = BATTERY_META[battery];
@@ -263,7 +265,7 @@ export function generateSessionPlan(
       battery,
       estimatedMinutes: meta.estimatedMinutes,
       equipment,
-      exercises: [buildExercisePlan(primary, 0, 1, equipment)],
+      exercises: [buildExercisePlan(primary, 1, equipment, workingWeights)],
     };
   }
 
@@ -274,14 +276,14 @@ export function generateSessionPlan(
     battery,
     estimatedMinutes: meta.estimatedMinutes,
     equipment,
-    exercises: workout.map((exercise, index) =>
+    exercises: workout.map((exercise) =>
       buildExercisePlan(
         exercise,
-        index,
         battery === 'half'
           ? reduceSetsForHalf(exercise.baseSets)
           : exercise.baseSets,
-        equipment
+        equipment,
+        workingWeights
       )
     ),
   };
@@ -322,6 +324,25 @@ export function setKey(
   return `${liftId}:${role}:${ordinal}`;
 }
 
+export interface ExerciseTransitionIdentity {
+  liftId?: string | null;
+  exerciseId?: string | null;
+}
+
+/**
+ * An exercise transition happens when the previous and next sets belong to
+ * different lifts (e.g. Squat -> Bench Press). Missing identities are never
+ * treated as a transition.
+ */
+export function isExerciseTransition(
+  previousSet: ExerciseTransitionIdentity | null | undefined,
+  nextSet: ExerciseTransitionIdentity | null | undefined
+): boolean {
+  const previousId = previousSet?.liftId ?? previousSet?.exerciseId;
+  const nextId = nextSet?.liftId ?? nextSet?.exerciseId;
+  return Boolean(previousId && nextId && previousId !== nextId);
+}
+
 export function expandPlanSets(
   plan: SessionPlan,
   workingWeights?: WorkingWeightsKg,
@@ -336,10 +357,10 @@ export function expandPlanSets(
       workingWeights,
       equipment
     );
-    const warmupRamp =
-      exercise.warmUpSets > 0
-        ? generateWarmupRamp(workWeightKg, toWarmupOptions(equipment))
-        : [];
+    const warmupRamp = generateWarmupRamp(
+      workWeightKg,
+      toWarmupOptions(equipment)
+    );
 
     for (const [index, step] of warmupRamp.entries()) {
       const ordinal = index + 1;

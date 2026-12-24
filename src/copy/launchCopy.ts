@@ -20,14 +20,19 @@ export const BATTERY_COPY = {
   },
   half: {
     label: 'Half Battery',
-    caption: '3×5 • ~25m',
+    caption: '3×5 • ~30m',
     detail: 'Half Battery: Reduced volume, half the fatigue.',
   },
   full: {
     label: 'Full Battery',
-    caption: '5×5 • ~50m',
+    caption: '5×5 • ~55m',
     detail: 'Full Battery: Full program, standard volume.',
   },
+} as const;
+
+export const LAUNCH_POLICY = {
+  /** Retired homepage carryover card copy; Screen 1 must not render it. */
+  removedHomepageCopy: ['Last session banked'],
 } as const;
 
 export const LIFT_NAMES_COPY = {

@@ -8,6 +8,7 @@ export const PLATE_CHANGE_COPY = {
   eachSide: 'Each side',
   remove: '− Remove',
   add: '+ Add',
+  clearBar: 'Clear bar',
   noChange: 'No plate change',
 } as const;
 
@@ -18,7 +19,6 @@ const START_FIRST_SET_COPY = 'Start first set';
 export const ACTIVE_SET_COPY = {
   appName: 'Tiny Lifts',
   launchSubtitle: 'Welcome back. Zero pressure today.',
-  lastSessionBanked: 'Last session banked',
   firstSetContract: FIRST_SET_CONTRACT_COPY,
   startFirstSet: START_FIRST_SET_COPY,
   warmupCue: 'Smooth, controlled reps',

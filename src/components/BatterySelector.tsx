@@ -12,7 +12,6 @@ import {
   radii,
   spacing,
   touchTargets,
-  typography,
 } from '../theme/tokens';
 import { AppText } from './ui';
 
@@ -126,20 +125,14 @@ export function BatterySelector({
       </View>
 
       {showDetail ? (
-        <View
+        <AppText
           testID="battery-detail-strip"
-          style={[
-            styles.detailStrip,
-            {
-              backgroundColor: colors.selectionFill,
-              borderColor: colors.selectionBorder,
-            },
-          ]}
+          variant="body-sm"
+          color="secondary"
+          style={[styles.detailText, { color: colors.inkSecondary }]}
         >
-          <AppText variant="body-sm" color="primary" style={styles.detailText}>
-            {activeMeta.detail}
-          </AppText>
-        </View>
+          {activeMeta.detail}
+        </AppText>
       ) : null}
     </View>
   );
@@ -200,17 +193,10 @@ const styles = StyleSheet.create({
   selectedLabel: {
     fontFamily: fontFamilies.bold,
   },
-  detailStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: radii.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: typography['body-sm'].lineHeight + 20,
-  },
   detailText: {
-    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: fontFamilies.medium,
+    textAlign: 'left',
   },
 });

@@ -841,6 +841,14 @@ export interface PlateChange {
   unchangedCount: number;
   remove: number[];
   add: number[];
+  /**
+   * True when a heavy stack (4+ plates per side) is stripped completely with
+   * no shared inner plate, so `PlateChangeStrip` collapses to a quiet
+   * `Clear bar` state. Always false when the previous stack is empty (first
+   * set of the session), even though `remove` and `add` still carry the full
+   * LIFO diff for callers and accessibility.
+   */
+  clearBar: boolean;
 }
 
 /**
@@ -853,9 +861,12 @@ export function getPlateChange(
   nextPlatesPerSide: readonly number[]
 ): PlateChange {
   const diff = diffPlateStacks(prevPlatesPerSide, nextPlatesPerSide);
+  const unchangedCount = diff.sharedPrefix.length;
+  const prevCount = prevPlatesPerSide.length;
   return {
-    unchangedCount: diff.sharedPrefix.length,
+    unchangedCount,
     remove: [...diff.toRemove],
     add: [...diff.toAdd],
+    clearBar: prevCount >= 4 && unchangedCount === 0,
   };
 }

@@ -1,3 +1,5 @@
+import { formatRepsWeight } from './format';
+
 export const REST_SNACKS = [
   'Mobility snack: 3 deep bodyweight hip hinges',
   'Bar check: Are collars locked?',
@@ -19,8 +21,42 @@ export const DELTA_PREVIEW_CAPTION = 'Delta preview';
 export const BREATHER_COPY =
   'Load up now, then catch your breath.';
 export const BREATHER_CTA_LABEL = 'Loaded — start Work set 1';
+export const EXERCISE_TRANSITION_COPY =
+  'Switch stations or reset the bar, then take a breather.';
 /** Legacy breather button label kept for backward compatibility. */
 export const BREATHER_SKIP_LABEL = 'Skip to set';
+
+export interface ExerciseTransitionTargetLineInput {
+  role: 'warmup' | 'work';
+  ordinal: number;
+  reps: number;
+  weightKg: number;
+}
+
+/**
+ * Upcoming first-set line for the exercise transition rest card:
+ * `Warm-up 1 • 5 reps × 30 kg` or `Work set 1 • 5 reps × 20 kg` when the next
+ * lift generated 0 warm-up sets.
+ */
+export function formatExerciseTransitionTargetLine(
+  input: ExerciseTransitionTargetLineInput
+): string {
+  const setLabel =
+    input.role === 'warmup'
+      ? `Warm-up ${input.ordinal}`
+      : `Work set ${input.ordinal}`;
+  return `${setLabel} • ${formatRepsWeight(input.reps, input.weightKg)}`;
+}
+
+export function formatExerciseTransitionCtaLabel(liftName: string): string {
+  return `Ready — start ${liftName}`;
+}
+
+export function formatExerciseTransitionTimerAccessibilityLabel(
+  formattedTime: string
+): string {
+  return `Rest timer, ${formattedTime} remaining`;
+}
 
 export type CueMode = 'sound-and-haptics' | 'haptics-only' | 'off';
 
