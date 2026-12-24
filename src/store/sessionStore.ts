@@ -31,6 +31,7 @@ import {
   evaluateDeloads,
   PersistedProgressionState,
   REST_MISSED_REP_HEADLINE,
+  sanitizeLiftWeights,
 } from '../program/progression';
 import {
   buildStationShiftPlan,
@@ -52,6 +53,10 @@ import {
   loadProgressionState,
   saveProgressionState,
 } from '../storage/progressionStorage';
+import {
+  loadReentryDismissal,
+  saveReentryDismissal,
+} from '../storage/reentryDismissalStorage';
 import {
   loadStationEnvironment,
   saveStationEnvironment,
@@ -121,6 +126,16 @@ function resolveEquipmentConfig(
   );
 }
 
+function normalizeReentryDismissalSessionId(
+  value: string | null | undefined
+): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 export type SmokePhase =
   | 'launch'
   | 'active'
@@ -185,6 +200,8 @@ export interface SessionStoreState {
   feedbackMuted: boolean;
   lastSession: BankedSessionLog | null;
   sessionHistory: BankedSessionLog[];
+  /** Session id for which the Shame-Free Re-entry Card was dismissed. */
+  dismissedReentryForSessionId: string | null;
   startEmptyBar: () => void;
   completeCurrentSet: (actualReps?: number) => void;
   finishBreather: () => void;
@@ -211,6 +228,18 @@ export interface SessionStoreState {
   toggleSafeBonus: () => void;
   toggleFeedbackMuted: () => void;
   setFeedbackMuted: (muted: boolean) => void;
+  /**
+   * Replaces stored baseline working weights for the specified lifts (valid
+   * finite values only) and persists progression. When `options` includes
+   * `dismissedReentryForSessionId` (null clears), that session id is also
+   * recorded and persisted. Never mutates completed sets, history, or deloads.
+   */
+  applyWeightAdjustments: (
+    weights: WorkingWeightsKg,
+    options?: { dismissedReentryForSessionId?: string | null }
+  ) => void;
+  /** Records (or clears with null) the dismissed re-entry session id. */
+  setReentryDismissal: (sessionId: string | null) => void;
   resetToLaunch: () => void;
 }
 
@@ -493,6 +522,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   feedbackMuted: false,
   lastSession: null,
   sessionHistory: [],
+  dismissedReentryForSessionId: null,
 
   startEmptyBar: () =>
     set({
@@ -902,6 +932,38 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
     void persistCurrentLedger();
   },
 
+  applyWeightAdjustments: (weights, options) => {
+    const sanitizedWeights = sanitizeLiftWeights(weights);
+    const hasDismissalOption =
+      options !== undefined &&
+      Object.prototype.hasOwnProperty.call(
+        options,
+        'dismissedReentryForSessionId'
+      );
+    const dismissed = hasDismissalOption
+      ? normalizeReentryDismissalSessionId(
+          options?.dismissedReentryForSessionId
+        )
+      : null;
+
+    set((state) => ({
+      liftWeights: { ...state.liftWeights, ...sanitizedWeights },
+      ...(hasDismissalOption
+        ? { dismissedReentryForSessionId: dismissed }
+        : {}),
+    }));
+    void persistProgression();
+    if (hasDismissalOption) {
+      void saveReentryDismissal(dismissed);
+    }
+  },
+
+  setReentryDismissal: (sessionId) => {
+    const dismissed = normalizeReentryDismissalSessionId(sessionId);
+    set({ dismissedReentryForSessionId: dismissed });
+    void saveReentryDismissal(dismissed);
+  },
+
   resetToLaunch: () => {
     set((state) => ({
       phase: 'launch',
@@ -1024,11 +1086,35 @@ export async function hydrateStationEnvironment(): Promise<StationEnvironment | 
   return stored;
 }
 
+/**
+ * Loads the persisted re-entry dismissal session id and restores it in memory.
+ * Safe to call in tests to simulate an app restart. A missing/corrupt value
+ * never overwrites the current state, and a stale read never rolls back a
+ * fresher in-memory dismissal for another session.
+ */
+export async function hydrateReentryDismissalFromStorage(): Promise<string | null> {
+  const stored = await loadReentryDismissal();
+  if (!stored) {
+    return null;
+  }
+  useSessionStore.setState((state) => {
+    if (
+      state.dismissedReentryForSessionId !== null &&
+      state.dismissedReentryForSessionId !== stored
+    ) {
+      return state;
+    }
+    return { dismissedReentryForSessionId: stored };
+  });
+  return stored;
+}
+
 // Kick off one-time hydration at module load; failures are swallowed inside
 // the storage layer so launch is never gated on disk reads.
 void ensureLedgerHydrated();
 void hydrateProgressionFromStorage();
 void hydrateStationEnvironment();
+void hydrateReentryDismissalFromStorage();
 
 useSettingsStore.subscribe((state) => {
   const nextConfig = deriveEquipmentConfig(state.equipment);
