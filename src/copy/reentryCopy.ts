@@ -30,6 +30,17 @@ export const REENTRY_CARD_COPY = {
   body: 'Easing down slightly helps your first session back feel smooth. Adjust all lifts, keep going as-is, or pick your own weights.',
   keepCurrentWeights: 'Keep current weights',
   pickOwnWeight: 'Pick my own weight…',
+  keepAck: 'Got it — keeping your current weights.',
+  easeAck: 'All lifts eased back — ready when you are.',
+  saveAck: 'Weights saved — ready when you are.',
+  undoLabel: 'Undo',
+} as const;
+
+export const REENTRY_ACK_COPY = {
+  keepMessage: REENTRY_CARD_COPY.keepAck,
+  easeMessage: REENTRY_CARD_COPY.easeAck,
+  saveMessage: REENTRY_CARD_COPY.saveAck,
+  undoLabel: REENTRY_CARD_COPY.undoLabel,
 } as const;
 
 export function formatReentryDropLabel(dropPct: number): string {

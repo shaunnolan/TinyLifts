@@ -1,5 +1,4 @@
 import { roundPlateWeight, WEIGHT_PRECISION } from '../copy/weight';
-import type { BankedSessionLog } from '../ledger/ledgerMath';
 import {
   DEFAULT_BAR_WEIGHT_KG,
   findNearestLoadableWeightKg,
@@ -24,8 +23,14 @@ export interface ReentryTier {
   dropPct: 0.1 | 0.2 | 0.3;
 }
 
+export interface ReentrySessionLike {
+  id?: unknown;
+  bankedAt?: unknown;
+  completedAt?: unknown;
+}
+
 export interface ReentryTierInput {
-  lastSession: Pick<BankedSessionLog, 'id' | 'bankedAt'> | null;
+  lastSession: ReentrySessionLike | null;
   sessionsBanked?: number;
   dismissedReentryForSessionId?: string | null;
   now?: number;
@@ -69,6 +74,36 @@ function cloneTier(tier: ReentryTier): ReentryTier {
 }
 
 /**
+ * Stable, deterministic key used to link a re-entry dismissal to the latest
+ * banked session. Prefer the session id when it is a non-empty string, then
+ * fall back to the completion timestamp so legacy/partial logs can still be
+ * dismissed reliably.
+ */
+export function getReentrySessionKey(
+  lastSession: ReentrySessionLike | null | undefined
+): string | null {
+  if (!lastSession) {
+    return null;
+  }
+  if (typeof lastSession.id === 'string') {
+    const trimmedId = lastSession.id.trim();
+    if (trimmedId.length > 0) {
+      return trimmedId;
+    }
+  }
+  for (const candidate of [lastSession.completedAt, lastSession.bankedAt]) {
+    if (candidate === undefined || candidate === null) {
+      continue;
+    }
+    const fallback = String(candidate).trim();
+    if (fallback.length > 0) {
+      return fallback;
+    }
+  }
+  return null;
+}
+
+/**
  * Fixed, automatic 3-tier Shame-Free Re-entry ladder:
  * - 14-27 days: couple-of-weeks (-10%)
  * - 28-59 days: little-while (-20%)
@@ -82,11 +117,24 @@ export function getReentryTier(input: ReentryTierInput): ReentryTier | null {
   if (!lastSession || input.sessionsBanked === 0) {
     return null;
   }
-  if (input.dismissedReentryForSessionId === lastSession.id) {
+  const sessionKey = getReentrySessionKey(lastSession);
+  if (!sessionKey) {
+    return null;
+  }
+  if (
+    typeof input.dismissedReentryForSessionId === 'string' &&
+    input.dismissedReentryForSessionId.trim() === sessionKey
+  ) {
     return null;
   }
 
-  const bankedAtMs = Date.parse(lastSession.bankedAt);
+  const timestamp = lastSession.bankedAt ?? lastSession.completedAt;
+  const bankedAtMs =
+    typeof timestamp === 'number'
+      ? timestamp
+      : typeof timestamp === 'string'
+        ? Date.parse(timestamp)
+        : Number.NaN;
   if (!Number.isFinite(bankedAtMs)) {
     return null;
   }

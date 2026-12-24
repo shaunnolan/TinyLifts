@@ -1,4 +1,5 @@
 import {
+  REENTRY_ACK_COPY,
   REENTRY_CARD_COPY,
   REENTRY_COPY_POLICY,
   REENTRY_TIER_COPY,
@@ -40,6 +41,16 @@ describe('Re-entry copy module and policy', () => {
     expect(REENTRY_CARD_COPY.keepCurrentWeights).toBe('Keep current weights');
     expect(REENTRY_CARD_COPY.pickOwnWeight).toBe('Pick my own weight…');
     expect(REENTRY_CARD_COPY.pickOwnWeight.endsWith('\u2026')).toBe(true);
+    expect(REENTRY_ACK_COPY.keepMessage).toBe(
+      'Got it — keeping your current weights.'
+    );
+    expect(REENTRY_ACK_COPY.easeMessage).toBe(
+      'All lifts eased back — ready when you are.'
+    );
+    expect(REENTRY_ACK_COPY.saveMessage).toBe(
+      'Weights saved — ready when you are.'
+    );
+    expect(REENTRY_ACK_COPY.undoLabel).toBe('Undo');
   });
 
   it('formats the opening-lift preview line and omits unchanged weights', () => {
@@ -56,6 +67,7 @@ describe('Re-entry copy module and policy', () => {
     const allCopy = JSON.stringify({
       REENTRY_TIER_COPY,
       REENTRY_CARD_COPY,
+      REENTRY_ACK_COPY,
       dropLabels: [0.1, 0.2, 0.3].map(formatReentryDropLabel),
       easeLabels: [0.1, 0.2, 0.3].map(formatReentryEaseCtaLabel),
       preview: formatReentryPreviewLine('Squat', 70, 60),

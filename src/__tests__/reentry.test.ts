@@ -1,5 +1,6 @@
 import {
   getLoadableTotalWeightsKg,
+  getReentrySessionKey,
   getReentryTier,
   getReentryWeightKg,
   getWeightAdjustStepsKg,
@@ -132,6 +133,61 @@ describe('Re-entry tier engine', () => {
         now: BASE_TIME,
       })
     ).toEqual({ id: 'couple-of-weeks', dropPct: 0.1 });
+  });
+
+  it('derives a stable dismissal key from id, then completedAt, then bankedAt', () => {
+    const bankedAt = new Date(BASE_TIME - 21 * REENTRY_DAY_MS).toISOString();
+    const completedAt = new Date(BASE_TIME - 20 * REENTRY_DAY_MS).toISOString();
+
+    expect(getReentrySessionKey({ id: '  session-9  ', bankedAt })).toBe(
+      'session-9'
+    );
+    expect(
+      getReentrySessionKey({ id: '   ', completedAt, bankedAt })
+    ).toBe(completedAt);
+    expect(getReentrySessionKey({ id: '', bankedAt })).toBe(bankedAt);
+    expect(getReentrySessionKey({ completedAt: 1735689600000 })).toBe(
+      '1735689600000'
+    );
+    expect(getReentrySessionKey({ id: '', completedAt: '', bankedAt: '' })).toBeNull();
+    expect(getReentrySessionKey(null)).toBeNull();
+    expect(getReentrySessionKey(undefined)).toBeNull();
+  });
+
+  it('matches dismissal against the derived fallback key when id is missing', () => {
+    const completedAt = new Date(BASE_TIME - 21 * REENTRY_DAY_MS).toISOString();
+    const fallbackSession = { id: '  ', completedAt };
+
+    expect(
+      getReentryTier({
+        lastSession: fallbackSession,
+        sessionsBanked: 1,
+        dismissedReentryForSessionId: completedAt,
+        now: BASE_TIME,
+      })
+    ).toBeNull();
+    expect(
+      getReentryTier({
+        lastSession: fallbackSession,
+        sessionsBanked: 1,
+        dismissedReentryForSessionId: 'different-key',
+        now: BASE_TIME,
+      })
+    ).toEqual({ id: 'couple-of-weeks', dropPct: 0.1 });
+    expect(
+      getReentryTier({
+        lastSession: { id: '', completedAt },
+        sessionsBanked: 1,
+        now: BASE_TIME,
+      })
+    ).toEqual({ id: 'couple-of-weeks', dropPct: 0.1 });
+    expect(
+      getReentryTier({
+        lastSession: { id: '', completedAt: '' },
+        sessionsBanked: 1,
+        now: BASE_TIME,
+      })
+    ).toBeNull();
   });
 
   it('defaults now to Date.now()', () => {

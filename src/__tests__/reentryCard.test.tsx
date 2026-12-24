@@ -10,6 +10,9 @@ import {
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import {
+  REENTRY_ACK_COLORS,
+  REENTRY_ACK_COLLAPSE_MS,
+  REENTRY_ACK_HOLD_MS,
   REENTRY_CARD_COLORS,
 } from '../components/ReentryCard';
 import {
@@ -20,6 +23,7 @@ import {
   formatWeightValueKg,
 } from '../copy/weightAdjustCopy';
 import {
+  REENTRY_ACK_COPY,
   REENTRY_CARD_COPY,
   REENTRY_COPY_POLICY,
   formatReentryDropLabel,
@@ -86,6 +90,18 @@ import {
 
 const NOW = Date.parse('2026-06-15T12:00:00.000Z');
 const DAY_MS = 86_400_000;
+
+function startAckTimers() {
+  jest.useFakeTimers({ doNotFake: ['Date'] });
+}
+
+async function finishAckCollapse() {
+  await act(async () => {
+    jest.advanceTimersByTime(
+      REENTRY_ACK_HOLD_MS + REENTRY_ACK_COLLAPSE_MS + 100
+    );
+  });
+}
 
 function flattenedStyle(node: { props: { style?: unknown } }) {
   return StyleSheet.flatten(node.props.style as never) as Record<
@@ -325,6 +341,7 @@ describe('Homepage Shame-Free Re-entry Card', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
@@ -627,7 +644,7 @@ describe('Homepage Shame-Free Re-entry Card', () => {
     expect(screen.queryByTestId('reentry-card')).toBeNull();
   });
 
-  it('Ease back in updates every Workout A/B lift, records dismissal, persists, and refreshes the homepage', async () => {
+  it('Ease back in updates every Workout A/B lift, records dismissal, shows confirmation, collapses, persists, and refreshes the homepage', async () => {
     seedReentry({ days: 21, id: 'session-2', dismissed: 'session-old' });
     const screen = await renderLaunch();
 
@@ -640,6 +657,7 @@ describe('Homepage Shame-Free Re-entry Card', () => {
       )
     ).toBe(formatWeightKg(5));
 
+    startAckTimers();
     await fireEvent.press(screen.getByTestId('reentry-ease-button'));
 
     const expectedWeights = expectedAdjustments(
@@ -659,6 +677,13 @@ describe('Homepage Shame-Free Re-entry Card', () => {
     expect(state.liftWeights['power-clean']).toBeUndefined();
     expect(state.dismissedReentryForSessionId).toBe('session-2');
     expect(screen.queryByTestId('reentry-card')).toBeNull();
+    expect(screen.getByTestId('reentry-ack')).toBeTruthy();
+    expect(screen.getByTestId('reentry-ack-message')).toHaveTextContent(
+      REENTRY_ACK_COPY.easeMessage
+    );
+    expect(screen.queryByTestId('reentry-ack-undo')).toBeNull();
+    expect(screen.queryByTestId('reentry-ease-button')).toBeNull();
+    expect(screen.queryByTestId('reentry-keep-button')).toBeNull();
 
     // Homepage first-set preview + sleeve refresh immediately.
     expect(screen.getByText(formatRepsWeight(5, 25))).toBeTruthy();
@@ -689,6 +714,27 @@ describe('Homepage Shame-Free Re-entry Card', () => {
       REENTRY_DISMISSAL_STORAGE_KEY,
       JSON.stringify({ dismissedReentryForSessionId: 'session-2' })
     );
+
+    await finishAckCollapse();
+    expect(screen.queryByTestId('reentry-ack')).toBeNull();
+    expect(screen.queryByTestId('reentry-card')).toBeNull();
+
+    // Reloading after the confirmation keeps the dismissal and never applies
+    // a second reduction.
+    await screen.unmount();
+    await act(async () => {
+      resetLaunch({
+        sessionsBanked: 1,
+        lastSession: makeLastSession(21, 'session-2'),
+        sessionHistory: [makeLastSession(21, 'session-2')],
+        dismissedReentryForSessionId: null,
+        liftWeights: {},
+      });
+      await hydrateReentryDismissalFromStorage();
+    });
+    const reloaded = await renderLaunch();
+    expect(reloaded.queryByTestId('reentry-card')).toBeNull();
+    expect(reloaded.queryByTestId('reentry-ack')).toBeNull();
   });
 
   it('Ease back in uses the active program actual lifts for Starting Strength', async () => {
@@ -698,6 +744,7 @@ describe('Homepage Shame-Free Re-entry Card', () => {
       programId: 'starting-strength',
     });
     const screen = await renderLaunch();
+    startAckTimers();
     await fireEvent.press(screen.getByTestId('reentry-ease-button'));
 
     const expectedWeights = expectedAdjustments(
@@ -716,15 +763,27 @@ describe('Homepage Shame-Free Re-entry Card', () => {
     expect(state.liftWeights).toEqual(expectedWeights);
     expect(state.liftWeights['barbell-row']).toBeUndefined();
     expect(screen.queryByTestId('reentry-card')).toBeNull();
+    expect(screen.getByTestId('reentry-ack-message')).toHaveTextContent(
+      REENTRY_ACK_COPY.easeMessage
+    );
+    await finishAckCollapse();
+    expect(screen.queryByTestId('reentry-ack')).toBeNull();
   });
 
-  it('Keep current weights leaves weights untouched and stays dismissed across a simulated reload', async () => {
+  it('Keep current weights leaves weights untouched, shows confirmation with Undo, and stays dismissed across a simulated reload', async () => {
     seedReentry({ days: 21, id: 'session-2' });
     const screen = await renderLaunch();
 
+    startAckTimers();
     await fireEvent.press(screen.getByTestId('reentry-keep-button'));
 
     expect(screen.queryByTestId('reentry-card')).toBeNull();
+    expect(screen.getByTestId('reentry-ack')).toBeTruthy();
+    expect(screen.getByTestId('reentry-ack-message')).toHaveTextContent(
+      REENTRY_ACK_COPY.keepMessage
+    );
+    expect(screen.getByTestId('reentry-ack-undo')).toBeTruthy();
+    expect(screen.queryByTestId('reentry-ease-button')).toBeNull();
     expect(useSessionStore.getState().liftWeights).toEqual({});
     expect(useSessionStore.getState().dismissedReentryForSessionId).toBe(
       'session-2'
@@ -735,6 +794,10 @@ describe('Homepage Shame-Free Re-entry Card', () => {
       REENTRY_DISMISSAL_STORAGE_KEY,
       JSON.stringify({ dismissedReentryForSessionId: 'session-2' })
     );
+
+    await finishAckCollapse();
+    expect(screen.queryByTestId('reentry-ack')).toBeNull();
+    expect(screen.queryByTestId('reentry-card')).toBeNull();
 
     await screen.unmount();
     await act(async () => {
@@ -754,6 +817,134 @@ describe('Homepage Shame-Free Re-entry Card', () => {
 
     const reloaded = await renderLaunch();
     expect(reloaded.queryByTestId('reentry-card')).toBeNull();
+  });
+
+  it('Undo restores the full re-entry card and clears the persisted dismissal', async () => {
+    seedReentry({ days: 21, id: 'session-2' });
+    const screen = await renderLaunch();
+
+    startAckTimers();
+    await fireEvent.press(screen.getByTestId('reentry-keep-button'));
+    expect(screen.getByTestId('reentry-ack-undo')).toBeTruthy();
+    await flushReentryDismissalPersistence();
+    expect(await loadReentryDismissal()).toBe('session-2');
+
+    await fireEvent.press(screen.getByTestId('reentry-ack-undo'));
+    expect(useSessionStore.getState().dismissedReentryForSessionId).toBeNull();
+    expect(screen.queryByTestId('reentry-ack')).toBeNull();
+    expect(screen.getByTestId('reentry-card')).toBeTruthy();
+    expect(screen.getByTestId('reentry-keep-button')).toBeTruthy();
+
+    await flushReentryDismissalPersistence();
+    expect(await loadReentryDismissal()).toBeNull();
+
+    // The cancelled collapse timer must not hide the restored card.
+    await finishAckCollapse();
+    expect(screen.getByTestId('reentry-card')).toBeTruthy();
+  });
+
+  it.each([
+    ['light', 360],
+    ['light', 390],
+    ['dark', 360],
+    ['dark', 390],
+  ] as const)(
+    'renders the in-place keep confirmation in %s at %spx',
+    async (theme, width) => {
+      seedReentry({ days: 21, id: 'session-2' });
+      const screen = await renderLaunch(theme, width);
+      const palette = theme === 'light' ? lightPalette : darkPalette;
+
+      startAckTimers();
+      await fireEvent.press(screen.getByTestId('reentry-keep-button'));
+      const ackCard = screen.getByTestId('reentry-ack-card');
+      expect(flattenedStyle(ackCard)).toMatchObject({
+        backgroundColor: palette.card,
+        borderColor: palette.border,
+        borderWidth: 1,
+      });
+      expect(flattenedStyle(ackCard).borderColor).not.toBe(
+        palette.accentPrimary
+      );
+      expect(screen.getByTestId('reentry-ack-message')).toHaveTextContent(
+        REENTRY_ACK_COPY.keepMessage
+      );
+      expect(
+        flattenedStyle(screen.getByTestId('reentry-ack-message'))
+      ).toMatchObject({ fontSize: 13, lineHeight: 18 });
+      const undo = screen.getByTestId('reentry-ack-undo');
+      expect(undo.props.hitSlop).toEqual({
+        top: 13,
+        bottom: 13,
+        left: 8,
+        right: 8,
+      });
+      expect(flattenedStyle(undo)).toMatchObject({
+        minHeight: 0,
+        paddingVertical: 0,
+        paddingHorizontal: 0,
+        borderWidth: 0,
+        backgroundColor: 'transparent',
+      });
+      expect(
+        flattenedStyle(within(undo).getByText(REENTRY_ACK_COPY.undoLabel))
+      ).toMatchObject({
+        color: REENTRY_ACK_COLORS[theme].undoInk,
+        fontSize: 13,
+      });
+      expect(screen.queryByText('✓')).toBeNull();
+      await finishAckCollapse();
+      expect(screen.queryByTestId('reentry-ack')).toBeNull();
+    }
+  );
+
+  it('dismisses with the derived fallback key when the last session id is blank', async () => {
+    const legacySession = {
+      ...makeLastSession(21, ''),
+      id: '   ',
+      completedAt: new Date(NOW - 21 * DAY_MS).toISOString(),
+    } as BankedSessionLog & { completedAt: string };
+    seedReentry({
+      lastSession: legacySession,
+      sessionsBanked: 1,
+    });
+    const screen = await renderLaunch();
+    const fallbackKey = legacySession.completedAt;
+
+    startAckTimers();
+    await fireEvent.press(screen.getByTestId('reentry-keep-button'));
+
+    expect(useSessionStore.getState().dismissedReentryForSessionId).toBe(
+      fallbackKey
+    );
+    expect(screen.queryByTestId('reentry-card')).toBeNull();
+    expect(screen.getByTestId('reentry-ack')).toBeTruthy();
+    await flushReentryDismissalPersistence();
+    expect(await loadReentryDismissal()).toBe(fallbackKey);
+    await finishAckCollapse();
+    expect(screen.queryByTestId('reentry-ack')).toBeNull();
+  });
+
+  it('shows the card again for a new session after the prior session was dismissed', async () => {
+    seedReentry({ days: 21, id: 'session-2', dismissed: 'session-2' });
+    const screen = await renderLaunch();
+    expect(screen.queryByTestId('reentry-card')).toBeNull();
+
+    await act(async () => {
+      useSessionStore.setState({
+        sessionsBanked: 2,
+        lastSession: makeLastSession(21, 'session-3'),
+        sessionHistory: [
+          makeLastSession(21, 'session-2'),
+          makeLastSession(21, 'session-3'),
+        ],
+      });
+    });
+
+    expect(screen.getByTestId('reentry-card')).toBeTruthy();
+    expect(useSessionStore.getState().dismissedReentryForSessionId).toBe(
+      'session-2'
+    );
   });
 
   it('Pick my own weight opens the multi-lift sheet; close paths keep the card and weights', async () => {
@@ -859,10 +1050,17 @@ describe('Homepage Shame-Free Re-entry Card', () => {
       formatWasWeightLabel(70)
     );
 
+    startAckTimers();
     await fireEvent.press(screen.getByTestId('weight-adjust-save-button'));
 
     expect(screen.queryByTestId('weight-adjust-sheet')).toBeNull();
     expect(screen.queryByTestId('reentry-card')).toBeNull();
+    expect(screen.getByTestId('reentry-ack')).toBeTruthy();
+    expect(screen.getByTestId('reentry-ack-message')).toHaveTextContent(
+      REENTRY_ACK_COPY.saveMessage
+    );
+    expect(screen.queryByTestId('reentry-ack-undo')).toBeNull();
+    expect(screen.queryByTestId('reentry-pick-own-button')).toBeNull();
     const expectedWeights = {
       squat: 60.5,
       'bench-press': 20,
@@ -889,6 +1087,10 @@ describe('Homepage Shame-Free Re-entry Card', () => {
       liftWeights: expectedWeights,
     });
     expect(await loadReentryDismissal()).toBe('session-2');
+
+    await finishAckCollapse();
+    expect(screen.queryByTestId('reentry-ack')).toBeNull();
+    expect(screen.queryByTestId('reentry-card')).toBeNull();
   });
 
   it('uses the sheet trigger accessibility copy for the step buttons', async () => {
