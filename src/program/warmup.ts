@@ -1,6 +1,7 @@
 import {
   DEFAULT_BAR_WEIGHT_KG,
   diffPlateStacks,
+  resolvePlateInventory,
   roundPlateWeight,
   solvePlateLoading,
 } from '../solver/plateSolver';
@@ -15,10 +16,17 @@ const EPSILON = 1e-9;
 // lightweight, pragmatic heuristic; revisit ramp-up optimization after
 // real-world testing across varying working weights.
 const WARMUP_PLATE_PENALTY_KG = 5;
+const MAX_WARMUP_CANDIDATE_CHECKS = 240;
 
 export interface WarmupRampSet {
   weightKg: number;
   reps: number;
+}
+
+export interface WarmupOptions {
+  barWeightKg?: number;
+  availablePlatesKg?: readonly number[];
+  platePairLimits?: Readonly<Record<number, number>>;
 }
 
 interface WarmupCandidate {
@@ -43,33 +51,156 @@ function repsForRampRatio(ratio: number): number {
   return 2;
 }
 
+function resolveWarmupStepKg(options: WarmupOptions): number {
+  const inventory = resolvePlateInventory(
+    options.availablePlatesKg,
+    options.platePairLimits
+  );
+  if (inventory.availablePlatesKg.length === 0) {
+    return WARMUP_LOADABLE_INCREMENT_KG;
+  }
+  const smallestPlateKg =
+    inventory.availablePlatesKg[inventory.availablePlatesKg.length - 1];
+  const stepKg = roundPlateWeight(smallestPlateKg * 2);
+  return stepKg > 0 ? stepKg : WARMUP_LOADABLE_INCREMENT_KG;
+}
+
+function computeFiniteMaxAchievableWeightKg(
+  barWeightKg: number,
+  options: WarmupOptions
+): number | null {
+  const inventory = resolvePlateInventory(
+    options.availablePlatesKg,
+    options.platePairLimits
+  );
+  if (inventory.availablePlatesKg.length === 0) {
+    return barWeightKg;
+  }
+  const limits = inventory.platePairLimits;
+  if (!limits) {
+    return null;
+  }
+  let sideWeightKg = 0;
+  for (const plateKg of inventory.availablePlatesKg) {
+    const limit = limits[plateKg];
+    if (limit === undefined || !Number.isFinite(limit)) {
+      return null;
+    }
+    sideWeightKg += plateKg * limit;
+  }
+  return roundPlateWeight(barWeightKg + sideWeightKg * 2);
+}
+
+function sampleWarmupSteps(input: {
+  maxStep: number;
+  barWeightKg: number;
+  workingWeightKg: number;
+  stepKg: number;
+}): number[] {
+  const { maxStep, barWeightKg, workingWeightKg, stepKg } = input;
+  const steps = new Set<number>();
+
+  const addRange = (start: number, end: number, count: number) => {
+    const low = Math.max(1, start);
+    const high = Math.min(maxStep, end);
+    if (low > high) {
+      return;
+    }
+    if (high - low + 1 <= count) {
+      for (let step = low; step <= high; step += 1) {
+        steps.add(step);
+      }
+      return;
+    }
+    const stride = (high - low) / (count - 1);
+    for (let index = 0; index < count; index += 1) {
+      steps.add(Math.round(low + index * stride));
+    }
+  };
+
+  // Keep the low end and the achievable top end represented for large ranges.
+  addRange(1, 24, 24);
+  addRange(maxStep - 23, maxStep, 24);
+
+  const windowKg = Math.max(5, 0.1 * workingWeightKg);
+  for (let index = 0; index < WARMUP_RAMP_PERCENTAGES.length; index += 1) {
+    const percentage = WARMUP_RAMP_PERCENTAGES[index];
+    const evenTargetKg =
+      barWeightKg +
+      ((index + 1) / (WARMUP_RAMP_PERCENTAGES.length + 1)) *
+        (workingWeightKg - barWeightKg);
+    const targetKg = Math.max(workingWeightKg * percentage, evenTargetKg);
+    const lowStep = Math.ceil(
+      (targetKg - windowKg - barWeightKg) / stepKg - EPSILON
+    );
+    const highStep = Math.floor(
+      (targetKg + windowKg - barWeightKg) / stepKg + EPSILON
+    );
+    addRange(lowStep, highStep, 56);
+  }
+
+  return [...steps].sort((a, b) => a - b);
+}
+
 function loadWarmupCandidates(
   workingWeightKg: number,
-  barWeightKg: number
+  barWeightKg: number,
+  options: WarmupOptions
 ): WarmupCandidate[] {
-  const maxStep = Math.floor(
-    (workingWeightKg - barWeightKg) / WARMUP_LOADABLE_INCREMENT_KG + EPSILON
+  const stepKg = resolveWarmupStepKg(options);
+  const maxFiniteKg = computeFiniteMaxAchievableWeightKg(
+    barWeightKg,
+    options
   );
-  const candidates: WarmupCandidate[] = [];
-  for (let step = 1; step <= maxStep; step += 1) {
-    const weightKg = roundPlateWeight(
-      barWeightKg + step * WARMUP_LOADABLE_INCREMENT_KG
-    );
+  const limitWeightKg =
+    maxFiniteKg !== null && maxFiniteKg < workingWeightKg - EPSILON
+      ? maxFiniteKg
+      : workingWeightKg;
+  const maxStep = Math.floor((limitWeightKg - barWeightKg) / stepKg + EPSILON);
+  if (maxStep < 1) {
+    return [];
+  }
+
+  const evaluateStep = (step: number): WarmupCandidate | null => {
+    const weightKg = roundPlateWeight(barWeightKg + step * stepKg);
     if (weightKg >= workingWeightKg - EPSILON) {
-      continue;
+      return null;
+    }
+    if (maxFiniteKg !== null && weightKg > maxFiniteKg + EPSILON) {
+      return null;
     }
     const clean = solvePlateLoading({
       targetWeightKg: weightKg,
       barWeightKg,
+      availablePlatesKg: options.availablePlatesKg,
+      platePairLimits: options.platePairLimits,
       mode: 'workset',
     });
     if (Math.abs(clean.achievedWeightKg - weightKg) > EPSILON) {
-      continue;
+      return null;
     }
     if (clean.targetPlatesPerSideKg.length === 0) {
-      continue;
+      return null;
     }
-    candidates.push({ weightKg, platesKg: clean.targetPlatesPerSideKg });
+    return { weightKg, platesKg: clean.targetPlatesPerSideKg };
+  };
+
+  const steps =
+    maxStep <= MAX_WARMUP_CANDIDATE_CHECKS
+      ? Array.from({ length: maxStep }, (_, index) => index + 1)
+      : sampleWarmupSteps({
+          maxStep,
+          barWeightKg,
+          workingWeightKg,
+          stepKg,
+        });
+
+  const candidates: WarmupCandidate[] = [];
+  for (const step of steps) {
+    const candidate = evaluateStep(step);
+    if (candidate) {
+      candidates.push(candidate);
+    }
   }
   return candidates;
 }
@@ -156,7 +287,7 @@ function chooseWarmupWeight(input: {
  */
 export function generateWarmupRamp(
   workingWeightKg: number,
-  options: { barWeightKg?: number } = {}
+  options: WarmupOptions = {}
 ): WarmupRampSet[] {
   const barWeightKg =
     Number.isFinite(options.barWeightKg) && (options.barWeightKg ?? 0) > 0
@@ -171,7 +302,7 @@ export function generateWarmupRamp(
     return [];
   }
 
-  const candidates = loadWarmupCandidates(workingWeight, barWeightKg);
+  const candidates = loadWarmupCandidates(workingWeight, barWeightKg, options);
   const loadedCount = Math.min(
     WARMUP_RAMP_PERCENTAGES.length,
     candidates.length
@@ -217,7 +348,7 @@ export function generateWarmupRamp(
 
 export function generateWarmupSets(
   workingWeightKg: number,
-  options: { barWeightKg?: number } = {}
+  options: WarmupOptions = {}
 ): WarmupRampSet[] {
   return generateWarmupRamp(workingWeightKg, options);
 }

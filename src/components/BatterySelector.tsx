@@ -6,7 +6,6 @@ import {
   BatteryLevel,
 } from '../program/programEngine';
 import { formatBatteryOptionAccessibilityLabel } from '../copy/format';
-import { CHECKMARK } from '../copy/launchCopy';
 import { useTheme } from '../theme/ThemeProvider';
 import {
   fontFamilies,
@@ -68,7 +67,7 @@ export function BatterySelector({
         {BATTERY_ORDER.map((level) => {
           const meta = BATTERY_META[level];
           const selected = level === value;
-          const iconColor = selected ? colors.selectedBorder : colors.inkMuted;
+          const iconColor = selected ? colors.selectionBorder : colors.inkMuted;
 
           return (
             <Pressable
@@ -83,12 +82,12 @@ export function BatterySelector({
                 compact && styles.optionCompact,
                 {
                   backgroundColor: selected
-                    ? colors.selectedTint
+                    ? colors.selectionFill
                     : colors.card,
                   borderColor: selected
-                    ? colors.selectedBorder
+                    ? colors.selectionBorder
                     : colors.border,
-                  borderWidth: selected ? 1.5 : 1,
+                  borderWidth: 1,
                   opacity: pressed ? 0.85 : 1,
                 },
               ]}
@@ -99,27 +98,16 @@ export function BatterySelector({
                   color={iconColor}
                   emptyColor={colors.border}
                 />
-                {selected ? (
-                  <View
-                    testID={`battery-check-${level}`}
-                    style={[
-                      styles.checkBadge,
-                      { backgroundColor: colors.selectedBorder },
-                    ]}
-                  >
-                    <AppText variant="caption" color="onAccent">
-                      {CHECKMARK}
-                    </AppText>
-                  </View>
-                ) : (
-                  <View style={styles.checkSpacer} />
-                )}
               </View>
 
               <AppText
                 variant="body-sm"
                 color={selected ? 'primary' : 'secondary'}
-                style={selected ? styles.selectedLabel : undefined}
+                style={
+                  selected
+                    ? [styles.selectedLabel, { color: colors.selectionInk }]
+                    : undefined
+                }
                 numberOfLines={1}
               >
                 {meta.label}
@@ -143,14 +131,11 @@ export function BatterySelector({
           style={[
             styles.detailStrip,
             {
-              backgroundColor: colors.selectedTint,
-              borderColor: colors.selectedBorder,
+              backgroundColor: colors.selectionFill,
+              borderColor: colors.selectionBorder,
             },
           ]}
         >
-          <AppText variant="body-sm" color="accent" style={styles.detailCheck}>
-            {CHECKMARK}
-          </AppText>
           <AppText variant="body-sm" color="primary" style={styles.detailText}>
             {activeMeta.detail}
           </AppText>
@@ -212,17 +197,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 1,
     borderBottomRightRadius: 1,
   },
-  checkBadge: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkSpacer: {
-    width: 16,
-    height: 16,
-  },
   selectedLabel: {
     fontFamily: fontFamilies.bold,
   },
@@ -235,9 +209,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     minHeight: typography['body-sm'].lineHeight + 20,
-  },
-  detailCheck: {
-    fontFamily: fontFamilies.bold,
   },
   detailText: {
     flex: 1,

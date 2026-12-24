@@ -1,5 +1,8 @@
 import type { LiftId, SetRole } from './programEngine';
-import { DEFAULT_BAR_WEIGHT_KG } from '../solver/plateSolver';
+import {
+  DEFAULT_BAR_WEIGHT_KG,
+  roundPlateWeight,
+} from '../solver/plateSolver';
 import { generateWarmupRamp } from './warmup';
 
 /**
@@ -32,14 +35,29 @@ export function getWorkingWeightKg(
 export function getSetTargetWeightKg(
   set: { liftId: LiftId; role: SetRole; ordinal?: number },
   overrides?: WorkingWeightsKg,
-  barWeightKg: number = DEFAULT_BAR_WEIGHT_KG
+  barWeightKg: number = DEFAULT_BAR_WEIGHT_KG,
+  options?: {
+    availablePlatesKg?: readonly number[];
+    platePairLimits?: Readonly<Record<number, number>>;
+  }
 ): number {
+  const effectiveBarWeightKg =
+    Number.isFinite(barWeightKg) && barWeightKg > 0
+      ? barWeightKg
+      : DEFAULT_BAR_WEIGHT_KG;
+  const workingWeightKg = getWorkingWeightKg(set.liftId, overrides);
+
   if (set.role !== 'warmup') {
-    return getWorkingWeightKg(set.liftId, overrides);
+    return roundPlateWeight(
+      Math.max(workingWeightKg, effectiveBarWeightKg)
+    );
   }
 
-  const workingWeightKg = getWorkingWeightKg(set.liftId, overrides);
-  const ramp = generateWarmupRamp(workingWeightKg, { barWeightKg });
+  const ramp = generateWarmupRamp(workingWeightKg, {
+    barWeightKg: effectiveBarWeightKg,
+    availablePlatesKg: options?.availablePlatesKg,
+    platePairLimits: options?.platePairLimits,
+  });
   const ordinal = Math.max(1, set.ordinal ?? 1);
-  return ramp[ordinal - 1]?.weightKg ?? barWeightKg;
+  return ramp[ordinal - 1]?.weightKg ?? effectiveBarWeightKg;
 }

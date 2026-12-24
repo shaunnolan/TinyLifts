@@ -8,6 +8,10 @@ import {
   formatStationStatusLine,
   sentenceCaseLiftName,
 } from '../copy/format';
+import {
+  DEFAULT_APP_SETTINGS,
+  deriveEquipmentConfig,
+} from '../settings/settings';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 
@@ -43,6 +47,7 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     loadedPlatesPerSideKg: [],
     restEndsAt: null,
     restCuePlayed: false,
+    equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     ...overrides,
   });
 }

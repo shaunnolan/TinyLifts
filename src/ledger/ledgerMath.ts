@@ -151,7 +151,8 @@ export function buildNextUp(
   programId: ProgramId,
   workoutId: WorkoutId,
   _completedSets?: readonly CompletedSetRecord[],
-  _battery?: BatteryLevel
+  _battery?: BatteryLevel,
+  barWeightKg: number = DEFAULT_BAR_WEIGHT_KG
 ): NextUpSummary {
   const nextId = nextWorkoutId(workoutId);
   const nextWorkout = PROGRAMS[programId].workouts[nextId];
@@ -159,7 +160,10 @@ export function buildNextUp(
   const liftId = firstExercise?.liftId ?? 'squat';
   const liftName = sentenceCaseLiftName(liftId);
   const reps = firstExercise?.reps ?? 5;
-  const weightKg = DEFAULT_BAR_WEIGHT_KG;
+  const weightKg =
+    Number.isFinite(barWeightKg) && barWeightKg > 0
+      ? roundPlateWeight(barWeightKg)
+      : DEFAULT_BAR_WEIGHT_KG;
 
   return {
     workoutId: nextId,

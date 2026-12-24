@@ -5,6 +5,7 @@ import {
 import {
   generateWarmupRamp,
   WARMUP_EMPTY_BAR_REPS,
+  WarmupOptions,
 } from './warmup';
 import {
   BATTERY_COPY,
@@ -34,6 +35,65 @@ export type LiftId =
 export type SetRole = 'warmup' | 'work';
 
 export const LIFT_NAMES: Record<LiftId, string> = { ...LIFT_NAMES_COPY };
+
+export interface PlanEquipmentOptions {
+  barWeightKg?: number;
+  availablePlatesKg?: readonly number[];
+  platePairLimits?: Readonly<Record<number, number>>;
+  maxLoadKg?: number | null;
+}
+
+function clonePlanEquipmentOptions(
+  options: PlanEquipmentOptions | undefined
+): PlanEquipmentOptions | undefined {
+  if (options === undefined) {
+    return undefined;
+  }
+  const cloned: PlanEquipmentOptions = {};
+  if (options.barWeightKg !== undefined) {
+    cloned.barWeightKg = options.barWeightKg;
+  }
+  if (options.availablePlatesKg !== undefined) {
+    cloned.availablePlatesKg = [...options.availablePlatesKg];
+  }
+  if (options.platePairLimits !== undefined) {
+    cloned.platePairLimits = { ...options.platePairLimits };
+  }
+  if (options.maxLoadKg !== undefined) {
+    cloned.maxLoadKg = options.maxLoadKg;
+  }
+  return cloned;
+}
+
+function toWarmupOptions(
+  options: PlanEquipmentOptions | undefined
+): WarmupOptions {
+  if (!options) {
+    return {};
+  }
+  return {
+    barWeightKg: options.barWeightKg,
+    availablePlatesKg: options.availablePlatesKg,
+    platePairLimits: options.platePairLimits,
+  };
+}
+
+function resolvePlanningWorkingWeightKg(
+  liftId: LiftId,
+  workingWeights: WorkingWeightsKg | undefined,
+  options: PlanEquipmentOptions | undefined
+): number {
+  const workingWeightKg = getWorkingWeightKg(liftId, workingWeights);
+  const barWeightKg = options?.barWeightKg;
+  if (
+    typeof barWeightKg === 'number' &&
+    Number.isFinite(barWeightKg) &&
+    barWeightKg > 0
+  ) {
+    return Math.max(workingWeightKg, barWeightKg);
+  }
+  return workingWeightKg;
+}
 
 interface ProgramExercise {
   liftId: LiftId;
@@ -138,6 +198,7 @@ export interface SessionPlan {
   battery: BatteryLevel;
   estimatedMinutes: number;
   exercises: ExercisePlan[];
+  equipment?: PlanEquipmentOptions;
 }
 
 function reduceSetsForHalf(baseSets: number): number {
@@ -147,13 +208,19 @@ function reduceSetsForHalf(baseSets: number): number {
 function buildExercisePlan(
   exercise: ProgramExercise,
   index: number,
-  workSets: number
+  workSets: number,
+  equipment?: PlanEquipmentOptions
 ): ExercisePlan {
   // Warm-up volume is identical across Low/Half/Full Battery. Battery only
   // changes work-set volume and whether secondary lifts are included.
+  const planningWeightKg = resolvePlanningWorkingWeightKg(
+    exercise.liftId,
+    undefined,
+    equipment
+  );
   const warmUpSets =
     index === 0
-      ? generateWarmupRamp(getWorkingWeightKg(exercise.liftId)).length
+      ? generateWarmupRamp(planningWeightKg, toWarmupOptions(equipment)).length
       : 0;
   return {
     liftId: exercise.liftId,
@@ -168,11 +235,13 @@ function buildExercisePlan(
 export function generateSessionPlan(
   programId: ProgramId,
   workoutId: WorkoutId,
-  battery: BatteryLevel
+  battery: BatteryLevel,
+  options?: PlanEquipmentOptions
 ): SessionPlan {
   const program = PROGRAMS[programId];
   const meta = BATTERY_META[battery];
   const workout = program.workouts[workoutId];
+  const equipment = clonePlanEquipmentOptions(options);
 
   if (battery === 'low') {
     // Low Battery is a single-lift maintenance session: the same full warm-up
@@ -184,7 +253,8 @@ export function generateSessionPlan(
       workoutId,
       battery,
       estimatedMinutes: meta.estimatedMinutes,
-      exercises: [buildExercisePlan(primary, 0, 1)],
+      equipment,
+      exercises: [buildExercisePlan(primary, 0, 1, equipment)],
     };
   }
 
@@ -194,13 +264,15 @@ export function generateSessionPlan(
     workoutId,
     battery,
     estimatedMinutes: meta.estimatedMinutes,
+    equipment,
     exercises: workout.map((exercise, index) =>
       buildExercisePlan(
         exercise,
         index,
         battery === 'half'
           ? reduceSetsForHalf(exercise.baseSets)
-          : exercise.baseSets
+          : exercise.baseSets,
+        equipment
       )
     ),
   };
@@ -243,15 +315,21 @@ export function setKey(
 
 export function expandPlanSets(
   plan: SessionPlan,
-  workingWeights?: WorkingWeightsKg
+  workingWeights?: WorkingWeightsKg,
+  options?: PlanEquipmentOptions
 ): PlannedSet[] {
   const sets: PlannedSet[] = [];
+  const equipment = options ?? plan.equipment;
 
   for (const exercise of plan.exercises) {
-    const workWeightKg = getWorkingWeightKg(exercise.liftId, workingWeights);
+    const workWeightKg = resolvePlanningWorkingWeightKg(
+      exercise.liftId,
+      workingWeights,
+      equipment
+    );
     const warmupRamp =
       exercise.warmUpSets > 0
-        ? generateWarmupRamp(workWeightKg)
+        ? generateWarmupRamp(workWeightKg, toWarmupOptions(equipment))
         : [];
 
     for (const [index, step] of warmupRamp.entries()) {

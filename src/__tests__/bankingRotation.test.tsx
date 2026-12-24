@@ -7,6 +7,10 @@ import { DOPAMINE_SNACKS } from '../ledger/dopamineSnacks';
 import { buildNextUp, DEFAULT_EFFORT_LEVEL } from '../ledger/ledgerMath';
 import { REST_DURATION_MS } from '../rest/restTimer';
 import {
+  DEFAULT_APP_SETTINGS,
+  deriveEquipmentConfig,
+} from '../settings/settings';
+import {
   formatActiveSetPill,
   formatProgramWorkoutPill,
   formatSessionCompletePill,
@@ -73,6 +77,7 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
+    equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     ...overrides,
   });
 }

@@ -53,7 +53,6 @@ export function RestTimerScreen() {
     programId,
     workoutId,
     battery,
-    targetWeightKg,
     liftWeights,
     completedSets,
     loadedPlatesPerSideKg,
@@ -65,13 +64,14 @@ export function RestTimerScreen() {
     extendRest,
     skipRest,
     markRestCuePlayed,
+    equipmentConfig,
   } = useSessionStore();
   const cueMode = usePreferencesStore((state) => state.cueMode);
   const [now, setNow] = useState(() => Date.now());
 
   const plan = useMemo(
-    () => selectSessionPlan({ programId, workoutId, battery }),
-    [programId, workoutId, battery]
+    () => selectSessionPlan({ programId, workoutId, battery, equipmentConfig }),
+    [programId, workoutId, battery, equipmentConfig]
   );
   const upcomingSet = useMemo(
     () => getCurrentPlannedSet(plan, completedSets, liftWeights),
@@ -113,22 +113,29 @@ export function RestTimerScreen() {
       return null;
     }
     const lastCompleted = completedSets[completedSets.length - 1];
+    const barWeightKg = equipmentConfig.barWeightKg;
     const currentWeightKg =
-      lastCompleted?.targetWeightKg ?? targetWeightKg;
-    const nextWeightKg = selectSetWeightKg({ liftWeights }, upcomingSet);
+      lastCompleted?.targetWeightKg ?? barWeightKg;
+    const nextWeightKg = selectSetWeightKg(
+      { liftWeights, equipmentConfig },
+      upcomingSet
+    );
     return buildDeltaPreview({
       upcomingSet,
       setNumber: completedSets.length + 1,
       currentWeightKg,
       nextWeightKg,
+      barWeightKg,
+      availablePlatesKg: equipmentConfig.availablePlatesKg,
+      platePairLimits: equipmentConfig.platePairLimits,
       currentPlatesPerSideKg: loadedPlatesPerSideKg,
     });
   }, [
     upcomingSet,
     completedSets,
-    targetWeightKg,
     liftWeights,
     loadedPlatesPerSideKg,
+    equipmentConfig,
   ]);
 
   useEffect(() => {

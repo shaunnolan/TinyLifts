@@ -11,6 +11,7 @@ import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
 import { SessionCompleteScreen } from '../src/components/SessionCompleteScreen';
 import { StationShiftScreen } from '../src/components/StationShiftScreen';
+import { SettingsEntryButton } from '../src/components/settings/SettingsEntryButton';
 import {
   AppText,
   PrimaryButton,
@@ -56,12 +57,13 @@ function ActiveSetScreen() {
     completeCurrentSet,
     bankSession,
     resetToLaunch,
+    equipmentConfig,
   } = useSessionStore();
   const [showRepGrid, setShowRepGrid] = useState(false);
 
   const plan = useMemo(
-    () => selectSessionPlan({ programId, workoutId, battery }),
-    [programId, workoutId, battery]
+    () => selectSessionPlan({ programId, workoutId, battery, equipmentConfig }),
+    [programId, workoutId, battery, equipmentConfig]
   );
   const currentSet = useMemo(
     () => getCurrentPlannedSet(plan, completedSets, liftWeights),
@@ -84,17 +86,27 @@ function ActiveSetScreen() {
       resetToLaunch();
     }
   };
+  const barWeightKg = equipmentConfig.barWeightKg;
   const currentWeightKg = currentSet
-    ? selectSetWeightKg({ liftWeights }, currentSet)
-    : 20;
+    ? selectSetWeightKg({ liftWeights, equipmentConfig }, currentSet)
+    : barWeightKg;
   const platePlan = useMemo(
     () =>
       solvePlateLoading({
         targetWeightKg: currentWeightKg,
+        barWeightKg,
+        availablePlatesKg: equipmentConfig.availablePlatesKg,
+        platePairLimits: equipmentConfig.platePairLimits,
         currentPlatesPerSideKg: loadedPlatesPerSideKg,
         mode: currentSet?.role === 'warmup' ? 'warmup' : 'workset',
       }),
-    [currentWeightKg, loadedPlatesPerSideKg, currentSet?.role]
+    [
+      currentWeightKg,
+      barWeightKg,
+      equipmentConfig,
+      loadedPlatesPerSideKg,
+      currentSet?.role,
+    ]
   );
 
   if (!currentSet) {
@@ -128,7 +140,8 @@ function ActiveSetScreen() {
   }
 
   const isWarmupSet = currentSet.role === 'warmup';
-  const isEmptyBarTarget = isWarmupSet && currentWeightKg <= 20;
+  const isEmptyBarTarget =
+    isWarmupSet && currentWeightKg <= barWeightKg + 1e-9;
 
   return (
     <ScreenContainer
@@ -204,14 +217,26 @@ function ActiveSetScreen() {
           <AppText variant="body-md" color="secondary">
             {formatSetTargetLine(currentSet.reps, isEmptyBarTarget)}
           </AppText>
-          {loadedPlatesPerSideKg.length > 0 || currentWeightKg > 20 ? (
+          {loadedPlatesPerSideKg.length > 0 ||
+          platePlan.targetPlatesPerSideKg.length > 0 ||
+          currentWeightKg > barWeightKg ? (
             <BarbellSleeve
               testID="active-barbell-sleeve"
               plan={platePlan}
             />
           ) : (
-            <EmptyBarSleeve weightKg={currentWeightKg} />
+            <EmptyBarSleeve weightKg={equipmentConfig.barWeightKg} />
           )}
+          {platePlan.note ? (
+            <AppText
+              testID="active-set-rounded-note"
+              variant="caption"
+              color="secondary"
+              tabular
+            >
+              {platePlan.note}
+            </AppText>
+          ) : null}
         </View>
       </SurfaceCard>
     </ScreenContainer>
@@ -230,10 +255,10 @@ export default function EmptyBarSmokeScreen() {
     programId,
     workoutId,
     battery,
-    targetWeightKg,
     lastSession,
     setBattery,
     startEmptyBar,
+    equipmentConfig,
   } = useSessionStore();
 
   if (phase === 'active') {
@@ -256,7 +281,13 @@ export default function EmptyBarSmokeScreen() {
     return <BankedScreen />;
   }
 
-  const plan = selectSessionPlan({ programId, workoutId, battery });
+  const plan = selectSessionPlan({
+    programId,
+    workoutId,
+    battery,
+    equipmentConfig,
+  });
+  const barWeightKg = equipmentConfig.barWeightKg;
   const emptyBarExercise = plan.exercises[0];
   const emptyBarReps = emptyBarExercise.warmUpReps;
   const carryoverSummary = lastSession
@@ -270,7 +301,10 @@ export default function EmptyBarSmokeScreen() {
           <StatusPill
             label={formatProgramWorkoutPill(plan.programName, workoutId)}
           />
-          <CueModeToggle />
+          <View style={styles.topRowActions}>
+            <SettingsEntryButton />
+            <CueModeToggle />
+          </View>
         </View>
         <AppText variant="h1">{ACTIVE_SET_COPY.appName}</AppText>
         <AppText variant="body-md" color="secondary">
@@ -301,9 +335,9 @@ export default function EmptyBarSmokeScreen() {
             {formatEmptyBarCardTitle(emptyBarExercise.name)}
           </AppText>
           <AppText variant="display-1" tabular>
-            {formatRepsWeight(emptyBarReps, targetWeightKg)}
+            {formatRepsWeight(emptyBarReps, barWeightKg)}
           </AppText>
-          <EmptyBarSleeve weightKg={targetWeightKg} />
+          <EmptyBarSleeve weightKg={barWeightKg} />
           <AppText variant="body-md" color="secondary">
             {ACTIVE_SET_COPY.emptyBarContract}
           </AppText>
@@ -331,6 +365,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
+  },
+  topRowActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
   cardStack: {

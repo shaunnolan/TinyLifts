@@ -12,6 +12,9 @@ export interface ColorPalette {
   inkOnAccent: string;
   selectedTint: string;
   selectedBorder: string;
+  selectionFill: string;
+  selectionBorder: string;
+  selectionInk: string;
   warning: string;
   warningTint: string;
   warningBorder: string;
@@ -32,6 +35,9 @@ export const lightPalette: ColorPalette = {
   inkOnAccent: '#FFFFFF',
   selectedTint: '#ECFDF5',
   selectedBorder: '#059669',
+  selectionFill: '#ECFDF5',
+  selectionBorder: '#10B981',
+  selectionInk: '#047857',
   warning: '#F59E0B',
   warningTint: '#FFF8E1',
   warningBorder: '#F2C14E',
@@ -52,6 +58,9 @@ export const darkPalette: ColorPalette = {
   inkOnAccent: '#042F21',
   selectedTint: '#064E3B',
   selectedBorder: '#34D399',
+  selectionFill: '#0D2820',
+  selectionBorder: '#10B981',
+  selectionInk: '#34D399',
   warning: '#F59E0B',
   warningTint: '#2A2113',
   warningBorder: '#B7791F',

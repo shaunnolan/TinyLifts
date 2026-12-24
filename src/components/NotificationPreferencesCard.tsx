@@ -8,7 +8,7 @@ import {
 import { TRANSITION_ANCHOR_LIST } from '../notifications/notificationCopy';
 import { useNotificationPreferencesStore } from '../store/notificationPreferencesStore';
 import { useTheme } from '../theme/ThemeProvider';
-import { radii, spacing, touchTargets } from '../theme/tokens';
+import { fontFamilies, radii, spacing, touchTargets } from '../theme/tokens';
 import { AppText, SurfaceCard } from './ui';
 
 export function NotificationPreferencesCard() {
@@ -33,11 +33,15 @@ export function NotificationPreferencesCard() {
   const chipStyle = (selected: boolean) => [
     styles.option,
     {
-      backgroundColor: selected ? colors.selectedTint : colors.surfaceTint,
-      borderColor: selected ? colors.selectedBorder : colors.border,
-      borderWidth: selected ? 1.5 : 1,
+      backgroundColor: selected ? colors.selectionFill : colors.surfaceTint,
+      borderColor: selected ? colors.selectionBorder : colors.border,
+      borderWidth: 1,
     },
   ];
+  const labelStyle = (selected: boolean) =>
+    selected
+      ? [styles.selectedLabel, { color: colors.selectionInk }]
+      : undefined;
 
   return (
     <SurfaceCard compact testID="notification-preferences-card">
@@ -97,7 +101,11 @@ export function NotificationPreferencesCard() {
                   ]}
                 >
                   <View style={styles.optionCopy}>
-                    <AppText variant="body-md" color="primary">
+                    <AppText
+                      variant="body-md"
+                      color="primary"
+                      style={labelStyle(checked)}
+                    >
                       {anchor.label}
                     </AppText>
                     <AppText variant="caption" color="secondary">
@@ -105,7 +113,11 @@ export function NotificationPreferencesCard() {
                     </AppText>
                   </View>
                   {checked ? (
-                    <AppText variant="body-sm" color="accent">
+                    <AppText
+                      variant="body-sm"
+                      color="accent"
+                      style={{ color: colors.selectionInk }}
+                    >
                       {NOTIFICATION_PREFERENCES_COPY.checkedGlyph}
                     </AppText>
                   ) : null}
@@ -127,7 +139,11 @@ export function NotificationPreferencesCard() {
               ]}
             >
               <View style={styles.optionCopy}>
-                <AppText variant="body-md" color="primary">
+                <AppText
+                  variant="body-md"
+                  color="primary"
+                  style={labelStyle(reengagement)}
+                >
                   {NOTIFICATION_PREFERENCES_COPY.reengagementLabel}
                 </AppText>
                 <AppText variant="caption" color="secondary">
@@ -135,7 +151,11 @@ export function NotificationPreferencesCard() {
                 </AppText>
               </View>
               {reengagement ? (
-                <AppText variant="body-sm" color="accent">
+                <AppText
+                  variant="body-sm"
+                  color="accent"
+                  style={{ color: colors.selectionInk }}
+                >
                   {NOTIFICATION_PREFERENCES_COPY.checkedGlyph}
                 </AppText>
               ) : null}
@@ -179,5 +199,8 @@ const styles = StyleSheet.create({
   optionCopy: {
     flex: 1,
     gap: 2,
+  },
+  selectedLabel: {
+    fontFamily: fontFamilies.bold,
   },
 });

@@ -31,7 +31,9 @@ import {
   formatSessionCompletePill,
 } from '../copy/format';
 import { SESSION_COMPLETE_COPY } from '../copy/sessionCompleteCopy';
+import { resolveEffectiveCueMode } from '../rest/restCueConfig';
 import { useSessionStore } from '../store/sessionStore';
+import { usePreferencesStore } from '../store/preferencesStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { spacing } from '../theme/tokens';
 
@@ -63,6 +65,7 @@ export function SessionCompleteScreen({
     setSessionNote,
     toggleSafeBonus,
     resetToLaunch,
+    equipmentConfig,
   } = useSessionStore();
 
   const [affirmation] = useState(() => pickDopamineSnack(random));
@@ -77,8 +80,15 @@ export function SessionCompleteScreen({
       return;
     }
     payoffPlayed.current = true;
+    const cueMode = usePreferencesStore.getState().cueMode;
+    const feedbackMuted = useSessionStore.getState().feedbackMuted;
+    const effectiveMode = resolveEffectiveCueMode({
+      cueMode,
+      feedbackMuted,
+    });
     void triggerVaultLockPayoff({
-      muted: useSessionStore.getState().feedbackMuted,
+      mode: effectiveMode,
+      muted: effectiveMode === 'off',
     });
   }, []);
 
@@ -122,8 +132,15 @@ export function SessionCompleteScreen({
   const sessionWorkoutId = lastSession?.workoutId ?? workoutId;
 
   const nextUp = useMemo(
-    () => buildNextUp(programId, sessionWorkoutId),
-    [programId, sessionWorkoutId]
+    () =>
+      buildNextUp(
+        programId,
+        sessionWorkoutId,
+        undefined,
+        undefined,
+        equipmentConfig.barWeightKg
+      ),
+    [programId, sessionWorkoutId, equipmentConfig.barWeightKg]
   );
 
   const missedWorkSet = useMemo(

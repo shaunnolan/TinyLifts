@@ -279,7 +279,7 @@ export function formatRunwayPillLabel(
 }
 
 export function formatMuteToggleLabel(feedbackMuted: boolean): string {
-  return feedbackMuted ? 'Turn sound and haptics on' : 'Mute sound and haptics';
+  return feedbackMuted ? 'Turn sound on' : 'Mute sound';
 }
 
 export function formatLogRepsAccessibilityLabel(reps: number): string {

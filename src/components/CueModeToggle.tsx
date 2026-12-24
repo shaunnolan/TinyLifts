@@ -2,7 +2,10 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatMuteToggleLabel } from '../copy/format';
 import { CUE_MODE_META } from '../copy/restCopy';
-import { nextCueMode } from '../rest/restCueConfig';
+import {
+  cycleCueModeFromUi,
+  toggleFeedbackMuteFromUi,
+} from '../store/feedbackPreferences';
 import { usePreferencesStore } from '../store/preferencesStore';
 import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
@@ -19,21 +22,15 @@ import { AppText } from './ui';
 export function CueModeToggle() {
   const { colors } = useTheme();
   const cueMode = usePreferencesStore((state) => state.cueMode);
-  const setCueMode = usePreferencesStore((state) => state.setCueMode);
   const feedbackMuted = useSessionStore((state) => state.feedbackMuted);
-  const setFeedbackMuted = useSessionStore((state) => state.setFeedbackMuted);
   const meta = CUE_MODE_META[cueMode];
 
   const cycle = () => {
-    const next = nextCueMode(cueMode);
-    setCueMode(next);
-    setFeedbackMuted(next === 'off');
+    cycleCueModeFromUi();
   };
 
   const toggleMute = () => {
-    const nextMuted = !feedbackMuted;
-    setFeedbackMuted(nextMuted);
-    setCueMode(nextMuted ? 'off' : 'sound-and-haptics');
+    toggleFeedbackMuteFromUi();
   };
 
   const muteLabel = formatMuteToggleLabel(feedbackMuted);

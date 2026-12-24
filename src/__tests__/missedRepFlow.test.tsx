@@ -21,7 +21,6 @@ import { findBannedNotificationTerms } from '../notifications/notificationCopy';
 import {
   CompletedSetRecord,
   expandPlanSets,
-  generateSessionPlan,
   generateWarmupRamp,
 } from '../program/programEngine';
 import {
@@ -31,6 +30,10 @@ import {
   REST_MISSED_REP_HEADLINE,
 } from '../program/progression';
 import { REST_DURATION_MS } from '../rest/restTimer';
+import {
+  DEFAULT_APP_SETTINGS,
+  deriveEquipmentConfig,
+} from '../settings/settings';
 import {
   clearLifetimeLedgerStorage,
   flushLedgerPersistence,
@@ -43,6 +46,7 @@ import {
 import {
   hydrateLedgerFromStorage,
   hydrateProgressionFromStorage,
+  selectSessionPlan,
   useSessionStore,
 } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
@@ -90,6 +94,7 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
+    equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     ...overrides,
   });
 }
@@ -152,11 +157,12 @@ async function finishRemainingWarmups(
   screen: Awaited<ReturnType<typeof renderScreen>>
 ) {
   const state = useSessionStore.getState();
-  const plan = generateSessionPlan(
-    state.programId,
-    state.workoutId,
-    state.battery
-  );
+  const plan = selectSessionPlan({
+    programId: state.programId,
+    workoutId: state.workoutId,
+    battery: state.battery,
+    equipmentConfig: state.equipmentConfig,
+  });
   const warmupTotal = expandPlanSets(plan, state.liftWeights).filter(
     (set) => set.role === 'warmup'
   ).length;

@@ -298,14 +298,14 @@ describe('BarbellSleeve', () => {
     expect([25, 20, 15, 10].map(computePlateWidth)).toEqual(
       [25, 20, 15, 10].map(() => BUMPER_PLATE_WIDTH)
     );
-    expect([5, 2.5, 1.25].map(computePlateWidth)).toEqual(
-      [5, 2.5, 1.25].map(() => COMPACT_PLATE_WIDTH)
+    expect([5, 2.5, 1.25, 0.5].map(computePlateWidth)).toEqual(
+      [5, 2.5, 1.25, 0.5].map(() => COMPACT_PLATE_WIDTH)
     );
     expect([25, 20, 15, 10].map(computePlateHeight)).toEqual(
       [25, 20, 15, 10].map(() => BUMPER_PLATE_HEIGHT)
     );
-    expect([5, 2.5, 1.25].map(computePlateHeight)).toEqual(
-      [5, 2.5, 1.25].map(() => COMPACT_PLATE_HEIGHT)
+    expect([5, 2.5, 1.25, 0.5].map(computePlateHeight)).toEqual(
+      [5, 2.5, 1.25, 0.5].map(() => COMPACT_PLATE_HEIGHT)
     );
     expect(BUMPER_PLATE_WIDTH).toBe(24);
     expect(BUMPER_PLATE_HEIGHT).toBe(92);
@@ -372,6 +372,7 @@ describe('BarbellSleeve', () => {
     expect(getPlateLabelFontSize(5)).toBe(13.5);
     expect(getPlateLabelFontSize(2.5)).toBe(10.5);
     expect(getPlateLabelFontSize(1.25)).toBe(9);
+    expect(getPlateLabelFontSize(0.5)).toBe(9);
 
     // Each plate's rect, sheen, highlights, and label live in one moving group,
     // with the numeric label painted after the rect and sheen overlay.
@@ -403,6 +404,7 @@ describe('BarbellSleeve', () => {
     ['light', '5', '#F4F6F8', '#12161A', '#94A3B8'],
     ['light', '2.5', '#334155', '#F8FAFC', '#1E293B'],
     ['light', '1.25', '#CBD5E1', '#12161A', '#64748B'],
+    ['light', '0.5', '#0F766E', '#FFFFFF', '#115E59'],
     ['dark', '25', '#C53B3B', '#FFFFFF', '#E06C6C'],
     ['dark', '20', '#2563EB', '#FFFFFF', '#93C5FD'],
     ['dark', '15', '#EAB308', '#12161A', '#FDE047'],
@@ -410,6 +412,7 @@ describe('BarbellSleeve', () => {
     ['dark', '5', '#F4F6F8', '#12161A', '#CBD5E1'],
     ['dark', '2.5', '#334155', '#F8FAFC', '#94A3B8'],
     ['dark', '1.25', '#CBD5E1', '#12161A', '#94A3B8'],
+    ['dark', '0.5', '#0F766E', '#FFFFFF', '#5EEAD4'],
   ] as const)(
     'renders %s theme %s kg plate with fixed identity fill, ink, and 1px stroke',
     async (theme, weight, fill, text, stroke) => {
@@ -430,6 +433,25 @@ describe('BarbellSleeve', () => {
       expect(PLATE_OUTLINE_WIDTH).toBe(1);
     }
   );
+
+  it('renders the 0.5 kg plate as a compact teal plate with a 9px label', async () => {
+    const plan = solvePlateLoading({
+      targetWeightKg: 21,
+      availablePlatesKg: [0.5],
+    });
+    const { getByTestId } = await renderSleeve(plan, 'light', {
+      reduceMotion: true,
+    });
+
+    const rect = getByTestId('plate-rect-add-0');
+    const label = getByTestId('plate-label-add-0');
+    expect(textContent(label)).toBe(formatWeightKg(0.5));
+    expect(Number(label.props.font.fontSize)).toBe(9);
+    expect(Number(rect.props.width)).toBe(COMPACT_PLATE_WIDTH);
+    expect(Number(rect.props.height)).toBe(COMPACT_PLATE_HEIGHT);
+    expect(Number(rect.props.rx)).toBe(COMPACT_PLATE_CORNER_RADIUS);
+    expect(PLATE_IDENTITIES['0.5'].tier).toBe('compact');
+  });
 
   it('overlays cylindrical sheen and top/left highlights on every plate', async () => {
     const plan = solvePlateLoading({
