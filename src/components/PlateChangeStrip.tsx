@@ -18,6 +18,8 @@ export const PLATE_CHANGE_COLORS = {
     removeChipFill: '#FFFFFF',
     removeChipBorder: '#F59E0B',
     removeChipText: '#92400E',
+    clearBarStrip: '#FEF3C7',
+    clearBarLabel: '#92400E',
     addStrip: '#ECFDF5',
     addLabel: '#047857',
     addChipFill: '#FFFFFF',
@@ -30,6 +32,8 @@ export const PLATE_CHANGE_COLORS = {
     removeChipFill: '#1C160C',
     removeChipBorder: '#D97706',
     removeChipText: '#FCD34D',
+    clearBarStrip: '#2D2212',
+    clearBarLabel: '#FCD34D',
     addStrip: '#0D2820',
     addLabel: '#34D399',
     addChipFill: '#0B1F19',
@@ -47,6 +51,22 @@ export interface PlateChangeStripProps {
 function isDecimalPlate(plateKg: number): boolean {
   const rounded = roundPlateWeight(plateKg);
   return Math.abs(rounded - Math.round(rounded)) > 1e-9;
+}
+
+function PlateClearBarRow() {
+  const { mode } = useTheme();
+  const palette = PLATE_CHANGE_COLORS[mode];
+
+  return (
+    <View
+      testID="plate-change-clear-bar"
+      style={[styles.strip, { backgroundColor: palette.clearBarStrip }]}
+    >
+      <AppText style={[styles.clearBarLabel, { color: palette.clearBarLabel }]}>
+        {PLATE_CHANGE_COPY.clearBar}
+      </AppText>
+    </View>
+  );
 }
 
 function PlateChangeRow({
@@ -135,7 +155,24 @@ export function PlateChangeStrip({
       accessibilityLabel={accessibilityLabel}
       style={styles.container}
     >
-      {!hasRemove && !hasAdd ? (
+      {change.clearBar ? (
+        <>
+          <PlateClearBarRow />
+          {hasAdd ? (
+            <View style={styles.clearBarAddSection}>
+              <AppText
+                testID="plate-change-each-side"
+                variant="body-sm"
+                color="secondary"
+                style={styles.eachSide}
+              >
+                {PLATE_CHANGE_COPY.eachSide}
+              </AppText>
+              <PlateChangeRow kind="add" plates={change.add} />
+            </View>
+          ) : null}
+        </>
+      ) : !hasRemove && !hasAdd ? (
         <AppText
           testID="plate-change-none"
           variant="body-sm"
@@ -181,6 +218,10 @@ const styles = StyleSheet.create({
     width: '100%',
     gap: 6,
   },
+  clearBarAddSection: {
+    width: '100%',
+    marginTop: 6,
+  },
   strip: {
     width: '100%',
     flexDirection: 'row',
@@ -196,6 +237,12 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.semibold,
     fontSize: 13,
     lineHeight: 18,
+  },
+  clearBarLabel: {
+    fontFamily: fontFamilies.semibold,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'left',
   },
   chipRow: {
     flex: 1,
