@@ -57,9 +57,17 @@ const initialMetrics = {
 const baseTime = Date.parse('2026-01-01T00:00:00.000Z');
 const createAudioPlayerMock = ExpoAudio.createAudioPlayer as jest.Mock;
 
-async function renderScreen(theme: 'light' | 'dark' = 'light') {
+async function renderScreen(
+  theme: 'light' | 'dark' = 'light',
+  width = 390
+) {
   return render(
-    <SafeAreaProvider initialMetrics={initialMetrics}>
+    <SafeAreaProvider
+      initialMetrics={{
+        ...initialMetrics,
+        frame: { ...initialMetrics.frame, width },
+      }}
+    >
       <ThemeProvider initialPreference={theme}>
         <EmptyBarSmokeScreen />
       </ThemeProvider>
@@ -583,6 +591,81 @@ describe('Exercise-to-exercise transition rest card', () => {
       preview.getByTestId('barbell-svg').props.accessibilityLabel
     ).toBe(formatEmptyBarSleeveAccessibilityLabel(7));
   });
+
+  it.each([
+    ['light', 360],
+    ['light', 390],
+    ['dark', 360],
+    ['dark', 390],
+  ] as const)(
+    'keeps Clear bar + Add strips full-width on rest and active cards in %s at %spx',
+    async (theme, width) => {
+      seedStationShift({
+        liftWeights: { squat: 200, 'bench-press': 70 },
+        fromLiftId: 'squat',
+        toLiftId: 'bench-press',
+        fromWeightKg: 200,
+        toWeightKg: 70,
+      });
+      const screen = await renderScreen(theme, width);
+      await continueFromStationShift(screen);
+
+      const preview = within(screen.getByTestId('breather-delta-preview'));
+      expect(
+        flattenedStyle(preview.getByTestId('plate-change-clear-bar'))
+      ).toMatchObject({ width: '100%' });
+      expect(
+        flattenedStyle(preview.getByTestId('plate-change-add'))
+      ).toMatchObject({ width: '100%' });
+
+      await fireEvent.press(screen.getByTestId('breather-skip-button'));
+      const activeCard = within(screen.getByTestId('active-set-card'));
+      expect(
+        flattenedStyle(activeCard.getByTestId('plate-change-clear-bar'))
+      ).toMatchObject({ width: '100%' });
+      expect(
+        flattenedStyle(activeCard.getByTestId('plate-change-add'))
+      ).toMatchObject({ width: '100%' });
+    }
+  );
+
+  it.each([
+    ['light', 360],
+    ['light', 390],
+    ['dark', 360],
+    ['dark', 390],
+  ] as const)(
+    'keeps the bare empty sleeve full-width on rest and active cards in %s at %spx',
+    async (theme, width) => {
+      seedStationShift({
+        liftWeights: { squat: 200, 'bench-press': 20 },
+        fromLiftId: 'squat',
+        toLiftId: 'bench-press',
+        fromWeightKg: 200,
+        toWeightKg: 20,
+      });
+      const screen = await renderScreen(theme, width);
+      await continueFromStationShift(screen);
+
+      const preview = within(screen.getByTestId('breather-delta-preview'));
+      expect(
+        flattenedStyle(preview.getByTestId('empty-bar-sleeve'))
+      ).toMatchObject({ width: '100%', gap: 6 });
+      expect(
+        flattenedStyle(preview.getByTestId('plate-change-clear-bar'))
+      ).toMatchObject({ width: '100%' });
+      expect(preview.queryByTestId('plate-change-each-side')).toBeNull();
+
+      await fireEvent.press(screen.getByTestId('breather-skip-button'));
+      const activeCard = within(screen.getByTestId('active-set-card'));
+      expect(
+        flattenedStyle(activeCard.getByTestId('empty-bar-sleeve'))
+      ).toMatchObject({ width: '100%', gap: 6 });
+      expect(
+        flattenedStyle(activeCard.getByTestId('plate-change-clear-bar'))
+      ).toMatchObject({ width: '100%' });
+    }
+  );
 
   it('always shows the transition rest card regardless of the breather preference and expires silently at 0:00', async () => {
     usePreferencesStore.setState({ preworkBreatherEnabled: false });
