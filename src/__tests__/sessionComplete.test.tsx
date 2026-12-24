@@ -13,6 +13,7 @@ import * as ExpoAudio from 'expo-audio';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import { ACTIVE_SET_COPY } from '../copy/activeSetCopy';
+import { LAUNCH_POLICY } from '../copy/launchCopy';
 import {
   formatActiveSetPill,
   formatLocalizedNumber,
@@ -113,6 +114,10 @@ const TOP_LIFT_WEIGHT_TINT_COLORS = {
 const WHITE_TEXT_COLOR = '#FFFFFF';
 const carriedForwardOrLastTimePattern = new RegExp(
   `${SESSION_COMPLETE_COPY.legacy.carriedForward}|${CARRYOVER_COPY.prefix}`
+);
+const removedHomepageCopyPattern = new RegExp(
+  LAUNCH_POLICY.removedHomepageCopy.join('|'),
+  'i'
 );
 const bannedShamePattern = new RegExp(
   SESSION_COMPLETE_POLICY.bannedShameTerms.join('|'),
@@ -1253,12 +1258,16 @@ describe('Session Complete & Banked payoff', () => {
     await remounted.unmount();
 
     // Simulated restart: wipe memory, hydrate from AsyncStorage.
+    const bankedAtBeforeRestart =
+      useSessionStore.getState().lastSession?.bankedAt;
+    expect(bankedAtBeforeRestart).toBeTruthy();
     await flushLedgerPersistence();
     resetStore();
     await hydrateLedgerFromStorage();
     expect(useSessionStore.getState().lastSession).toMatchObject({
       effort: 'easy',
       note: 'Felt smooth today',
+      bankedAt: bankedAtBeforeRestart,
     });
     expect(useSessionStore.getState().lifetimeBankKg).toBe(150);
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
@@ -1266,14 +1275,15 @@ describe('Session Complete & Banked payoff', () => {
 
     const restarted = await renderScreen('light');
     expect(restarted.getByTestId('launch-screen')).toBeTruthy();
+    expect(restarted.getByText(ACTIVE_SET_COPY.launchSubtitle)).toBeTruthy();
+    // Stored effort/note/timestamp stay persisted without a homepage carryover card.
+    expect(restarted.queryByTestId('last-session-carryover')).toBeNull();
+    expect(restarted.queryByText(removedHomepageCopyPattern)).toBeNull();
     expect(
-      restarted.getByText(ACTIVE_SET_COPY.lastSessionBanked)
-    ).toBeTruthy();
-    expect(
-      restarted.getByText(
+      restarted.queryByText(
         formatCarryoverSummary('easy', 'Felt smooth today')
       )
-    ).toBeTruthy();
+    ).toBeNull();
   });
 
   it('allows closing without picking an effort and leaves effort unrecorded', async () => {
@@ -1295,6 +1305,7 @@ describe('Session Complete & Banked payoff', () => {
     expect(screen.getByTestId('launch-screen')).toBeTruthy();
     expect(useSessionStore.getState().lastSession?.effort).toBeNull();
     expect(screen.queryByTestId('last-session-carryover')).toBeNull();
+    expect(screen.queryByText(removedHomepageCopyPattern)).toBeNull();
 
     resetStore();
     await hydrateLedgerFromStorage();
@@ -1321,6 +1332,7 @@ describe('Session Complete & Banked payoff', () => {
       effort: 'grind',
       note: 'Heavy but finished',
     });
+    expect(storedAfterDone?.lastSession?.bankedAt).toBeTruthy();
     expect(
       screen.getByText(
         formatProgramWorkoutPill(
@@ -1329,14 +1341,19 @@ describe('Session Complete & Banked payoff', () => {
         )
       )
     ).toBeTruthy();
+    // Stored effort/note/timestamp stay persisted but are not echoed on Launch.
+    expect(useSessionStore.getState().lastSession).toMatchObject({
+      effort: 'grind',
+      note: 'Heavy but finished',
+      bankedAt: storedAfterDone?.lastSession?.bankedAt,
+    });
+    expect(screen.queryByTestId('last-session-carryover')).toBeNull();
+    expect(screen.queryByText(removedHomepageCopyPattern)).toBeNull();
     expect(
-      screen.getByText(ACTIVE_SET_COPY.lastSessionBanked)
-    ).toBeTruthy();
-    expect(
-      screen.getByText(
+      screen.queryByText(
         formatCarryoverSummary('grind', 'Heavy but finished')
       )
-    ).toBeTruthy();
+    ).toBeNull();
     expect(useSessionStore.getState().sessionEffort).toBeNull();
     expect(useSessionStore.getState().sessionNote).toBe('');
 

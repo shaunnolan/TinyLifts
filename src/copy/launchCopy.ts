@@ -30,6 +30,11 @@ export const BATTERY_COPY = {
   },
 } as const;
 
+export const LAUNCH_POLICY = {
+  /** Retired homepage carryover card copy; Screen 1 must not render it. */
+  removedHomepageCopy: ['Last session banked'],
+} as const;
+
 export const LIFT_NAMES_COPY = {
   squat: 'Squat',
   'bench-press': 'Bench Press',

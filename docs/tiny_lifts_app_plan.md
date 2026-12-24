@@ -44,8 +44,8 @@
 * **Stopping Early vs. Switching Modes:** Users who run low on energy mid-session do not need to change battery mode—they use the existing Screen 2 escape hatch (`Bank today & head home`). If at least 1 set has been logged (including warm-up-only), route directly to Screen 5 to bank the session and advance the workout rotation. If 0 sets have been logged, return quietly to Screen 1 without opening Screen 5 or advancing the schedule.
 * **Distinction from Effort Logging:** Subjective effort tagging (`Easy` | `Solid` | `Grind`) happens once at session completion (Screen 5), not per set.
 * **Text Framing:** States are strictly described as `Low Battery`, `Half Battery`, and `Full Battery`. Visual rendering of the battery state indicator is governed entirely by the style guide.
-* **Selection Style (Option A):** Single-select segmented control with no checkmarks; selected state uses mint fill, `1px` emerald border, and bold dark-emerald text. The compact detail strip has no leading checkmark (style guide §5.15).
-* **Compact Detail Copy:** Keep the active detail strip copy compact and single-line for all three states so switching energy levels never wraps or shifts the launch layout.
+* **Selection Style (Option A):** Single-select segmented control with no checkmarks; selected state uses mint fill, `1px` emerald border, and bold dark-emerald text. The battery helper line below the tiles is plain muted text with no checkmark, fill, border, radius, or card box (style guide §5.2, §5.15).
+* **Compact Helper Line:** Render the active battery description as plain muted helper text directly on the app background—no background fill, border, border-radius, or card padding; `13px` regular/medium weight, left-aligned with the header/greeting, `Secondary Ink` (`#56606B` Light / `#94A3B8` Dark), with compact balanced vertical spacing. Keep the copy compact and single-line for all three states so switching energy levels never wraps or shifts the launch layout.
 
 ### C. The First-Set Contract
 * **Rule:** The homepage card, Screen 5 forward bookmark, active Workout Set 1, and the widget's Launch/banked next-action preview all derive from the shared `getFirstSetPreview()` helper (next exercise, planned work weight/reps, configured bar weight, and active Plate Profile). Run the scaled warm-up generator first and use `warmups[0]` when present; otherwise use the planned work set. Label the actual first set `Empty bar` when its weight is at or below the bar, `First warm-up` when a warm-up above the bar exists, or `First work set` when no warm-up exists (e.g. default Commercial 70 kg Squat / 20 kg bar -> `Squat — First warm-up`, `5 reps × 30 kg`). Bar weight and plate profile changes in Settings apply immediately when returning home. The home preview and Screen 5 bookmark always stay on the session's opening lift (Lift 1); later lifts still receive their own generated warm-up ramps inside the workout flow. During an in-progress session, the widget instead tracks the current planned next set (including Lift 2/3's first warm-up or a transition-rest upcoming set).
@@ -177,8 +177,9 @@
    - App branding: `Tiny Lifts`
    - Subtitle: *"Welcome back. Zero pressure today."*
    - Settings entry: `48×48` gear button (`Open settings`) in the top row beside the global sound toggle; opens Root Settings. Shown on Launch only—never on Active Set, Breather, Rest, Station shift, or Screen 5.
+   - No homepage carryover card: do not render a `Last session banked` card, text line, banner, or placeholder between the greeting and Quick prep. The greeting flows directly into `Quick prep (optional) · 0/4` with standard section spacing. Persisted session history, last-session effort/note, and `bankedAt` timestamps remain stored for Screen 5 and the future >14-day re-entry card, which will conditionally slot in below the greeting later.
 2. **The 2-Minute Runway (Optional Prep):**
-   - Optional and collapsed by default beneath the header; never placed above the app title and never gates the first lift.
+   - Optional and collapsed by default directly beneath the greeting (no carryover card or placeholder between); never placed above the app title and never gates the first lift.
    - Expands on demand to four short toggles: `Water` | `Shoes` | `Audio` | `Rack` (showing completion progress from `0/4` to `4/4`).
    - Collapses again when toggled or automatically once all four items are checked.
    - Visual treatment and layout are governed by the style guide.
@@ -187,7 +188,7 @@
      - `Low Battery`: 1 Lift • ~10 min • 1 top set • Go home guilt-free
      - `Half Battery`: 3×5 Reduced • ~30 min • 3 sets • Half fatigue
      - `Full Battery`: 5×5 Standard • ~55 min • Full program
-   - Active detail strip copy stays compact and single-line across all three states: `Low Battery: 1 top work set, guilt-free.` | `Half Battery: Reduced volume, half the fatigue.` | `Full Battery: Full program, standard volume.`
+   - The active battery description is a plain muted helper line directly on the app background below the tiles—no background fill, border, border-radius, or card padding; `13px` regular/medium weight, left-aligned, `Secondary Ink` (`#56606B` Light / `#94A3B8` Dark), with compact balanced spacing above and below. No passive emerald-bordered boxes remain on Screen 1; emerald borders/fills stay reserved for the selected battery tile and other active controls. Copy stays compact and single-line across all three states: `Low Battery: 1 top work set, guilt-free.` | `Half Battery: Reduced volume, half the fatigue.` | `Full Battery: Full program, standard volume.`
    - Sets the starting session scope; do not re-prompt during active sets, rest, or station shifts.
    - Visual rendering of the battery state indicator is governed by the style guide.
 4. **Homepage First-Set Card (shared `getFirstSetPreview()`):**
