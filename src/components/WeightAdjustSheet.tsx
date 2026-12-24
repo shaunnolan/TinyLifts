@@ -30,7 +30,7 @@ import type { EquipmentConfig } from '../settings/settings';
 import { solvePlateLoading, type PlateLoadPlan } from '../solver/plateSolver';
 import { useTheme } from '../theme/ThemeProvider';
 import { fontFamilies } from '../theme/tokens';
-import { BarbellSleeve } from './BarbellSleeve';
+import { BarbellSleeve, BUMPER_PLATE_HEIGHT } from './BarbellSleeve';
 import { EmptyBarSleeve } from './EmptyBarSleeve';
 import { AppText, PrimaryButton } from './ui';
 
@@ -40,7 +40,7 @@ export const WEIGHT_ADJUST_SHEET_RADIUS = 24;
 
 export const WEIGHT_ADJUST_STEPPER_SIZE = {
   row: 44,
-  hero: 52,
+  hero: 56,
 } as const;
 
 export const WEIGHT_ADJUST_SHEET_COLORS = {
@@ -638,32 +638,42 @@ function WeightAdjustSingleSheet(
     >
       <View style={styles.singleContent}>
         <View testID="weight-adjust-stepper" style={styles.heroStepper}>
-          <StepButton
-            direction="decrement"
-            size="hero"
-            testID="weight-adjust-minus"
-            accessibilityLabel={formatDecreaseWeightAccessibilityLabel()}
-            disabled={minusDisabled}
-            onPress={decrease}
-          />
-          <AppText
-            testID="weight-adjust-hero-weight"
-            tabular
-            style={[styles.heroWeight, { color: colors.inkPrimary }]}
+          <View testID="weight-adjust-minus-track" style={styles.heroTrack}>
+            <StepButton
+              direction="decrement"
+              size="hero"
+              testID="weight-adjust-minus"
+              accessibilityLabel={formatDecreaseWeightAccessibilityLabel()}
+              disabled={minusDisabled}
+              onPress={decrease}
+            />
+          </View>
+          <View
+            testID="weight-adjust-readout-track"
+            style={styles.heroReadoutTrack}
           >
-            {formatWeightValueKg(weightKg)}
-          </AppText>
-          <StepButton
-            direction="increment"
-            size="hero"
-            testID="weight-adjust-plus"
-            accessibilityLabel={formatIncreaseWeightAccessibilityLabel()}
-            disabled={plusDisabled}
-            onPress={increase}
-          />
+            <AppText
+              testID="weight-adjust-hero-weight"
+              tabular
+              numberOfLines={1}
+              style={[styles.heroWeight, { color: colors.inkPrimary }]}
+            >
+              {formatWeightValueKg(weightKg)}
+            </AppText>
+          </View>
+          <View testID="weight-adjust-plus-track" style={styles.heroTrack}>
+            <StepButton
+              direction="increment"
+              size="hero"
+              testID="weight-adjust-plus"
+              accessibilityLabel={formatIncreaseWeightAccessibilityLabel()}
+              disabled={plusDisabled}
+              onPress={increase}
+            />
+          </View>
         </View>
 
-        <View style={styles.wasRow}>
+        <View testID="weight-adjust-was-row" style={styles.wasRow}>
           <AppText
             testID="weight-adjust-was"
             tabular
@@ -683,6 +693,7 @@ function WeightAdjustSingleSheet(
                 accessibilityRole="button"
                 accessibilityLabel={formatResetAccessibilityLabel(baselineKg)}
                 cancelable={false}
+                hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
                 onPress={() => setWeightKg(baselineKg)}
                 style={({ pressed }) => [
                   styles.resetButton,
@@ -709,6 +720,11 @@ function WeightAdjustSingleSheet(
               unchangedCount={preview.targetPlates.length}
             />
           )}
+        </View>
+        <View
+          testID="weight-adjust-sleeve-caption-container"
+          style={styles.sleeveCaptionContainer}
+        >
           <AppText
             testID="weight-adjust-sleeve-caption"
             tabular
@@ -871,24 +887,35 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   heroStepper: {
+    width: '100%',
+    height: WEIGHT_ADJUST_STEPPER_SIZE.hero,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 18,
     marginTop: 2,
   },
+  heroTrack: {
+    width: WEIGHT_ADJUST_STEPPER_SIZE.hero,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroReadoutTrack: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   heroWeight: {
-    minWidth: 112,
+    width: '100%',
     textAlign: 'center',
     fontFamily: fontFamilies.bold,
     fontSize: 32,
     lineHeight: 38,
   },
   wasRow: {
+    height: 28,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    flexWrap: 'wrap',
     marginTop: 2,
   },
   wasText: {
@@ -897,9 +924,11 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   resetButton: {
-    minHeight: 44,
+    minHeight: 0,
+    paddingVertical: 0,
+    paddingHorizontal: 0,
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    alignItems: 'center',
     borderWidth: 0,
     backgroundColor: 'transparent',
   },
@@ -911,11 +940,22 @@ const styles = StyleSheet.create({
   },
   sleevePreview: {
     width: '100%',
+    height: BUMPER_PLATE_HEIGHT,
     alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
     marginTop: 4,
   },
-  sleeveCaption: {
+  sleeveCaptionContainer: {
+    width: '100%',
+    minHeight: 36,
     marginTop: 4,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  sleeveCaption: {
+    width: '100%',
+    minHeight: 36,
     textAlign: 'center',
     fontFamily: fontFamilies.medium,
     fontSize: 12.5,

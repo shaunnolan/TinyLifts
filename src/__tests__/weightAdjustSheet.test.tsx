@@ -9,6 +9,7 @@ import {
   WeightAdjustSheet,
   type WeightAdjustSheetProps,
 } from '../components/WeightAdjustSheet';
+import { BUMPER_PLATE_HEIGHT } from '../components/BarbellSleeve';
 import { sentenceCaseLiftName } from '../copy/format';
 import { formatWeightKg } from '../copy/weight';
 import {
@@ -446,12 +447,48 @@ describe('WeightAdjustSheet — single-lift mode', () => {
       expect(
         flattenedStyle(screen.getByTestId('weight-adjust-hero-weight'))
       ).toMatchObject({
+        width: '100%',
+        textAlign: 'center',
         fontFamily: fontFamilies.bold,
         fontVariant: ['tabular-nums'],
+      });
+      expect(
+        flattenedStyle(screen.getByTestId('weight-adjust-stepper'))
+      ).toMatchObject({
+        width: '100%',
+        height: WEIGHT_ADJUST_STEPPER_SIZE.hero,
+        flexDirection: 'row',
+        alignItems: 'center',
+      });
+      for (const trackId of [
+        'weight-adjust-minus-track',
+        'weight-adjust-plus-track',
+      ]) {
+        expect(flattenedStyle(screen.getByTestId(trackId))).toMatchObject({
+          width: WEIGHT_ADJUST_STEPPER_SIZE.hero,
+          alignItems: 'center',
+          justifyContent: 'center',
+        });
+      }
+      expect(
+        flattenedStyle(screen.getByTestId('weight-adjust-readout-track'))
+      ).toMatchObject({
+        flex: 1,
+        minWidth: 0,
+        alignItems: 'center',
+        justifyContent: 'center',
       });
       expect(screen.getByTestId('weight-adjust-was')).toHaveTextContent(
         formatWasWeightLabel(70)
       );
+      const wasRow = screen.getByTestId('weight-adjust-was-row');
+      expect(flattenedStyle(wasRow)).toMatchObject({
+        height: 28,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+      });
+      expect(flattenedStyle(wasRow).flexWrap).toBeUndefined();
       expect(screen.queryByTestId('weight-adjust-reset')).toBeNull();
 
       const minus = screen.getByTestId('weight-adjust-minus');
@@ -477,14 +514,35 @@ describe('WeightAdjustSheet — single-lift mode', () => {
         flattenedStyle(plus).height
       ).toBeGreaterThanOrEqual(48);
 
-      expect(screen.getByTestId('weight-adjust-sleeve-preview')).toBeTruthy();
+      const preview = screen.getByTestId('weight-adjust-sleeve-preview');
+      expect(flattenedStyle(preview)).toMatchObject({
+        width: '100%',
+        height: BUMPER_PLATE_HEIGHT,
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+      });
       expect(screen.getByTestId('weight-adjust-sleeve')).toBeTruthy();
       expect(
         flattenedStyle(screen.getByTestId('weight-adjust-sleeve-caption'))
       ).toMatchObject({
         color: palette.inkSecondary,
         fontSize: 12.5,
+        lineHeight: 18,
+        minHeight: 36,
+        width: '100%',
+        textAlign: 'center',
         fontVariant: ['tabular-nums'],
+      });
+      expect(
+        flattenedStyle(
+          screen.getByTestId('weight-adjust-sleeve-caption-container')
+        )
+      ).toMatchObject({
+        width: '100%',
+        minHeight: 36,
+        alignItems: 'flex-start',
+        justifyContent: 'center',
       });
       expect(screen.getByTestId('weight-adjust-note')).toHaveTextContent(
         WEIGHT_ADJUST_COPY.note
@@ -531,11 +589,23 @@ describe('WeightAdjustSheet — single-lift mode', () => {
     expect(reset.props.accessibilityLabel).toBe(
       formatResetAccessibilityLabel(70)
     );
+    expect(reset.props.hitSlop).toEqual({
+      top: 10,
+      bottom: 10,
+      left: 8,
+      right: 8,
+    });
     expect(flattenedStyle(reset)).toMatchObject({
-      minHeight: 44,
+      minHeight: 0,
+      paddingVertical: 0,
+      paddingHorizontal: 0,
       borderWidth: 0,
       backgroundColor: 'transparent',
     });
+    expect(flattenedStyle(reset).height).toBeUndefined();
+    expect(
+      flattenedStyle(screen.getByTestId('weight-adjust-was-row')).height
+    ).toBe(28);
     const resetText = within(reset).getByText(WEIGHT_ADJUST_COPY.reset);
     expect(flattenedStyle(resetText)).toMatchObject({
       color: WEIGHT_ADJUST_SHEET_COLORS.light.resetInk,
@@ -547,6 +617,54 @@ describe('WeightAdjustSheet — single-lift mode', () => {
       formatWeightValueKg(70)
     );
     expect(screen.queryByTestId('weight-adjust-reset')).toBeNull();
+  });
+
+  it('keeps stepper, reset row, sleeve frame, and caption geometry fixed across value and empty-bar changes', async () => {
+    const { screen } = await renderSingleSheet({
+      initialWeightKg: 22.5,
+      baselineKg: 22.5,
+    });
+    const snapshot = () => ({
+      stepper: flattenedStyle(screen.getByTestId('weight-adjust-stepper')),
+      minusTrack: flattenedStyle(
+        screen.getByTestId('weight-adjust-minus-track')
+      ),
+      plusTrack: flattenedStyle(screen.getByTestId('weight-adjust-plus-track')),
+      readoutTrack: flattenedStyle(
+        screen.getByTestId('weight-adjust-readout-track')
+      ),
+      heroWeight: flattenedStyle(
+        screen.getByTestId('weight-adjust-hero-weight')
+      ),
+      wasRow: flattenedStyle(screen.getByTestId('weight-adjust-was-row')),
+      preview: flattenedStyle(
+        screen.getByTestId('weight-adjust-sleeve-preview')
+      ),
+      captionContainer: flattenedStyle(
+        screen.getByTestId('weight-adjust-sleeve-caption-container')
+      ),
+      caption: flattenedStyle(
+        screen.getByTestId('weight-adjust-sleeve-caption')
+      ),
+    });
+    const before = snapshot();
+
+    await fireEvent.press(screen.getByTestId('weight-adjust-minus'));
+    expect(screen.getByTestId('weight-adjust-hero-weight')).toHaveTextContent(
+      formatWeightValueKg(20)
+    );
+    expect(screen.getByTestId('weight-adjust-reset')).toBeTruthy();
+    expect(
+      screen.getByTestId('weight-adjust-sleeve-caption')
+    ).toHaveTextContent(WEIGHT_ADJUST_COPY.emptyBar);
+    expect(snapshot()).toEqual(before);
+
+    await fireEvent.press(screen.getByTestId('weight-adjust-plus'));
+    expect(screen.getByTestId('weight-adjust-hero-weight')).toHaveTextContent(
+      formatWeightValueKg(22.5)
+    );
+    expect(screen.queryByTestId('weight-adjust-reset')).toBeNull();
+    expect(snapshot()).toEqual(before);
   });
 
   it.each(['light', 'dark'] as const)(
