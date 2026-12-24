@@ -5,6 +5,7 @@ import {
   formatWeightKgLabel,
   sentenceCaseLiftName,
 } from '../copy/format';
+import { FIRST_SET_LABELS } from '../copy/activeSetCopy';
 import {
   CARRYOVER_COPY,
   EFFORT_COPY,
@@ -411,13 +412,16 @@ describe('Lifetime ledger math', () => {
     expect(buildNextUp('stronglifts-5x5', 'A')).toMatchObject({
       workoutId: 'B',
       liftName: 'Squat',
-      weightKg: 20,
+      weightKg: 30,
       reps: 5,
+      firstSetLabel: FIRST_SET_LABELS.firstWarmup,
+      weightLabel: '(5 × 30 kg)',
       label: formatNextUpLabel({
         workoutId: 'B',
         liftName: 'Squat',
         reps: 5,
-        weightKg: 20,
+        weightKg: 30,
+        firstSetLabel: FIRST_SET_LABELS.firstWarmup,
       }),
     });
     expect(buildNextUp('stronglifts-5x5', 'B')).toMatchObject({
@@ -427,7 +431,8 @@ describe('Lifetime ledger math', () => {
         workoutId: 'A',
         liftName: 'Squat',
         reps: 5,
-        weightKg: 20,
+        weightKg: 30,
+        firstSetLabel: FIRST_SET_LABELS.firstWarmup,
       }),
     });
     expect(buildNextUp('starting-strength', 'A')).toMatchObject({
@@ -437,7 +442,8 @@ describe('Lifetime ledger math', () => {
         workoutId: 'B',
         liftName: 'Squat',
         reps: 5,
-        weightKg: 20,
+        weightKg: 30,
+        firstSetLabel: FIRST_SET_LABELS.firstWarmup,
       }),
     });
   });
@@ -480,12 +486,13 @@ describe('Localized number and compact bridge formatting', () => {
       workoutId: 'B',
       liftName: 'Squat',
       reps,
-      weightKg: 20,
+      weightKg: 30,
+      firstSetLabel: FIRST_SET_LABELS.firstWarmup,
     });
     expect(label).toContain('Workout B');
     expect(label).toContain('Squat');
-    expect(label).toContain(`(${reps} × ${formatWeightKg(20)} kg)`);
-    expect(label).toContain('— Empty bar');
+    expect(label).toContain(`(${reps} × ${formatWeightKg(30)} kg)`);
+    expect(label).toContain(`— ${FIRST_SET_LABELS.firstWarmup}`);
     expect(label).not.toContain('reps');
     expect(label.match(/•/g)).toHaveLength(1);
     expect(buildNextUp('stronglifts-5x5', 'A').label).toBe(label);

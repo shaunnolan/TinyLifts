@@ -3,6 +3,6 @@
   "description": "Shows your next tiny action and a Start button.",
   "brand": "TINY LIFTS",
   "startLabel": "Start",
-  "defaultNextLabel": "Next: Squat — Empty Bar (5 reps × 20 kg)",
+  "defaultNextLabel": "Next: Squat — 30 kg (5 reps)",
   "startUrl": "tinylifts://session/start?source=widget"
 }

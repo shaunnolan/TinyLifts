@@ -15,7 +15,7 @@
 
 ### The Four Pillars
 1. **Progressive Disclosure:** Show only the very next physical action (one set, one loading step). Hide the horizon. Never display total workout duration, future exercises, or full upcoming set lists during active lifting.
-2. **The "Empty Bar" Contract:** Reduce the initiation threshold to the lowest imaginable effort. Get the user under their bar for 1 empty-bar set (default 20 kg; follows the configured bar weight). Give explicit, guilt-free permission to stop and bank the session immediately after that first set.
+2. **The First-Set Contract:** Reduce the initiation threshold to the lowest imaginable effort. The homepage card shows the actual first logged set from the shared first-set preview (a warm-up, the empty bar, or a work set; default Commercial 70 kg Squat / 20 kg bar starts at 30 kg × 5), plus an optional uncounted empty-bar primer cue inside the active workout when appropriate. Give explicit, guilt-free permission to stop and bank the session immediately after that first set.
 3. **Zero-Math Delta Loading:** Offload plate arithmetic entirely. State only what to add or remove per side using a Last-In, First-Out (LIFO) stack based on the user's available gym inventory.
 4. **Elastic Consistency:** No rigid streaks, point economies, rolling consistency bars, or overdue penalties. Consistency is treated as a gentle, rolling participation rhythm—always welcoming the user back without friction or shame.
 
@@ -47,9 +47,9 @@
 * **Selection Style (Option A):** Single-select segmented control with no checkmarks; selected state uses mint fill, `1px` emerald border, and bold dark-emerald text. The compact detail strip has no leading checkmark (style guide §5.15).
 * **Compact Detail Copy:** Keep the active detail strip copy compact and single-line for all three states so switching energy levels never wraps or shifts the launch layout.
 
-### C. The Empty Bar Contract
-* **Rule:** The default first move of every session is **Squat — Empty bar (5 reps × {fmtKg(barWeightKg)} kg)**. The empty bar weight follows the configured bar weight (default `20 kg`); presets (`15`, `10 kg`) and custom weights replace `20 kg` everywhere in the session.
-* **Psychological Permission:** Prominent, reassuring messaging: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
+### C. The First-Set Contract
+* **Rule:** The homepage card, Screen 5 forward bookmark, widget, and active Workout Set 1 all derive from the shared `getFirstSetPreview()` helper (next exercise, planned work weight/reps, configured bar weight, and active Plate Profile). Run the scaled warm-up generator first and use `warmups[0]` when present; otherwise use the planned work set. Label the actual first set `Empty bar` when its weight is at or below the bar, `First warm-up` when a warm-up above the bar exists, or `First work set` when no warm-up exists (e.g. default Commercial 70 kg Squat / 20 kg bar -> `Squat — First warm-up`, `5 reps × 30 kg`). Bar weight and plate profile changes in Settings apply immediately when returning home.
+* **Psychological Permission:** Prominent, reassuring messaging: *"Hit just this first set. If you choose to stop right after, you bank the workout. No guilt."* Do not add an empty-bar primer note or footnote on the homepage; the optional cue lives strictly inside the active workout screen above Set 1.
 
 ### D. Zero-Math Delta Loading (LIFO Stack)
 * **Inventory Registration:** Saved locally from Settings (`Equipment & plates`): bar weight preset/custom and environment inventory (Commercial gym ticked sizes with unlimited pairs, or Home rack pair counts with a live max load). There is no setup wall—defaults are ready to lift immediately.
@@ -136,7 +136,7 @@
 * **Mechanism:** Offer a single, strictly capped **"Safe Bonus"** toggle: A 3-minute single exercise (e.g., 1 set of bicep curls or 1-min hang) with gentle boundary messaging: *"You killed it today. Saving that extra 10% of energy is how you protect next session."* The toggle uses Option A selected styling (`selectionFill`, `1px` `selectionBorder`, bold `selectionInk`) with no checkbox or checkmark; enabling it shows the quiet active note `1 bonus active • 3 min cap`.
 
 ### J. Object Permanence & Anchor Triggers
-* **Android Widget:** Displays only the very next tiny action: `Next: Squat — Empty Bar (5 reps × {fmtKg(barWeightKg)} kg)` (default `20 kg`; weighted next actions use `Next: Squat — 70 kg (5 reps)`) with a direct tap-to-start trigger. Widget snapshots read the active bar weight, plate inventory, and upcoming set.
+* **Android Widget:** Displays only the very next tiny action from the shared first-set preview: `Next: Squat — 30 kg (5 reps)` for the default Commercial 70 kg / 20 kg bar first warm-up, `Next: Squat — Empty Bar (5 reps × {fmtKg(barWeightKg)} kg)` when Set 1 is the empty bar, or weighted actions such as `Next: Squat — 70 kg (5 reps)` with a direct tap-to-start trigger. Widget snapshots read the active bar weight, plate inventory, planned lift weights, and upcoming set.
 * **Transition Anchors:** Prompt reminders tied to real-world routines (*"Heading home?"*, *"Sneakers on?"*) rather than rigid calendar alarms.
 * **Zero-Guilt Notifications:** If untouched for days, avoid "You missed your workout." Instead: *"The bar is right where you left it. Just do 5 empty-bar reps today?"*
 
@@ -184,14 +184,19 @@
    - Active detail strip copy stays compact and single-line across all three states: `Low Battery: 1 top work set, guilt-free.` | `Half Battery: Reduced volume, half the fatigue.` | `Full Battery: Full program, standard volume.`
    - Sets the starting session scope; do not re-prompt during active sets, rest, or station shifts.
    - Visual rendering of the battery state indicator is governed by the style guide.
-4. **The Empty Bar Contract:**
-   - Title: `Squat — Empty bar`
-   - Target: `5 reps × {fmtKg(barWeightKg)} kg` (Set 1; default `20 kg`, follows configured bar weight)
-   - Graphic: Empty Olympic barbell reference (no caption beneath the graphic; visual rendering governed by the style guide).
-   - Reassurance: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
+4. **Homepage First-Set Card (shared `getFirstSetPreview()`):**
+   - Header: `{exerciseName} — {firstSetLabel}` where the label comes from the actual first logged set: `Empty bar`, `First warm-up`, or `First work set`.
+     - 70 kg Squat / 7 kg bar -> `Squat — First warm-up`, `5 reps × 27 kg` (loaded sleeve showing 10 kg per side).
+     - 30 kg OHP / 20 kg bar -> `Overhead press — Empty bar`, `5 reps × 20 kg` (bare sleeve).
+     - 20 kg Squat / 20 kg bar -> `Squat — Empty bar`, `5 reps × 20 kg` (bare sleeve; 0 warm-up sets after Start).
+     - 100 kg Deadlift / 20 kg bar -> `Deadlift — First warm-up`, `5 reps × 40 kg` (loaded sleeve showing 10 kg per side).
+     - 22.5 kg work / 20 kg bar with no warm-up loadable below work weight -> `Squat — First work set`, `5 reps × 22.5 kg` (loaded sleeve).
+   - Hero metric: `{reps} {reps === 1 ? 'rep' : 'reps'} × {fmtKg(weightKg)} kg` (`fmtKg` strips trailing `.0`).
+   - Graphic: Reuse the active barbell sleeve renderer fed by `platesPerSide` from the same Plate Profile loader (preferring `>= 2.5 kg` plates for warm-ups), matching the displayed weight and using a bare sleeve when weight equals the bar; keep existing IWF plate colors and flat styling in both themes (no caption beneath the graphic).
+   - Reassurance: *"Hit just this first set. If you choose to stop right after, you bank the workout. No guilt."* No empty-bar primer note or footnote on the homepage.
    - Equipment metadata: none. Rack-pin, hook, and catch-arm setup notes are intentionally omitted from Launch (and everywhere else); do not add them back. Neutral setup guidance appears only in Station shift (§2.G).
 5. **Actions:**
-   - Primary: `Start empty bar`
+   - Primary: `Start first set` across all states
    - Secondary: `View full overview`
    - Context footer: `Squat first • Bench next • Row last`
 
@@ -315,7 +320,7 @@
    - **50/50 two-column stat split** separated by a vertical divider, with each column's value and label centered within its column—no prose sentences and no concatenated `Lifetime · N sessions` label: left `{lifetimeVolume.toLocaleString()} kg` above `Total volume`; right `{totalSessions.toLocaleString()}` above `Session` / `Sessions` (singular/pluralized).
 6. **The Forward Momentum Bridge:**
    - Always advance the scheduled workout rotation once a session is banked (including warm-up-only and partial Low Battery sessions), e.g., `Workout A` → `Workout B` → `Workout A`.
-   - Separate compact single-line card (small muted bookmark icon vertically centered with the first text line): `Next up: Workout B • Squat — Empty bar (5 × {fmtKg(barWeightKg)} kg)` with subtext `Your spot is saved.` Default bar `20 kg` renders `(5 × 20 kg)`. Keep the compact `{reps} × {barWeight} kg` form on one line with no wrap or orphaned weight at `360px`. Include the upcoming workout label alongside its first lift so repeating a shared lift (like Squat) clearly signals progression.
+   - Separate compact single-line card (small muted bookmark icon vertically centered with the first text line): use the shared `getFirstSetPreview()` for the next scheduled workout's opening lift: `Next up: {nextWorkout} • {nextLift} — {bookmarkLabel} ({reps} × {fmtKg(weightKg)} kg)`, where `bookmarkLabel` matches `Empty bar`, `First warm-up`, or `First work set` (or drops `First ` to `Warm-up` if needed on narrow screens). Default Commercial 70 kg / 20 kg bar renders `Next up: Workout B • Squat — First warm-up (5 × 30 kg)`; keep subtext `Your spot is saved.`. Wrap `({reps} × {fmtKg(weightKg)} kg)` in a non-wrapping nested text segment so `27 kg)` never splits or orphans onto its own line, and keep the card compact for long lift names (e.g. `Workout B • Overhead press`) at `360px` and `390px`. Include the upcoming workout label alongside its first lift so repeating a shared lift (like Squat) clearly signals progression.
 7. **Optional 2-Tap Logging (Reflection):**
    - Effort question: `How did it feel today?` with three options: `Easy` | `Solid` | `Grind` (no pre-selection, no checkmarks).
    - Single-select chips use Option A styling: unselected = `Card Background`, `1px` `Border / Separator`, `Secondary Ink`; selected = `selectionFill` (`#ECFDF5` / `#0D2820`), `1px` `selectionBorder` (`#10B981`), bold `selectionInk` (`#047857` / `#34D399`), exposed via accessibility selected state.
@@ -364,7 +369,7 @@
 * **Above max / unavailable load:** If the exact target cannot be loaded—including above Home rack max load—the solver loads the nearest achievable load (ties prefer lower total, fewer plates, and heaviest plates inside) and displays `Loading {achieved} kg instead of {requested} kg (nearest available)` without mutating stored lift history or planned weights. The active headline keeps the planned target while the sleeve/load instruction uses the achieved load.
 
 ### Dynamic Bar Weight Wiring
-* The configured bar weight and derived equipment profile flow through: warm-up generation/counts, plate-loading solver/barbell sleeve, active-set displays, Launch empty-bar card, rest/breather delta previews and rounding notes, station shift plans/next-lift summaries, Screen 5 next-up bookmark (`Empty bar (5 × {fmtKg(barWeightKg)} kg)`), Android widget snapshot (`Next: Squat — Empty Bar (5 reps × {fmtKg(barWeightKg)} kg)` or weighted label), and the deload floor (clamped at configured bar weight). No hardcoded 20 kg bar assumptions remain.
+* The configured bar weight and derived equipment profile flow through: warm-up generation/counts, plate-loading solver/barbell sleeve, active-set displays, homepage first-set card, rest/breather delta previews and rounding notes, station shift plans/next-lift summaries, Screen 5 next-up bookmark (first-set preview label + reps × weight), Android widget snapshot (first-set preview weighted or empty-bar label), and the deload floor (clamped at configured bar weight). No hardcoded 20 kg bar assumptions remain.
 
 ### Loading Order (LIFO)
 * Plates stack from heaviest inside to lightest outside.
@@ -378,6 +383,7 @@
   - Round the *added plate weight* (not total bar weight) to 5 kg increments (2.5 kg per side), computing in grams or with a small epsilon so decimal bar/work weights do not drift: `raw = workWeightKg × pct`, `added = max(0, raw − barWeightKg)`, `roundedAdded = roundHalfUp(added / 5) × 5`, `target = barWeightKg + roundedAdded`. Custom bars such as 7 kg therefore produce `27, 37, 47, 62` for a 70 kg lift.
   - Filter out any set where `target >= workWeightKg`, then deduplicate identical weights keeping the earlier, higher-rep entry.
   - **Plate-lazy Plate Profile snapping:** reuse the solver/inventory loader so every warm-up weight is loadable in the active environment (Commercial unlimited pairs or Home rack capped pairs). First pass: nearest loadable weight using only plates `>= 2.5 kg` within `[barWeightKg, workWeightKg)`, tie-breaking downward so warm-ups stay lighter. Fallback: if no usable non-fractional plate can produce a non-bar target, allow `1.25 kg` / `0.5 kg` plates within the same range; if still nothing fits below the working weight, fall back to `barWeightKg`. Re-run deduplication after snapping so collapsed steps keep the earlier, higher-rep entry. Never recommend an unavailable plate or exceed Home rack pair limits.
+  - When the snapped ramp collapses to only the bar and the planned work weight is exactly loadable from the active profile, return `[]` so the first logged set is `First work set` (e.g. 22.5 kg work / 20 kg bar with no warm-up loadable below work weight). Otherwise keep the bar warm-up fallback.
   - Never pass battery level into the warm-up generator and never filter/truncate warm-ups by battery. Verified outputs with standard `>= 2.5 kg` plates: `20/20 -> []`; `30 -> 20×5, 25×2`; `40 -> 20×5, 30×3, 35×2`; `60 -> 25×5, 35×5, 40×3, 50×2`; `70 -> 30×5, 40×5, 50×3, 60×2`; `100 -> 40×5, 55×5, 70×3, 85×2`; `70` with `7 kg` bar -> `27×5, 37×5, 47×3, 62×2`.
   - **Optional uncounted empty-bar cue:** shown on the first warm-up set only when `warmups.length > 0`, `warmups[0].weightKg >= barWeightKg + 10`, and the exercise is not Deadlift (id/slug or case-insensitive name). Exact copy: `Optional: 5–10 reps with the empty bar ({fmtKg(barWeightKg)} kg).` It is never logged, counted, or included in Screen 5 volume.
 * **Work Set Progression:** Anchor to standard, clean plate setups.

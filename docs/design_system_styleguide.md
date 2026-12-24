@@ -29,7 +29,7 @@ Chosen for its warm, humanist-geometric curves, approachable posture, and high r
 | `display-1` | 44px | 800 (ExtraBold) | 1.1 | -0.02em | Primary oversized numeric or target displays (`5 reps × 70 kg`) |
 | `display-timer` | 44px | 700 (Bold) | 1.1 | 0.00em | Rest timer countdown display (`02:14`) |
 | `h1` | 28px | 800 (ExtraBold) | 1.2 | -0.01em | Screen titles, app wordmark (`TINY LIFTS`) |
-| `h2` | 20px | 700 (Bold) | 1.3 | -0.01em | Section headers, primary card titles (`Squat — Empty bar`) |
+| `h2` | 20px | 700 (Bold) | 1.3 | -0.01em | Section headers, primary card titles (`Squat — First warm-up`) |
 | `body-lg` | 16px | 600 (Semibold) | 1.4 | normal | Primary CTA labels, prominent card text |
 | `body-md` | 14px | 400 (Regular) | 1.4 | normal | Standard copy, descriptions, secondary notes |
 | `body-sm` | 12px | 500 (Medium) | 1.4 | +0.01em | Status pills, metadata, secondary labels |
@@ -127,12 +127,15 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
   * `Half Battery: Reduced volume, half the fatigue.`
   * `Full Battery: Full program, standard volume.`
 
-### 5.3. The Empty Bar Contract Card
+### 5.3. Homepage First-Set Card
 * **Layout:** Centered or prominent card in the primary viewport on launch.
-* **Target:** `5 reps × {fmtKg(barWeightKg)} kg` (default `20 kg`); follows the configured bar weight from Settings rather than a hardcoded 20 kg.
-* **Graphic:** Proportional vector illustration of the right half of an empty Olympic barbell—flat left shaft fading out, shoulder flange, and bare open loadable sleeve on the right, with no collar—using the shared geometry and steel shading defined in §8.1–§8.4. Omit any caption beneath the graphic (the card header and target already state `Empty bar` and the bar weight).
-* **Reassurance Box:** Styled inside a warm container with soft border, using `body-md` italic/regular: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
-* **Equipment Metadata:** None. Rack-pin, hook, and catch-arm setup notes are intentionally omitted from the launch screen and the rest of the app; do not add them back. The card shows only the lift title, dynamic bar-weight target, barbell graphic, and reassurance copy.
+* **Shared First-Set Preview:** Populate from `getFirstSetPreview()` using the next exercise, its planned work weight/reps, the configured bar weight, and the active Plate Profile so the homepage card, Screen 5 bookmark, widget, and active Workout Set 1 can never drift out of sync. Run the scaled warm-up generator first: if warm-ups exist use `warmups[0]` (`weightKg`, `reps`), otherwise use the planned loadable work set.
+* **Header:** `{exerciseName} — {firstSetLabel}`, where `firstSetLabel` is `Empty bar` when the first set weight is at or below the bar, `First warm-up` when a warm-up set exists above the bar, or `First work set` when no warm-up exists. Examples: `Squat — First warm-up` (70 kg Squat / 7 kg bar), `Overhead press — Empty bar` (30 kg OHP / 20 kg bar), `Squat — Empty bar` (20 kg Squat / 20 kg bar), `Deadlift — First warm-up` (100 kg Deadlift / 20 kg bar), and `Squat — First work set` (22.5 kg work / 20 kg bar with no warm-up loadable below work weight).
+* **Hero Metric:** `{reps} {reps === 1 ? 'rep' : 'reps'} × {fmtKg(weightKg)} kg` (e.g. `5 reps × 27 kg`); `fmtKg` strips trailing `.0`.
+* **Graphic:** Reuse the shared active barbell sleeve renderer (§8) fed by `platesPerSide` from the same Plate Profile loader (preferring `>= 2.5 kg` plates when it is a warm-up set) so drawn plates match the displayed weight—e.g. `10 kg` per side for `27 kg` on a `7 kg` bar—and use a bare sleeve when the weight equals the bar. Keep existing IWF-standard plate colors and clean flat styling in both Light and Dark themes; no caption beneath the graphic.
+* **Caption:** Styled inside a warm container with soft border, using `body-md` italic/regular: *"Hit just this first set. If you choose to stop right after, you bank the workout. No guilt."* Do **not** add an empty-bar primer note or footnote on the homepage; that cue lives strictly inside the active workout screen above Set 1.
+* **Primary CTA:** `Start first set` across all states (warm-up, empty bar, or work set).
+* **Equipment Metadata:** None. Rack-pin, hook, and catch-arm setup notes are intentionally omitted from the launch screen and the rest of the app; do not add them back. The card shows only the lift title, first-set metric, matching sleeve graphic, and reassurance copy.
 
 ### 5.4. Zero-math delta loading & barbell sleeve diagram
 * **LIFO Sleeve Component:**
@@ -233,7 +236,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
   * **Strict Additive Rule:** Never render streaks, overdue days, missed workouts, or calendar grids.
 * **Subtle Payoff Motion:** Gentle card settle/slide-in (`~320ms`, `easeOutExpo`) echoing a deposit slotting into place; no confetti or particle bursts.
 * **Forward Momentum Bridge (Compact Single-Line):** Separate compact quiet neutral card (`#F8FAFC` light / `#1B232C` dark fill, `1px` `#DDE3E8` / `#26303B` border, `8px` radius, `10px 12px` padding) with a small muted bookmark icon on the left, vertically centered to Line 1—no nested sub-cards or carried-forward effort boxes:
-  * Line 1 (`13px` semibold, `Primary Ink`, single line, no wrap or orphaned weight at `360px`; shrink-to-fit allowed): `Next up: Workout B • Squat — Empty bar (5 × {fmtKg(barWeightKg)} kg)` (compact `{reps} × {barWeight} kg` form; default bar `20 kg` renders `(5 × 20 kg)`).
+  * Line 1 (`13px` semibold, `Primary Ink`, single line, no wrap or orphaned weight at `360px`; shrink-to-fit allowed): `Next up: Workout B • Squat — First warm-up (5 × 30 kg)` for the default Commercial 70 kg / 20 kg bar setup. Build it with `getFirstSetPreview()` for the next scheduled workout's opening lift: `Next up: {nextWorkout} • {nextLift} — {bookmarkLabel} ({reps} × {fmtKg(weightKg)} kg)`, where `bookmarkLabel` is `Empty bar`, `First warm-up`, or `First work set` (a narrow-screen fallback may shorten `First warm-up` to `Warm-up`). Wrap the `({reps} × {fmtKg(weightKg)} kg)` segment in a non-wrapping nested text segment so `27 kg)` never splits or orphans at `360px`, and keep the card compact for long lift names such as `Overhead press` on `Workout B` at `360px` and `390px`.
   * Line 2 (`11px`, `#56606B` / `Secondary Ink`): `Your spot is saved.`
 * **Reflection Section (Optional 2-Tap Logging):**
   * Label (`body-md` semibold, `Primary Ink`, sentence case): `How did it feel today?` *(no "Last time" or prior-session effort reference on this screen)*.
@@ -259,7 +262,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### 5.12. Android Home Screen Widget (Object Permanence)
 * **Visual Styling:** Compact 2x2 or 4x1 card matching system design.
-* **Content:** App brand `TINY LIFTS`, immediate next physical action: `Next: Squat — Empty Bar (5 reps × {fmtKg(barWeightKg)} kg)` (default `20 kg`; follows the configured bar weight; weighted next actions read `Next: Squat — 70 kg (5 reps)`), and a single large action button: `Start`.
+* **Content:** App brand `TINY LIFTS`, immediate next physical action from the shared first-set preview: `Next: Squat — 30 kg (5 reps)` for a default Commercial 70 kg / 20 kg bar first warm-up, `Next: Squat — Empty Bar (5 reps × {fmtKg(barWeightKg)} kg)` when Set 1 is the empty bar, or `Next: Squat — 70 kg (5 reps)` for a loaded next action, plus a single large action button: `Start`.
 
 ### 5.13. Settings (Root, Screen A)
 * **Entry & Navigation:** A `48×48` gear button (`⚙`, accessibility label `Open settings`) sits in the Launch header top row beside the global sound toggle; it opens Settings. The Settings entry appears on Launch only, never on Active Set, Breather, Rest, or Station shift. The top bar has a flat left-facing back chevron button (`48×48`, accessibility label `Go back`) returning to Launch, with the `Settings` headline (`h1`) directly below it.
@@ -357,7 +360,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ## 8. Barbell & weight-plate rendering spec
 
-Single visual specification shared by **Screen 1** (empty bar contract, §5.3) and **Screens 2–4** (loaded sleeve & delta states, §5.4).
+Single visual specification shared by **Screen 1** (homepage first-set sleeve, §5.3) and **Screens 2–4** (loaded sleeve & delta states, §5.4).
 
 ### 8.1. Coordinate system & fixed scale
 * **Canvas:** Proportional SVG `viewBox="0 0 320 120"`, vertical centerline `cy = 60`, `preserveAspectRatio="xMidYMid meet"`.

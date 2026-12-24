@@ -642,24 +642,25 @@ describe('Equipment math', () => {
       undefined,
       7
     );
-    expect(next.weightKg).toBe(7);
+    expect(next.weightKg).toBe(27);
     expect(next.label).toBe(
       formatNextUpLabel({
         workoutId: next.workoutId,
         liftName: next.liftName,
         reps: next.reps,
-        weightKg: 7,
+        weightKg: next.weightKg,
+        firstSetLabel: next.firstSetLabel,
       })
     );
-    expect(next.label).toContain('Empty bar (5 × 7 kg)');
-    expect(buildNextUp('stronglifts-5x5', 'A').weightKg).toBe(20);
+    expect(next.label).toContain('First warm-up (5 × 27 kg)');
+    expect(buildNextUp('stronglifts-5x5', 'A').weightKg).toBe(30);
     expect(
       buildNextUp('stronglifts-5x5', 'A', undefined, undefined, Number.NaN)
         .weightKg
-    ).toBe(20);
+    ).toBe(30);
     expect(
       buildNextUp('stronglifts-5x5', 'A', undefined, undefined, 0).weightKg
-    ).toBe(20);
+    ).toBe(30);
   });
 
   it('uses widget equipmentConfig for launch and active labels and keeps legacy default 20 kg', () => {
@@ -678,13 +679,13 @@ describe('Equipment math', () => {
     };
     expect(
       buildWidgetSnapshot({ ...base, equipmentConfig }).nextLabel
-    ).toBe(formatWidgetNextAction('Squat', 5, 7, true));
+    ).toBe(formatWidgetNextAction('Squat', 5, 27));
     expect(
       buildWidgetSnapshot({ ...base, phase: 'active', equipmentConfig })
         .nextLabel
     ).toBe(formatWidgetNextAction('Squat', 5, 27));
     expect(buildWidgetSnapshot(base).nextLabel).toBe(
-      'Next: Squat — Empty Bar (5 reps × 20 kg)'
+      'Next: Squat — 30 kg (5 reps)'
     );
   });
 

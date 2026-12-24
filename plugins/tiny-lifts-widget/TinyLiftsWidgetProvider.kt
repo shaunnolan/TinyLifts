@@ -13,7 +13,7 @@ import android.widget.RemoteViews
 /**
  * Compact 2x2 / 4x1 home-screen widget showing only the next tiny action.
  * Reads values synced by the local TinyLiftsWidget module, falling back to the
- * Empty Bar Contract default so a freshly added widget is immediately useful.
+ * first-set default so a freshly added widget is immediately useful.
  */
 class TinyLiftsWidgetProvider : AppWidgetProvider() {
   override fun onUpdate(

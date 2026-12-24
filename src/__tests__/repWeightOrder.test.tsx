@@ -61,8 +61,8 @@ describe('Rep × weight ordering', () => {
   it('uses reps × weight on the launch card and active set display', async () => {
     const screen = await renderScreen();
 
-    expect(screen.getByText(formatRepsWeight(5, 20))).toBeTruthy();
-    expect(screen.queryByText(/20 kg × 5/)).toBeNull();
+    expect(screen.getByText(formatRepsWeight(5, 30))).toBeTruthy();
+    expect(screen.queryByText(/30 kg × 5/)).toBeNull();
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
 

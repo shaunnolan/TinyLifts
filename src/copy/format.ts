@@ -1,3 +1,4 @@
+import { FIRST_SET_LABELS } from './activeSetCopy';
 import { formatWeightKg } from './weight';
 
 export type SetRole = 'warmup' | 'work';
@@ -120,7 +121,9 @@ export function formatActiveSetPill(
 }
 
 export function formatRepsWeight(reps: number, weightKg: number): string {
-  return `${reps} reps × ${formatWeightKg(weightKg)} kg`;
+  return `${reps} ${reps === 1 ? 'rep' : 'reps'} × ${formatWeightKg(
+    weightKg
+  )} kg`;
 }
 
 export const formatSetPrescription = formatRepsWeight;
@@ -134,7 +137,14 @@ export function formatSetTargetLine(reps: number, isEmptyBar = false): string {
 export const formatTargetLine = formatSetTargetLine;
 
 export function formatEmptyBarCardTitle(liftName: string): string {
-  return `${liftName} — Empty bar`;
+  return formatFirstSetCardTitle(liftName, FIRST_SET_LABELS.emptyBar);
+}
+
+export function formatFirstSetCardTitle(
+  liftName: string,
+  firstSetLabel: string
+): string {
+  return `${liftName} — ${firstSetLabel}`;
 }
 
 export function formatOptionalEmptyBarPrimerCue(barWeightKg: number): string {
@@ -224,10 +234,26 @@ export function formatNextUpLabel(input: {
   liftName: string;
   reps: number;
   weightKg: number;
+  firstSetLabel?: string;
+}): string {
+  return `${formatNextUpPrefix(input)}${formatNextUpWeight(
+    input.reps,
+    input.weightKg
+  )}`;
+}
+
+export function formatNextUpPrefix(input: {
+  workoutId: string;
+  liftName: string;
+  firstSetLabel?: string;
 }): string {
   return `Next up: Workout ${input.workoutId} • ${
     input.liftName
-  } — Empty bar (${input.reps} × ${formatWeightKg(input.weightKg)} kg)`;
+  } — ${input.firstSetLabel ?? FIRST_SET_LABELS.emptyBar} `;
+}
+
+export function formatNextUpWeight(reps: number, weightKg: number): string {
+  return `(${reps} × ${formatWeightKg(weightKg)} kg)`;
 }
 
 export function formatSessionCount(count: number): string {

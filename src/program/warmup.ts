@@ -202,7 +202,27 @@ export function generateWarmupRamp(
   if (template.length === 0) {
     return [];
   }
-  return snapRampToInventory(template, workingWeight, barWeightKg, options);
+  const snapped = snapRampToInventory(
+    template,
+    workingWeight,
+    barWeightKg,
+    options
+  );
+  if (
+    snapped.length > 0 &&
+    snapped.every((step) => step.weightKg <= barWeightKg + EPSILON)
+  ) {
+    const exactWorkWeight = findNearestLoadableWeightKg({
+      targetWeightKg: workingWeight,
+      barWeightKg,
+      availablePlatesKg: options.availablePlatesKg,
+      platePairLimits: options.platePairLimits,
+    });
+    if (Math.abs(exactWorkWeight - workingWeight) <= EPSILON) {
+      return [];
+    }
+  }
+  return snapped;
 }
 
 export function generateWarmupSets(

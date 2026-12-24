@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
+import { ACTIVE_SET_COPY, FIRST_SET_LABELS } from '../copy/activeSetCopy';
 import {
   COMPACT_PLATE_HEIGHT,
   COMPACT_PLATE_WIDTH,
@@ -16,8 +17,8 @@ import {
   formatActiveSetPill,
   formatAddPerSide,
   formatBreatherTargetLine,
-  formatEmptyBarCardTitle,
   formatEmptyBarSleeveAccessibilityLabel,
+  formatFirstSetCardTitle,
   formatNextUpLabel,
   formatRepsWeight,
   formatRoundedWeightNote,
@@ -265,11 +266,20 @@ describe('Bar weight and plate profile flow', () => {
       getByLabelText(SETTINGS_OPEN_ACCESSIBILITY_LABEL)
     ).toBeTruthy();
     expect(getByTestId('cue-mode-toggle')).toBeTruthy();
-    expect(getByText(formatEmptyBarCardTitle(LIFT_NAMES.squat))).toBeTruthy();
-    expect(getByText(formatRepsWeight(5, 7))).toBeTruthy();
     expect(
-      getByTestId('barbell-svg').props.accessibilityLabel
-    ).toBe(formatEmptyBarSleeveAccessibilityLabel(7));
+      getByText(
+        formatFirstSetCardTitle(LIFT_NAMES.squat, FIRST_SET_LABELS.firstWarmup)
+      )
+    ).toBeTruthy();
+    expect(getByText(formatRepsWeight(5, 27))).toBeTruthy();
+    expect(getByText(ACTIVE_SET_COPY.startFirstSet)).toBeTruthy();
+    expect(
+      textContent(
+        within(getByTestId('launch-barbell-sleeve')).getByTestId(
+          'plate-label-keep-0'
+        )
+      )
+    ).toBe(formatWeightKg(10));
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
     expect(getByTestId('active-set-screen')).toBeTruthy();
@@ -364,19 +374,24 @@ describe('Bar weight and plate profile flow', () => {
       'A',
       undefined,
       undefined,
-      7
+      7,
+      {
+        equipmentConfig,
+        liftWeights: useSessionStore.getState().liftWeights,
+      }
     );
-    expect(expectedNextUp.weightKg).toBe(7);
+    expect(expectedNextUp.weightKg).toBe(27);
     expect(expectedNextUp.label).toBe(
       formatNextUpLabel({
         workoutId: expectedNextUp.workoutId,
         liftName: expectedNextUp.liftName,
         reps: expectedNextUp.reps,
         weightKg: expectedNextUp.weightKg,
+        firstSetLabel: expectedNextUp.firstSetLabel,
       })
     );
     expect(expectedNextUp.label).toContain(
-      `(${expectedNextUp.reps} × ${formatWeightKg(7)} kg)`
+      `(${expectedNextUp.reps} × ${formatWeightKg(27)} kg)`
     );
     expect(getByTestId('next-up-label')).toHaveTextContent(
       expectedNextUp.label

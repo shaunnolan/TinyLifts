@@ -3,13 +3,13 @@ import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
-import { ACTIVE_SET_COPY } from '../copy/activeSetCopy';
+import { ACTIVE_SET_COPY, FIRST_SET_LABELS } from '../copy/activeSetCopy';
 import { CHECKMARK } from '../copy/launchCopy';
 import {
   BATTERY_SEGMENT_COUNT,
   formatActiveSetPill,
   formatBatteryOptionAccessibilityLabel,
-  formatEmptyBarCardTitle,
+  formatFirstSetCardTitle,
   formatRepsWeight,
 } from '../copy/format';
 import {
@@ -54,7 +54,7 @@ function resetStore(overrides: Record<string, unknown> = {}) {
 describe('Battery Level triage', () => {
   beforeEach(() => resetStore());
 
-  it('renders the 3-column selector, selected state, detail strip, and Empty Bar card on Launch', async () => {
+  it('renders the 3-column selector, selected state, detail strip, and first-set card on Launch', async () => {
     const { getByTestId, getByText, queryByTestId } = await renderScreen();
 
     const low = getByTestId('battery-option-low');
@@ -115,11 +115,17 @@ describe('Battery Level triage', () => {
     expect(getByTestId('battery-detail-strip')).toBeTruthy();
     expect(getByText(BATTERY_META.full.detail)).toBeTruthy();
 
-    // Empty Bar contract card stays present alongside the battery selector.
-    expect(getByText(formatEmptyBarCardTitle(LIFT_NAMES.squat))).toBeTruthy();
-    expect(getByText(formatRepsWeight(5, 20))).toBeTruthy();
-    expect(getByText(ACTIVE_SET_COPY.emptyBarContract)).toBeTruthy();
-    expect(getByTestId('start-empty-bar-button')).toBeTruthy();
+    // First-set card stays present alongside the battery selector.
+    expect(
+      getByText(formatFirstSetCardTitle(LIFT_NAMES.squat, FIRST_SET_LABELS.firstWarmup))
+    ).toBeTruthy();
+    expect(getByText(formatRepsWeight(5, 30))).toBeTruthy();
+    expect(getByText(ACTIVE_SET_COPY.firstSetContract)).toBeTruthy();
+    const startButton = getByTestId('start-empty-bar-button');
+    expect(within(startButton).getByText(ACTIVE_SET_COPY.startFirstSet)).toBeTruthy();
+    expect(getByText(ACTIVE_SET_COPY.firstSetContract)).not.toHaveTextContent(
+      /Warm up and hit/
+    );
   });
 
   it('updates selected state and active detail strip when choosing another battery level', async () => {

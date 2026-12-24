@@ -1,15 +1,17 @@
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
+import { ACTIVE_SET_COPY, FIRST_SET_LABELS } from '../copy/activeSetCopy';
 import {
   formatActiveSetPill,
-  formatEmptyBarCardTitle,
+  formatFirstSetCardTitle,
   formatOptionalEmptyBarPrimerCue,
   formatProgramWorkoutPill,
   formatRepsWeight,
   formatSetTargetLine,
 } from '../copy/format';
+import { formatWeightKg } from '../copy/weight';
 import { LIFT_NAMES, PROGRAMS } from '../program/programEngine';
 import {
   DEFAULT_APP_SETTINGS,
@@ -22,6 +24,20 @@ const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 44, left: 0, right: 0, bottom: 34 },
 };
+
+function textContent(node: { props?: Record<string, any> }): string {
+  const children = node.props?.children;
+  if (typeof children === 'string' || typeof children === 'number') {
+    return String(children);
+  }
+  if (Array.isArray(children)) {
+    return children.join('');
+  }
+  if (children && typeof children === 'object' && 'props' in children) {
+    return textContent(children as { props?: Record<string, any> });
+  }
+  return '';
+}
 
 async function renderWithProviders(theme: 'light' | 'dark' = 'dark') {
   return render(
@@ -54,8 +70,20 @@ describe('Empty Bar smoke path', () => {
       await renderWithProviders('light');
 
     expect(getByTestId('launch-screen')).toBeTruthy();
-    expect(getByText(formatEmptyBarCardTitle(LIFT_NAMES.squat))).toBeTruthy();
-    expect(getByText(formatRepsWeight(5, 20))).toBeTruthy();
+    expect(
+      getByText(
+        formatFirstSetCardTitle(LIFT_NAMES.squat, FIRST_SET_LABELS.firstWarmup)
+      )
+    ).toBeTruthy();
+    expect(getByText(formatRepsWeight(5, 30))).toBeTruthy();
+    expect(getByText(ACTIVE_SET_COPY.firstSetContract)).toBeTruthy();
+    expect(getByText(ACTIVE_SET_COPY.startFirstSet)).toBeTruthy();
+    expect(queryByText(/Optional: 5–10 reps/)).toBeNull();
+    expect(queryByText(/Warm up and hit just this first set/)).toBeNull();
+    const launchSleeve = within(getByTestId('launch-barbell-sleeve'));
+    expect(
+      textContent(launchSleeve.getByTestId('plate-label-keep-0'))
+    ).toBe(formatWeightKg(5));
     expect(queryByText(/Empty bar \(0 plates\)/)).toBeNull();
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));

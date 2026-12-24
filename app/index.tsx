@@ -25,7 +25,7 @@ import { ACTIVE_SET_COPY } from '../src/copy/activeSetCopy';
 import {
   formatActiveSetPill,
   formatDoneButtonLabel,
-  formatEmptyBarCardTitle,
+  formatFirstSetCardTitle,
   formatHitFewerRepsLabel,
   formatOptionalEmptyBarPrimerCue,
   formatProgramWorkoutPill,
@@ -38,6 +38,7 @@ import { formatCarryoverSummary } from '../src/ledger/ledgerMath';
 import {
   BATTERY_META,
   generateWarmupRamp,
+  getFirstSetPreview,
   getCurrentPlannedSet,
   shouldShowEmptyBarPrimerCue,
 } from '../src/program/programEngine';
@@ -298,6 +299,7 @@ export default function EmptyBarSmokeScreen() {
     setBattery,
     startEmptyBar,
     equipmentConfig,
+    liftWeights,
   } = useSessionStore();
 
   if (phase === 'active') {
@@ -327,8 +329,31 @@ export default function EmptyBarSmokeScreen() {
     equipmentConfig,
   });
   const barWeightKg = equipmentConfig.barWeightKg;
-  const emptyBarExercise = plan.exercises[0];
-  const emptyBarReps = emptyBarExercise.warmUpReps;
+  const firstExercise = plan.exercises[0];
+  const firstWorkWeightKg = selectSetWeightKg(
+    { liftWeights, equipmentConfig },
+    { liftId: firstExercise.liftId, role: 'work', ordinal: 1 }
+  );
+  const firstSet = getFirstSetPreview({
+    liftId: firstExercise.liftId,
+    liftName: firstExercise.name,
+    workWeightKg: firstWorkWeightKg,
+    workReps: firstExercise.reps,
+    barWeightKg,
+    availablePlatesKg: equipmentConfig.availablePlatesKg,
+    platePairLimits: equipmentConfig.platePairLimits,
+  });
+  const firstSetPlatePlan =
+    firstSet.platesPerSide.length > 0
+      ? solvePlateLoading({
+          targetWeightKg: firstSet.weightKg,
+          barWeightKg,
+          availablePlatesKg: equipmentConfig.availablePlatesKg,
+          platePairLimits: equipmentConfig.platePairLimits,
+          currentPlatesPerSideKg: firstSet.platesPerSide,
+          mode: 'workset',
+        })
+      : null;
   const carryoverSummary = lastSession
     ? formatCarryoverSummary(lastSession.effort, lastSession.note)
     : '';
@@ -371,14 +396,22 @@ export default function EmptyBarSmokeScreen() {
       <SurfaceCard>
         <View style={styles.cardStack}>
           <AppText variant="h2">
-            {formatEmptyBarCardTitle(emptyBarExercise.name)}
+            {formatFirstSetCardTitle(firstExercise.name, firstSet.label)}
           </AppText>
           <AppText variant="display-1" tabular>
-            {formatRepsWeight(emptyBarReps, barWeightKg)}
+            {formatRepsWeight(firstSet.reps, firstSet.weightKg)}
           </AppText>
-          <EmptyBarSleeve weightKg={barWeightKg} />
+          {firstSetPlatePlan ? (
+            <BarbellSleeve
+              testID="launch-barbell-sleeve"
+              plan={firstSetPlatePlan}
+              showSubline={false}
+            />
+          ) : (
+            <EmptyBarSleeve weightKg={barWeightKg} />
+          )}
           <AppText variant="body-md" color="secondary">
-            {ACTIVE_SET_COPY.emptyBarContract}
+            {ACTIVE_SET_COPY.firstSetContract}
           </AppText>
         </View>
       </SurfaceCard>
@@ -386,7 +419,7 @@ export default function EmptyBarSmokeScreen() {
       <View style={styles.actions}>
         <PrimaryButton
           testID="start-empty-bar-button"
-          label={ACTIVE_SET_COPY.startEmptyBar}
+          label={ACTIVE_SET_COPY.startFirstSet}
           onPress={startEmptyBar}
         />
       </View>

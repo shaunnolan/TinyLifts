@@ -53,7 +53,8 @@ describe('Warm-up ramp scaling', () => {
   it('handles light lifts, below-bar targets, and decimal weights cleanly', () => {
     expect(generateWarmupRamp(10, { barWeightKg: 20 })).toEqual([]);
     expect(generateWarmupRamp(21)).toEqual([{ weightKg: 20, reps: 5 }]);
-    expect(generateWarmupRamp(25)).toEqual([{ weightKg: 20, reps: 5 }]);
+    expect(generateWarmupRamp(25)).toEqual([]);
+    expect(generateWarmupRamp(22.5)).toEqual([]);
     expect(generateWarmupRamp(35)).toEqual([
       { weightKg: 20, reps: 5 },
       { weightKg: 25, reps: 3 },
