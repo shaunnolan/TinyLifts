@@ -70,7 +70,7 @@ The active session itself is kept in memory; only the state above is persisted a
 
 ## Getting started
 
-Worktree setup, branch naming, commit/push rules, and verification commands are in `AGENTS.md`; copy/test policy is in `copy_and_testing_guide.md`. In short: create a fresh worktree from `origin/main`, run `npm install` inside it, use `npm run typecheck` plus scoped Jest suites while iterating, and run the full Jest suite at handoff for broad changes. Before creating any PR, review and update this document and the affected specs per the PR documentation gate in `AGENTS.md`.
+Worktree setup, branch naming, commit/push rules, and verification commands are in `AGENTS.md`; copy/test policy is in `copy_and_testing_guide.md`. In short: create a fresh worktree from `origin/main`, run `npm install` inside it, use `npm run typecheck` plus scoped Jest suites while iterating, and run the full Jest suite at handoff for broad changes. Update matching docs with every changeset/bug fix, and before creating any PR review this document and the affected specs per the documentation sync rules and PR gate in `AGENTS.md`.
 
 ## Documentation index
 
