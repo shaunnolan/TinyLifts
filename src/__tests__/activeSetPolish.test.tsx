@@ -199,7 +199,7 @@ describe('Active set card polish', () => {
       borderWidth: 0,
     });
     expect(
-      preview.getAllByTestId(/^plate-change-remove-token-/)
+      preview.queryAllByTestId(/^plate-change-remove-token-/)
     ).toHaveLength(0);
     expect(
       within(preview.getByTestId('plate-change-add-token-0')).getByText(

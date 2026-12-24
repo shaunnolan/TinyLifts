@@ -294,7 +294,7 @@ describe('Warm-up ramp scaling', () => {
       'stronglifts-5x5',
       'A',
       'half',
-      undefined,
+      { barWeightKg: 20 },
       weights
     );
     const sets = expandPlanSets(plan, weights);

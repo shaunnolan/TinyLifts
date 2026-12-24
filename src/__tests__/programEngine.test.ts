@@ -262,7 +262,7 @@ describe('Program engine', () => {
         'stronglifts-5x5',
         'A',
         'full',
-        undefined,
+        { barWeightKg: 20 },
         { 'bench-press': 20, 'barbell-row': 15 }
       );
       expect(plan.exercises.map((e) => e.warmUpSets)).toEqual([4, 0, 0]);
