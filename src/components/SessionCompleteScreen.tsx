@@ -66,6 +66,7 @@ export function SessionCompleteScreen({
     toggleSafeBonus,
     resetToLaunch,
     equipmentConfig,
+    liftWeights,
   } = useSessionStore();
 
   const [affirmation] = useState(() => pickDopamineSnack(random));
@@ -138,9 +139,13 @@ export function SessionCompleteScreen({
         sessionWorkoutId,
         undefined,
         undefined,
-        equipmentConfig.barWeightKg
+        equipmentConfig.barWeightKg,
+        {
+          equipmentConfig,
+          liftWeights,
+        }
       ),
-    [programId, sessionWorkoutId, equipmentConfig.barWeightKg]
+    [programId, sessionWorkoutId, equipmentConfig, liftWeights]
   );
 
   const missedWorkSet = useMemo(
@@ -228,7 +233,10 @@ export function SessionCompleteScreen({
         </SurfaceCard>
       ))}
 
-      <ForwardMomentumBridgeCard nextUpLabel={nextUp.label} />
+      <ForwardMomentumBridgeCard
+        nextUpLabel={nextUp.label}
+        nextUpWeightLabel={nextUp.weightLabel}
+      />
 
       <EffortLogger
         effort={sessionEffort}

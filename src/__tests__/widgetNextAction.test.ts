@@ -28,7 +28,7 @@ function source(
 }
 
 describe('Android widget next-action model', () => {
-  it('formats the launch action as Next: Squat — Empty Bar (5 reps × 20 kg)', () => {
+  it('formats the launch action as the first warm-up set', () => {
     expect(buildWidgetSnapshot(source())).toEqual({
       brand: WIDGET_BRAND,
       nextLabel: DEFAULT_WIDGET_NEXT_LABEL,
@@ -36,7 +36,7 @@ describe('Android widget next-action model', () => {
       deepLink: WIDGET_START_URL,
     });
     expect(DEFAULT_WIDGET_NEXT_LABEL).toBe(
-      formatWidgetNextAction('Squat', 5, 20, true)
+      formatWidgetNextAction('Squat', 5, 30, false)
     );
     expect(buildDefaultWidgetSnapshot().nextLabel).toBe(
       DEFAULT_WIDGET_NEXT_LABEL
@@ -51,7 +51,9 @@ describe('Android widget next-action model', () => {
 
   it('shows the current warm-up set while active', () => {
     const snapshot = buildWidgetSnapshot(source({ phase: 'active' }));
-    expect(snapshot.nextLabel).toBe(DEFAULT_WIDGET_NEXT_LABEL);
+    expect(snapshot.nextLabel).toBe(
+      formatWidgetNextAction('Squat', 5, 30, false)
+    );
   });
 
   it('shows the next ramp-up set with its target weight and reps', () => {
@@ -107,10 +109,10 @@ describe('Android widget next-action model', () => {
     );
   });
 
-  it('shows the next workout empty-bar action after banking', () => {
+  it('shows the next workout first warm-up action after banking', () => {
     const snapshot = buildWidgetSnapshot(source({ phase: 'banked' }));
     expect(snapshot.nextLabel).toBe(
-      formatWidgetNextAction('Squat', 5, 20, true)
+      formatWidgetNextAction('Squat', 5, 30, false)
     );
   });
 

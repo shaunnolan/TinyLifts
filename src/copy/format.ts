@@ -1,3 +1,4 @@
+import { FIRST_SET_LABELS, PLATE_CHANGE_COPY } from './activeSetCopy';
 import { formatWeightKg } from './weight';
 
 export type SetRole = 'warmup' | 'work';
@@ -70,10 +71,6 @@ export function formatRoundedWeightNote(
   )} kg (nearest available)`;
 }
 
-export function formatKeepOnBar(weights: readonly number[]): string {
-  return `Keep the ${formatWeightList(weights)} kg on the bar`;
-}
-
 export function formatSlideOff(weights: readonly number[]): string {
   if (weights.length === 1) {
     return `Slide off ${formatWeightKg(weights[0])} kg`;
@@ -106,21 +103,23 @@ export function formatEmptyBarSleeveAccessibilityLabel(
 export function formatSetRoleLabel(set: PlannedSetRoleShape): string {
   return set.role === 'warmup'
     ? `Warm-up • Set ${set.ordinal} of ${set.totalInRole}`
-    : `Work set ${set.ordinal} of ${set.totalInRole}`;
+    : `Work set • Set ${set.ordinal} of ${set.totalInRole}`;
 }
 
 /** Existing callers in deltaPreview use this name. */
 export const formatPlannedSetRoleLabel = formatSetRoleLabel;
 
 export function formatActiveSetPill(
-  liftName: string,
+  _liftName: string,
   set: PlannedSetRoleShape
 ): string {
-  return `${liftName} • ${formatSetRoleLabel(set)}`;
+  return formatSetRoleLabel(set);
 }
 
 export function formatRepsWeight(reps: number, weightKg: number): string {
-  return `${reps} reps × ${formatWeightKg(weightKg)} kg`;
+  return `${reps} ${reps === 1 ? 'rep' : 'reps'} × ${formatWeightKg(
+    weightKg
+  )} kg`;
 }
 
 export const formatSetPrescription = formatRepsWeight;
@@ -134,7 +133,20 @@ export function formatSetTargetLine(reps: number, isEmptyBar = false): string {
 export const formatTargetLine = formatSetTargetLine;
 
 export function formatEmptyBarCardTitle(liftName: string): string {
-  return `${liftName} — Empty bar`;
+  return formatFirstSetCardTitle(liftName, FIRST_SET_LABELS.emptyBar);
+}
+
+export function formatFirstSetCardTitle(
+  liftName: string,
+  firstSetLabel: string
+): string {
+  return `${liftName} — ${firstSetLabel}`;
+}
+
+export function formatOptionalEmptyBarPrimerCue(barWeightKg: number): string {
+  return `Optional: 5–10 reps with the empty bar (${formatWeightKg(
+    barWeightKg
+  )} kg).`;
 }
 
 export function formatProgramWorkoutPill(
@@ -218,10 +230,49 @@ export function formatNextUpLabel(input: {
   liftName: string;
   reps: number;
   weightKg: number;
+  firstSetLabel?: string;
+}): string {
+  return `${formatNextUpPrefix(input)}${formatNextUpWeight(
+    input.reps,
+    input.weightKg
+  )}`;
+}
+
+export function formatNextUpPrefix(input: {
+  workoutId: string;
+  liftName: string;
+  firstSetLabel?: string;
 }): string {
   return `Next up: Workout ${input.workoutId} • ${
     input.liftName
-  } — Empty bar (${input.reps} × ${formatWeightKg(input.weightKg)} kg)`;
+  } — ${input.firstSetLabel ?? FIRST_SET_LABELS.emptyBar} `;
+}
+
+export function formatNextUpWeight(reps: number, weightKg: number): string {
+  return `(${reps} × ${formatWeightKg(weightKg)} kg)`;
+}
+
+export function formatPlateChangeAccessibilityLabel(change: {
+  remove: readonly number[];
+  add: readonly number[];
+}): string {
+  const parts: string[] = [];
+  if (change.remove.length > 0) {
+    parts.push(
+      `remove ${change.remove.map(formatWeightKg).join(', ')} kg`
+    );
+  }
+  if (change.add.length > 0) {
+    parts.push(`add ${change.add.map(formatWeightKg).join(', ')} kg`);
+  }
+  if (parts.length === 0) {
+    return `${PLATE_CHANGE_COPY.eachSide}: ${PLATE_CHANGE_COPY.noChange.toLowerCase()}.`;
+  }
+  return `${PLATE_CHANGE_COPY.eachSide}: ${parts
+    .map((part, index) =>
+      index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)
+    )
+    .join('. ')}.`;
 }
 
 export function formatSessionCount(count: number): string {

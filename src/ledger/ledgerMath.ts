@@ -3,6 +3,7 @@ import {
   BatteryLevel,
   CompletedSetRecord,
   generateSessionPlan,
+  getFirstSetPreview,
   LiftId,
   LIFT_NAMES,
   nextWorkoutId,
@@ -11,6 +12,10 @@ import {
   WorkoutId,
 } from '../program/programEngine';
 import {
+  getWorkingWeightKg,
+  WorkingWeightsKg,
+} from '../program/liftWeights';
+import {
   CARRYOVER_COPY,
   EFFORT_COPY,
   HERO_SUMMARY_COPY,
@@ -18,8 +23,14 @@ import {
 } from '../copy/ledgerCopy';
 import {
   formatNextUpLabel,
+  formatNextUpWeight,
   sentenceCaseLiftName as sentenceCaseLiftNameFromCopy,
 } from '../copy/format';
+import {
+  DEFAULT_APP_SETTINGS,
+  deriveEquipmentConfig,
+  EquipmentConfig,
+} from '../settings/settings';
 import {
   DEFAULT_BAR_WEIGHT_KG,
   formatWeightKg,
@@ -136,6 +147,16 @@ export interface NextUpSummary {
   weightKg: number;
   reps: number;
   label: string;
+  firstSetLabel: string;
+  weightLabel: string;
+}
+
+export interface NextUpOptions {
+  equipmentConfig?: Pick<
+    EquipmentConfig,
+    'barWeightKg' | 'availablePlatesKg' | 'platePairLimits'
+  >;
+  liftWeights?: WorkingWeightsKg;
 }
 
 /** e.g. "Bench Press" -> "Bench press". */
@@ -152,30 +173,64 @@ export function buildNextUp(
   workoutId: WorkoutId,
   _completedSets?: readonly CompletedSetRecord[],
   _battery?: BatteryLevel,
-  barWeightKg: number = DEFAULT_BAR_WEIGHT_KG
+  barWeightKg: number = DEFAULT_BAR_WEIGHT_KG,
+  options: NextUpOptions = {}
 ): NextUpSummary {
   const nextId = nextWorkoutId(workoutId);
   const nextWorkout = PROGRAMS[programId].workouts[nextId];
   const firstExercise = nextWorkout[0];
   const liftId = firstExercise?.liftId ?? 'squat';
   const liftName = sentenceCaseLiftName(liftId);
-  const reps = firstExercise?.reps ?? 5;
-  const weightKg =
-    Number.isFinite(barWeightKg) && barWeightKg > 0
+  const workReps = firstExercise?.reps ?? 5;
+  const defaultEquipment = deriveEquipmentConfig(
+    DEFAULT_APP_SETTINGS.equipment
+  );
+  const profile = options.equipmentConfig;
+  const resolvedBarWeightKg = profile
+    ? profile.barWeightKg
+    : Number.isFinite(barWeightKg) && barWeightKg > 0
       ? roundPlateWeight(barWeightKg)
       : DEFAULT_BAR_WEIGHT_KG;
+  const barWeight =
+    Number.isFinite(resolvedBarWeightKg) && resolvedBarWeightKg > 0
+      ? roundPlateWeight(resolvedBarWeightKg)
+      : DEFAULT_BAR_WEIGHT_KG;
+  const availablePlatesKg =
+    profile?.availablePlatesKg ?? defaultEquipment.availablePlatesKg;
+  const platePairLimits = profile
+    ? profile.platePairLimits
+    : defaultEquipment.platePairLimits;
+  const plannedWorkWeightKg = roundPlateWeight(
+    Math.max(
+      getWorkingWeightKg(liftId, options.liftWeights),
+      barWeight
+    )
+  );
+  const firstSet = getFirstSetPreview({
+    liftId,
+    liftName,
+    workWeightKg: plannedWorkWeightKg,
+    workReps,
+    barWeightKg: barWeight,
+    availablePlatesKg,
+    platePairLimits,
+  });
+  const weightLabel = formatNextUpWeight(firstSet.reps, firstSet.weightKg);
 
   return {
     workoutId: nextId,
     liftName,
-    weightKg,
-    reps,
+    weightKg: firstSet.weightKg,
+    reps: firstSet.reps,
     label: formatNextUpLabel({
       workoutId: nextId,
       liftName,
-      reps,
-      weightKg,
+      reps: firstSet.reps,
+      weightKg: firstSet.weightKg,
+      firstSetLabel: firstSet.label,
     }),
+    firstSetLabel: firstSet.label,
+    weightLabel,
   };
 }
 

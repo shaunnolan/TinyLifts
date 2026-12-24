@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SESSION_COMPLETE_COPY } from '../../copy/sessionCompleteCopy';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -17,12 +17,17 @@ const BRIDGE_BACKGROUND_BY_MODE = {
 
 export interface ForwardMomentumBridgeCardProps {
   nextUpLabel: string;
+  nextUpWeightLabel?: string;
 }
 
 export function ForwardMomentumBridgeCard({
   nextUpLabel,
+  nextUpWeightLabel,
 }: ForwardMomentumBridgeCardProps) {
   const { colors, mode } = useTheme();
+  const weightIndex = nextUpWeightLabel
+    ? nextUpLabel.lastIndexOf(nextUpWeightLabel)
+    : -1;
 
   return (
     <View
@@ -51,7 +56,20 @@ export function ForwardMomentumBridgeCard({
             style={styles.nextUpLabel}
             testID="next-up-label"
           >
-            {nextUpLabel}
+            {nextUpWeightLabel && weightIndex >= 0 ? (
+              <>
+                {nextUpLabel.slice(0, weightIndex)}
+                <Text
+                  testID="next-up-weight"
+                  numberOfLines={1}
+                  style={styles.nextUpWeight}
+                >
+                  {nextUpWeightLabel}
+                </Text>
+              </>
+            ) : (
+              nextUpLabel
+            )}
           </AppText>
           <AppText
             testID="forward-momentum-subtext"
@@ -94,5 +112,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     flexShrink: 1,
+  },
+  nextUpWeight: {
+    flexShrink: 0,
   },
 });

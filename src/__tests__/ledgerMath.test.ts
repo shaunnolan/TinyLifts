@@ -5,6 +5,7 @@ import {
   formatWeightKgLabel,
   sentenceCaseLiftName,
 } from '../copy/format';
+import { FIRST_SET_LABELS } from '../copy/activeSetCopy';
 import {
   CARRYOVER_COPY,
   EFFORT_COPY,
@@ -149,28 +150,28 @@ describe('Lifetime ledger math', () => {
 
   it('includes warm-up ramp loads in volume at their actual weights', () => {
     const warmupRamp: CompletedSetRecord[] = [
-      set('warmup', 5, 1, 20),
+      set('warmup', 5, 1, 30),
       set('warmup', 5, 2, 40),
       set('warmup', 3, 3, 50),
       set('warmup', 2, 4, 60),
     ];
-    expect(computeBankedKg(warmupRamp, 20)).toBe(570);
+    expect(computeBankedKg(warmupRamp, 20)).toBe(620);
     expect(computeBankedKg(warmupRamp, 20)).not.toBe(300);
 
-    // Low Battery Squat: 570 kg warm-up ramp + 1 × 5 @ 70 kg = 920 kg.
+    // Low Battery Squat: 620 kg warm-up ramp + 1 × 5 @ 70 kg = 970 kg.
     expect(computeBankedKg([...warmupRamp, set('work', 5, 1, 70)], 20)).toBe(
-      920
+      970
     );
 
     // Warm-up-only early exit still counts each warm-up rep at its logged load.
     expect(
       computeBankedKg(
-        [set('warmup', 5, 1, 20), set('warmup', 5, 2, 40)],
+        [set('warmup', 5, 1, 30), set('warmup', 5, 2, 40)],
         70
       )
-    ).toBe(300);
+    ).toBe(350);
 
-    // Half Battery Workout B: Squat 570 + 1,050 kg, Overhead press 300 kg.
+    // Half Battery Workout B: Squat 620 + 1,050 kg, Overhead press 300 kg.
     const halfBatteryWorkoutB: CompletedSetRecord[] = [
       ...warmupRamp,
       set('work', 5, 1, 70),
@@ -180,7 +181,7 @@ describe('Lifetime ledger math', () => {
       set('work', 5, 2, 20, 'overhead-press'),
       set('work', 5, 3, 20, 'overhead-press'),
     ];
-    expect(computeBankedKg(halfBatteryWorkoutB, 20)).toBe(1920);
+    expect(computeBankedKg(halfBatteryWorkoutB, 20)).toBe(1970);
   });
 
   it('builds the vault session label and details from completed sets', () => {
@@ -411,13 +412,16 @@ describe('Lifetime ledger math', () => {
     expect(buildNextUp('stronglifts-5x5', 'A')).toMatchObject({
       workoutId: 'B',
       liftName: 'Squat',
-      weightKg: 20,
+      weightKg: 30,
       reps: 5,
+      firstSetLabel: FIRST_SET_LABELS.firstWarmup,
+      weightLabel: '(5 × 30 kg)',
       label: formatNextUpLabel({
         workoutId: 'B',
         liftName: 'Squat',
         reps: 5,
-        weightKg: 20,
+        weightKg: 30,
+        firstSetLabel: FIRST_SET_LABELS.firstWarmup,
       }),
     });
     expect(buildNextUp('stronglifts-5x5', 'B')).toMatchObject({
@@ -427,7 +431,8 @@ describe('Lifetime ledger math', () => {
         workoutId: 'A',
         liftName: 'Squat',
         reps: 5,
-        weightKg: 20,
+        weightKg: 30,
+        firstSetLabel: FIRST_SET_LABELS.firstWarmup,
       }),
     });
     expect(buildNextUp('starting-strength', 'A')).toMatchObject({
@@ -437,7 +442,8 @@ describe('Lifetime ledger math', () => {
         workoutId: 'B',
         liftName: 'Squat',
         reps: 5,
-        weightKg: 20,
+        weightKg: 30,
+        firstSetLabel: FIRST_SET_LABELS.firstWarmup,
       }),
     });
   });
@@ -480,12 +486,13 @@ describe('Localized number and compact bridge formatting', () => {
       workoutId: 'B',
       liftName: 'Squat',
       reps,
-      weightKg: 20,
+      weightKg: 30,
+      firstSetLabel: FIRST_SET_LABELS.firstWarmup,
     });
     expect(label).toContain('Workout B');
     expect(label).toContain('Squat');
-    expect(label).toContain(`(${reps} × ${formatWeightKg(20)} kg)`);
-    expect(label).toContain('— Empty bar');
+    expect(label).toContain(`(${reps} × ${formatWeightKg(30)} kg)`);
+    expect(label).toContain(`— ${FIRST_SET_LABELS.firstWarmup}`);
     expect(label).not.toContain('reps');
     expect(label.match(/•/g)).toHaveLength(1);
     expect(buildNextUp('stronglifts-5x5', 'A').label).toBe(label);

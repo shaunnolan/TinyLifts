@@ -90,7 +90,7 @@ describe('Program engine', () => {
         ]);
         expect(
           sets.filter((s) => s.role === 'warmup').map((s) => s.weightKg)
-        ).toEqual([20, 40, 50, 60]);
+        ).toEqual([30, 40, 50, 60]);
       }
     });
   });

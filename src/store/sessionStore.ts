@@ -313,14 +313,18 @@ function buildBankedPartial(
   const sessionsBanked = state.sessionsBanked + 1;
   const equipmentConfig = resolveEquipmentConfig(state);
   const addedKg = computeBankedKg(completedSets, state.targetWeightKg);
-  const nextUp = buildNextUp(
+  const draftNextUp = buildNextUp(
     state.programId,
     state.workoutId,
     undefined,
     undefined,
-    equipmentConfig.barWeightKg
+    equipmentConfig.barWeightKg,
+    {
+      equipmentConfig,
+      liftWeights: state.liftWeights,
+    }
   );
-  const log: BankedSessionLog = {
+  const draftLog: BankedSessionLog = {
     id: `session-${sessionsBanked}`,
     programId: state.programId,
     workoutId: state.workoutId,
@@ -330,19 +334,38 @@ function buildBankedPartial(
     effort: state.sessionEffort,
     note: state.sessionNote.trim(),
     safeBonus: state.safeBonusEnabled,
-    nextUpWorkoutId: nextUp.workoutId,
-    nextUpLabel: nextUp.label,
+    nextUpWorkoutId: draftNextUp.workoutId,
+    nextUpLabel: draftNextUp.label,
     bankedAt: new Date().toISOString(),
   };
 
-  const sessionHistory = [...state.sessionHistory, log].slice(
+  const draftSessionHistory = [...state.sessionHistory, draftLog].slice(
     -MAX_SESSION_HISTORY
   );
   const progression = evaluateDeloads({
-    history: sessionHistory,
+    history: draftSessionHistory,
     liftWeights: state.liftWeights,
     minimumWeightKg: equipmentConfig.barWeightKg,
   });
+  const nextUp = buildNextUp(
+    state.programId,
+    state.workoutId,
+    undefined,
+    undefined,
+    equipmentConfig.barWeightKg,
+    {
+      equipmentConfig,
+      liftWeights: progression.liftWeights,
+    }
+  );
+  const log: BankedSessionLog = {
+    ...draftLog,
+    nextUpWorkoutId: nextUp.workoutId,
+    nextUpLabel: nextUp.label,
+  };
+  const sessionHistory = [...state.sessionHistory, log].slice(
+    -MAX_SESSION_HISTORY
+  );
 
   return {
     completedSets,

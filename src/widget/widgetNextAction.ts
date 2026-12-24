@@ -2,13 +2,18 @@ import {
   BatteryLevel,
   CompletedSetRecord,
   generateSessionPlan,
+  getFirstSetPreview,
   getCurrentPlannedSet,
   nextWorkoutId,
   PlanEquipmentOptions,
   ProgramId,
   WorkoutId,
 } from '../program/programEngine';
-import { getSetTargetWeightKg, WorkingWeightsKg } from '../program/liftWeights';
+import {
+  getSetTargetWeightKg,
+  getWorkingWeightKg,
+  WorkingWeightsKg,
+} from '../program/liftWeights';
 import {
   DEFAULT_WIDGET_NEXT_LABEL,
   WIDGET_BRAND,
@@ -62,7 +67,8 @@ export interface WidgetSnapshot {
 
 /**
  * Widget copy always names the immediate next physical action:
- * - Next: Squat — Empty Bar (5 reps × 20 kg)
+ * - Next: Squat — Empty Bar (5 reps × 20 kg) (when Set 1 is the empty bar)
+ * - Next: Squat — 30 kg (5 reps) (first loaded warm-up or work set)
  * - Next: Squat — 70 kg (5 reps)
  */
 export function formatWidgetNextAction(
@@ -78,17 +84,33 @@ export function formatWidgetNextAction(
 
 function buildDefaultNextLabel(
   plan: ReturnType<typeof generateSessionPlan>,
-  barWeightKg: number
+  equipmentConfig: EquipmentConfig,
+  barWeightKg: number,
+  liftWeights: WorkingWeightsKg
 ): string {
   const firstExercise = plan.exercises[0];
   if (!firstExercise) {
     return formatWidgetNextAction('Squat', 5, barWeightKg, true);
   }
-  return formatWidgetNextAction(
-    sentenceCaseLiftName(firstExercise.liftId),
-    firstExercise.warmUpReps,
+  const liftId = firstExercise.liftId;
+  const planWorkWeightKg = Math.max(
+    getWorkingWeightKg(liftId, liftWeights),
+    barWeightKg
+  );
+  const firstSet = getFirstSetPreview({
+    liftId,
+    liftName: sentenceCaseLiftName(liftId),
+    workWeightKg: planWorkWeightKg,
+    workReps: firstExercise.reps,
     barWeightKg,
-    true
+    availablePlatesKg: equipmentConfig.availablePlatesKg,
+    platePairLimits: equipmentConfig.platePairLimits,
+  });
+  return formatWidgetNextAction(
+    sentenceCaseLiftName(liftId),
+    firstSet.reps,
+    firstSet.weightKg,
+    firstSet.weightKg <= barWeightKg + 1e-9
   );
 }
 
@@ -152,7 +174,12 @@ export function buildWidgetSnapshot(
         'full',
         planOptions
       );
-      nextLabel = buildDefaultNextLabel(nextPlan, barWeightKg);
+      nextLabel = buildDefaultNextLabel(
+        nextPlan,
+        equipmentConfig,
+        barWeightKg,
+        source.liftWeights
+      );
     }
   } else {
     // Banking advances the stored workoutId once, so a banked session is
@@ -164,7 +191,12 @@ export function buildWidgetSnapshot(
       battery,
       planOptions
     );
-    nextLabel = buildDefaultNextLabel(plan, barWeightKg);
+    nextLabel = buildDefaultNextLabel(
+      plan,
+      equipmentConfig,
+      barWeightKg,
+      source.liftWeights
+    );
   }
 
   return {

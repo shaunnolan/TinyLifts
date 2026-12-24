@@ -2141,9 +2141,13 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           liftName: nextUp.liftName,
           reps: nextUp.reps,
           weightKg: nextUp.weightKg,
+          firstSetLabel: nextUp.firstSetLabel,
         });
         expect(nextUp.label).toBe(expectedLabel);
         expect(nextUpLabel).toHaveTextContent(expectedLabel);
+        const nextUpWeight = screen.getByTestId('next-up-weight');
+        expect(nextUpWeight).toHaveTextContent(nextUp.weightLabel);
+        expect(nextUpWeight.props.numberOfLines).toBe(1);
         const compactRepsWeight = `${nextUp.reps}${
           HERO_SUMMARY_COPY.timesSeparator
         }${formatWeightKg(nextUp.weightKg)} ${

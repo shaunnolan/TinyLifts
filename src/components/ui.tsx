@@ -223,16 +223,36 @@ export function QuietButton({
   );
 }
 
+export const STATUS_PILL_COLORS = {
+  light: {
+    passive: { backgroundColor: '#F1F5F9', color: '#475569' },
+    work: { backgroundColor: '#ECFDF5', color: '#047857' },
+  },
+  dark: {
+    passive: { backgroundColor: '#1E2630', color: '#CBD5E1' },
+    work: { backgroundColor: '#0D2820', color: '#34D399' },
+  },
+} as const;
+
+export type StatusPillTone = 'neutral' | 'warmup' | 'work';
+
 export function StatusPill({
   label,
   accent = false,
+  tone,
   testID,
 }: {
   label: string;
   accent?: boolean;
+  tone?: StatusPillTone;
   testID?: string;
 }) {
-  const { colors } = useTheme();
+  const { mode } = useTheme();
+  const resolvedTone = tone ?? (accent ? 'work' : 'neutral');
+  const pillColors =
+    resolvedTone === 'work'
+      ? STATUS_PILL_COLORS[mode].work
+      : STATUS_PILL_COLORS[mode].passive;
 
   return (
     <View
@@ -240,12 +260,15 @@ export function StatusPill({
       style={[
         styles.statusPill,
         {
-          backgroundColor: accent ? colors.selectedTint : colors.card,
-          borderColor: accent ? colors.selectedBorder : colors.border,
+          backgroundColor: pillColors.backgroundColor,
         },
       ]}
     >
-      <AppText variant="body-sm" color={accent ? 'primary' : 'secondary'}>
+      <AppText
+        variant="body-sm"
+        tabular
+        style={{ color: pillColors.color }}
+      >
         {label}
       </AppText>
     </View>
@@ -294,9 +317,9 @@ const styles = StyleSheet.create({
   },
   statusPill: {
     alignSelf: 'flex-start',
-    borderRadius: radii.pill,
-    borderWidth: 1,
+    borderRadius: 9999,
+    borderWidth: 0,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 3,
   },
 });

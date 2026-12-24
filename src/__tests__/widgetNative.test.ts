@@ -43,11 +43,11 @@ describe('Widget sync bridge', () => {
       })
     );
 
-    // Starting the same warm-up keeps the widget label unchanged.
+    // Starting the session keeps the widget label on the same first warm-up.
     useSessionStore.getState().startEmptyBar();
     expect(mockedSync).toHaveBeenCalledTimes(1);
 
-    // Completing the empty-bar set advances to the next ramp-up set.
+    // Completing the first warm-up advances to the next ramp-up set.
     useSessionStore.getState().completeCurrentSet();
     expect(mockedSync).toHaveBeenCalledTimes(2);
     expect(mockedSync).toHaveBeenLastCalledWith(

@@ -174,7 +174,7 @@ describe('Bank today routing and workout rotation', () => {
     expect(warmupSummary).toHaveTextContent(heroWarmupOnlySummary(1, 5));
     expect(warmupSummary).not.toHaveTextContent('•');
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
-      formatVolumeDeltaKg(100)
+      formatVolumeDeltaKg(150)
     );
     expect(screen.getByTestId('today-volume-label')).toHaveTextContent(
       SESSION_COMPLETE_COPY.volumeTodayWithWarmups
@@ -200,7 +200,7 @@ describe('Bank today routing and workout rotation', () => {
     expect(banked.phase).toBe('banked');
     expect(banked.workoutId).toBe('B');
     expect(banked.sessionsBanked).toBe(1);
-    expect(banked.lifetimeBankKg).toBe(100);
+    expect(banked.lifetimeBankKg).toBe(150);
     expect(banked.sessionHistory).toHaveLength(1);
     expect(banked.liftWeights).toEqual({});
     expect(banked.pendingDeloads).toEqual([]);

@@ -6,6 +6,7 @@ import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
 import { NotificationPreferencesCard } from '../src/components/NotificationPreferencesCard';
+import { PlateChangeStrip } from '../src/components/PlateChangeStrip';
 import { PreworkBreatherScreen } from '../src/components/PreworkBreatherScreen';
 import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
@@ -23,22 +24,28 @@ import { useNotificationLifecycle } from '../src/hooks/useNotificationLifecycle'
 import { useWidgetIntegration } from '../src/hooks/useWidgetIntegration';
 import { ACTIVE_SET_COPY } from '../src/copy/activeSetCopy';
 import {
-  formatActiveSetPill,
   formatDoneButtonLabel,
-  formatEmptyBarCardTitle,
+  formatFirstSetCardTitle,
   formatHitFewerRepsLabel,
+  formatOptionalEmptyBarPrimerCue,
   formatProgramWorkoutPill,
   formatRepsWeight,
-  formatSetTargetLine,
+  formatSetRoleLabel,
 } from '../src/copy/format';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { radii } from '../src/theme/tokens';
 import { formatCarryoverSummary } from '../src/ledger/ledgerMath';
 import {
   BATTERY_META,
+  generateWarmupRamp,
+  getFirstSetPreview,
   getCurrentPlannedSet,
+  shouldShowEmptyBarPrimerCue,
 } from '../src/program/programEngine';
-import { solvePlateLoading } from '../src/solver/plateSolver';
+import {
+  getPlateChange,
+  solvePlateLoading,
+} from '../src/solver/plateSolver';
 import {
   selectSessionPlan,
   selectSetWeightKg,
@@ -108,6 +115,32 @@ function ActiveSetScreen() {
       currentSet?.role,
     ]
   );
+  const emptyBarPrimerCue = useMemo(() => {
+    if (
+      !currentSet ||
+      currentSet.role !== 'warmup' ||
+      currentSet.ordinal !== 1
+    ) {
+      return null;
+    }
+    const workingWeightKg = selectSetWeightKg(
+      { liftWeights, equipmentConfig },
+      { liftId: currentSet.liftId, role: 'work', ordinal: 1 }
+    );
+    const warmups = generateWarmupRamp(workingWeightKg, {
+      barWeightKg,
+      availablePlatesKg: equipmentConfig.availablePlatesKg,
+      platePairLimits: equipmentConfig.platePairLimits,
+    });
+    return shouldShowEmptyBarPrimerCue({
+      liftId: currentSet.liftId,
+      liftName: currentSet.liftName,
+      barWeightKg,
+      warmups,
+    })
+      ? formatOptionalEmptyBarPrimerCue(barWeightKg)
+      : null;
+  }, [barWeightKg, currentSet, equipmentConfig, liftWeights]);
 
   if (!currentSet) {
     return (
@@ -140,8 +173,16 @@ function ActiveSetScreen() {
   }
 
   const isWarmupSet = currentSet.role === 'warmup';
-  const isEmptyBarTarget =
-    isWarmupSet && currentWeightKg <= barWeightKg + 1e-9;
+  const activePlateChange = getPlateChange(
+    platePlan.currentPlatesPerSideKg,
+    platePlan.targetPlatesPerSideKg
+  );
+  const activePlateChangeStrip = (
+    <PlateChangeStrip
+      previousPlatesPerSide={platePlan.currentPlatesPerSideKg}
+      nextPlatesPerSide={platePlan.targetPlatesPerSideKg}
+    />
+  );
 
   return (
     <ScreenContainer
@@ -204,28 +245,51 @@ function ActiveSetScreen() {
         <CueModeToggle />
       </View>
 
-      <SurfaceCard>
+      {emptyBarPrimerCue ? (
+        <AppText
+          testID="empty-bar-primer-cue"
+          variant="body-sm"
+          color="secondary"
+        >
+          {emptyBarPrimerCue}
+        </AppText>
+      ) : null}
+
+      <SurfaceCard testID="active-set-card">
         <View style={styles.cardStack}>
           <StatusPill
-            label={formatActiveSetPill(currentSet.liftName, currentSet)}
-            accent
+            testID="active-set-status-pill"
+            label={formatSetRoleLabel(currentSet)}
+            tone={isWarmupSet ? 'warmup' : 'work'}
           />
           <AppText variant="h2">{currentSet.liftName}</AppText>
           <AppText variant="display-1" tabular>
             {formatRepsWeight(currentSet.reps, currentWeightKg)}
           </AppText>
-          <AppText variant="body-md" color="secondary">
-            {formatSetTargetLine(currentSet.reps, isEmptyBarTarget)}
-          </AppText>
+          {isWarmupSet ? (
+            <AppText
+              testID="warmup-set-cue"
+              variant="body-sm"
+              color="secondary"
+              style={styles.warmupCue}
+            >
+              {ACTIVE_SET_COPY.warmupCue}
+            </AppText>
+          ) : null}
           {loadedPlatesPerSideKg.length > 0 ||
           platePlan.targetPlatesPerSideKg.length > 0 ||
           currentWeightKg > barWeightKg ? (
             <BarbellSleeve
               testID="active-barbell-sleeve"
               plan={platePlan}
-            />
+              unchangedCount={activePlateChange.unchangedCount}
+            >
+              {activePlateChangeStrip}
+            </BarbellSleeve>
           ) : (
-            <EmptyBarSleeve weightKg={equipmentConfig.barWeightKg} />
+            <EmptyBarSleeve weightKg={equipmentConfig.barWeightKg}>
+              {activePlateChangeStrip}
+            </EmptyBarSleeve>
           )}
           {platePlan.note ? (
             <AppText
@@ -259,6 +323,7 @@ export default function EmptyBarSmokeScreen() {
     setBattery,
     startEmptyBar,
     equipmentConfig,
+    liftWeights,
   } = useSessionStore();
 
   if (phase === 'active') {
@@ -288,8 +353,31 @@ export default function EmptyBarSmokeScreen() {
     equipmentConfig,
   });
   const barWeightKg = equipmentConfig.barWeightKg;
-  const emptyBarExercise = plan.exercises[0];
-  const emptyBarReps = emptyBarExercise.warmUpReps;
+  const firstExercise = plan.exercises[0];
+  const firstWorkWeightKg = selectSetWeightKg(
+    { liftWeights, equipmentConfig },
+    { liftId: firstExercise.liftId, role: 'work', ordinal: 1 }
+  );
+  const firstSet = getFirstSetPreview({
+    liftId: firstExercise.liftId,
+    liftName: firstExercise.name,
+    workWeightKg: firstWorkWeightKg,
+    workReps: firstExercise.reps,
+    barWeightKg,
+    availablePlatesKg: equipmentConfig.availablePlatesKg,
+    platePairLimits: equipmentConfig.platePairLimits,
+  });
+  const firstSetPlatePlan =
+    firstSet.platesPerSide.length > 0
+      ? solvePlateLoading({
+          targetWeightKg: firstSet.weightKg,
+          barWeightKg,
+          availablePlatesKg: equipmentConfig.availablePlatesKg,
+          platePairLimits: equipmentConfig.platePairLimits,
+          currentPlatesPerSideKg: firstSet.platesPerSide,
+          mode: 'workset',
+        })
+      : null;
   const carryoverSummary = lastSession
     ? formatCarryoverSummary(lastSession.effort, lastSession.note)
     : '';
@@ -332,14 +420,21 @@ export default function EmptyBarSmokeScreen() {
       <SurfaceCard>
         <View style={styles.cardStack}>
           <AppText variant="h2">
-            {formatEmptyBarCardTitle(emptyBarExercise.name)}
+            {formatFirstSetCardTitle(firstExercise.name, firstSet.label)}
           </AppText>
           <AppText variant="display-1" tabular>
-            {formatRepsWeight(emptyBarReps, barWeightKg)}
+            {formatRepsWeight(firstSet.reps, firstSet.weightKg)}
           </AppText>
-          <EmptyBarSleeve weightKg={barWeightKg} />
+          {firstSetPlatePlan ? (
+            <BarbellSleeve
+              testID="launch-barbell-sleeve"
+              plan={firstSetPlatePlan}
+            />
+          ) : (
+            <EmptyBarSleeve weightKg={barWeightKg} />
+          )}
           <AppText variant="body-md" color="secondary">
-            {ACTIVE_SET_COPY.emptyBarContract}
+            {ACTIVE_SET_COPY.firstSetContract}
           </AppText>
         </View>
       </SurfaceCard>
@@ -347,7 +442,7 @@ export default function EmptyBarSmokeScreen() {
       <View style={styles.actions}>
         <PrimaryButton
           testID="start-empty-bar-button"
-          label={ACTIVE_SET_COPY.startEmptyBar}
+          label={ACTIVE_SET_COPY.startFirstSet}
           onPress={startEmptyBar}
         />
       </View>
@@ -374,6 +469,10 @@ const styles = StyleSheet.create({
   },
   cardStack: {
     gap: 10,
+  },
+  warmupCue: {
+    fontSize: 13,
+    lineHeight: 18,
   },
   actions: {
     gap: 8,

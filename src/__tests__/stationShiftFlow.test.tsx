@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
+import { STATUS_PILL_COLORS } from '../components/ui';
 import {
   formatActiveSetPill,
   formatEmptyBarReadySubtext,
@@ -144,8 +145,10 @@ describe('Station Shift flow', () => {
     expect(
       screen.getByText(formatStationContextPill(squatLabel, benchPressLabel))
     ).toBeTruthy();
-    expect(flattenedStyle(pill).borderColor).toBe(lightPalette.border);
-    expect(flattenedStyle(pill).backgroundColor).toBe(lightPalette.card);
+    expect(flattenedStyle(pill).borderWidth).toBe(0);
+    expect(flattenedStyle(pill).backgroundColor).toBe(
+      STATUS_PILL_COLORS.light.passive.backgroundColor
+    );
     expect(screen.getByTestId('cue-mode-toggle')).toBeTruthy();
     expect(
       screen.getByText(formatStationShiftHeader(squatLabel, benchPressLabel))
@@ -499,12 +502,13 @@ describe('Station Shift flow', () => {
 
     const screen = await renderScreen('dark');
 
-    expect(flattenedStyle(screen.getByTestId('station-context-pill')).borderColor).toBe(
-      darkPalette.border
-    );
-    expect(flattenedStyle(screen.getByTestId('station-context-pill')).backgroundColor).toBe(
-      darkPalette.card
-    );
+    expect(
+      flattenedStyle(screen.getByTestId('station-context-pill')).borderWidth
+    ).toBe(0);
+    expect(
+      flattenedStyle(screen.getByTestId('station-context-pill'))
+        .backgroundColor
+    ).toBe(STATUS_PILL_COLORS.dark.passive.backgroundColor);
     expect(
       flattenedStyle(screen.getByTestId('transition-plan-banner')).borderColor
     ).toBe(darkPalette.border);

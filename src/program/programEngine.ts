@@ -17,10 +17,19 @@ export {
   buildWarmupRamp,
   generateWarmupRamp,
   generateWarmupSets,
+  shouldShowEmptyBarPrimerCue,
   WARMUP_EMPTY_BAR_REPS,
   WARMUP_RAMP_PERCENTAGES,
+  WARMUP_RAMP_REPS,
 } from './warmup';
 export type { WarmupRampSet } from './warmup';
+export {
+  getFirstSetPreview,
+} from './firstSetPreview';
+export type {
+  FirstSetPreview,
+  FirstSetPreviewInput,
+} from './firstSetPreview';
 
 export type ProgramId = 'stronglifts-5x5' | 'starting-strength';
 export type WorkoutId = 'A' | 'B';

@@ -4,7 +4,6 @@ import {
   formatAddPerSide,
   formatBarbellSleeveAccessibilityLabel,
   formatEmptyBarSleeveAccessibilityLabel,
-  formatKeepOnBar,
   formatKeptPlatesClause,
   formatRemovalBadgeLabel,
   formatRemovePill,
@@ -19,10 +18,46 @@ import {
   DEFAULT_PLATE_PAIR_LIMITS,
   diffPlateStacks,
   formatWeightKg,
+  getPlateChange,
   solvePlateLoading,
 } from '../solver/plateSolver';
 
 describe('LIFO plate solver', () => {
+  it('computes the physical common-prefix plate change for every state', () => {
+    expect(getPlateChange([], [10])).toEqual({
+      unchangedCount: 0,
+      remove: [],
+      add: [10],
+    });
+    expect(
+      getPlateChange([10, 10, 5, 2.5], [10, 10, 5, 5, 0.5, 0.5, 0.5])
+    ).toEqual({
+      unchangedCount: 3,
+      remove: [2.5],
+      add: [5, 0.5, 0.5, 0.5],
+    });
+    expect(getPlateChange([10, 10, 5], [10, 10])).toEqual({
+      unchangedCount: 2,
+      remove: [5],
+      add: [],
+    });
+    expect(getPlateChange([10, 5], [10, 5])).toEqual({
+      unchangedCount: 2,
+      remove: [],
+      add: [],
+    });
+    expect(getPlateChange([10, 5], [15])).toEqual({
+      unchangedCount: 0,
+      remove: [5, 10],
+      add: [15],
+    });
+    expect(getPlateChange([0.1 + 0.2], [0.3])).toEqual({
+      unchangedCount: 1,
+      remove: [],
+      add: [],
+    });
+  });
+
   it('solves an empty bar with no plate changes', () => {
     const plan = solvePlateLoading({ targetWeightKg: 20 });
 
@@ -396,16 +431,13 @@ describe('Plate copy formatting', () => {
     const note = formatRoundedWeightNote(72.5, 73);
     expect(note).toContain(formatWeightKg(72.5));
     expect(note).toContain(formatWeightKg(73));
-    expect(formatKeepOnBar([20])).toContain(formatWeightList([20]));
 
     const slideOff = formatSlideOff([5, 10]);
     expect(slideOff.indexOf(formatWeightKg(5))).toBeGreaterThan(-1);
     expect(slideOff.indexOf(formatWeightKg(5))).toBeLessThan(
       slideOff.indexOf(formatWeightKg(10))
     );
-    expect(
-      `${formatKeepOnBar([20])}${DELTA_SUBLINE_SEPARATOR}${slideOff}`
-    ).toContain(DELTA_SUBLINE_SEPARATOR);
+    expect(DELTA_SUBLINE_SEPARATOR.length).toBeGreaterThan(0);
 
     expect(formatRemovalBadgeLabel(10).startsWith('− ')).toBe(true);
     expect(formatRemovePill(10).startsWith('− ')).toBe(true);
