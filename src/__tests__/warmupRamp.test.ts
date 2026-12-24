@@ -68,6 +68,16 @@ describe('Warm-up ramp scaling', () => {
     ]);
   });
 
+  it('emits no warm-ups at or below the bar and keeps an intentional bar fallback only when later warm-ups load', () => {
+    expect(generateWarmupRamp(7, { barWeightKg: 7 })).toEqual([]);
+    expect(generateWarmupRamp(5, { barWeightKg: 7 })).toEqual([]);
+
+    const lightWork = generateWarmupRamp(20, { barWeightKg: 7 });
+    expect(lightWork.length).toBeGreaterThan(1);
+    expect(lightWork[0]).toEqual({ weightKg: 7, reps: 5 });
+    expect(lightWork[lightWork.length - 1].weightKg).toBeLessThan(20);
+  });
+
   it('snaps to a capped home rack inventory without exceeding pair limits', () => {
     const options = {
       barWeightKg: 20,

@@ -128,8 +128,9 @@ function seedStationShift(input: {
   toLiftId: LiftId;
   fromWeightKg: number;
   toWeightKg: number;
+  equipmentConfig?: EquipmentConfig;
 }) {
-  const config = equipmentConfig();
+  const config = input.equipmentConfig ?? equipmentConfig();
   const workoutId = input.workoutId ?? 'A';
   const battery = input.battery ?? 'full';
   const plan = generateSessionPlan(
@@ -158,6 +159,7 @@ function seedStationShift(input: {
     liftWeights: input.liftWeights,
     completedSets,
     loadedPlatesPerSideKg,
+    equipmentConfig: config,
     pendingStationShift: {
       fromLiftId: input.fromLiftId,
       toLiftId: input.toLiftId,
@@ -283,15 +285,22 @@ describe('Exercise-to-exercise transition rest card', () => {
     // Heavy bar -> bench warm-up: quiet Clear bar + Each side + Add, with the
     // sleeve still showing the added plate arrow and emerald span.
     const preview = within(screen.getByTestId('breather-delta-preview'));
-    expect(preview.getByTestId('plate-change-clear-bar')).toHaveTextContent(
-      PLATE_CHANGE_COPY.clearBar
-    );
+    const clearBar = preview.getByTestId('plate-change-clear-bar');
+    expect(clearBar).toHaveTextContent(PLATE_CHANGE_COPY.clearBar);
+    expect(flattenedStyle(clearBar)).toMatchObject({
+      width: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+    });
     expect(preview.queryByTestId('plate-change-remove')).toBeNull();
     expect(
       preview.getByTestId('plate-change-each-side')
     ).toHaveTextContent(PLATE_CHANGE_COPY.eachSide);
     const addStrip = within(preview.getByTestId('plate-change-add'));
     expect(addStrip.getByTestId('plate-change-add-token-0')).toBeTruthy();
+    expect(flattenedStyle(preview.getByTestId('plate-change-add'))).toMatchObject(
+      { width: '100%' }
+    );
     expect(preview.getByTestId('breather-barbell-sleeve')).toBeTruthy();
     expect(preview.getByTestId('delta-add-arrow')).toBeTruthy();
     expect(preview.getByTestId('delta-add-span')).toBeTruthy();
@@ -468,6 +477,19 @@ describe('Exercise-to-exercise transition rest card', () => {
     expect(
       preview.getByTestId('barbell-svg').props.accessibilityLabel
     ).toBe(formatEmptyBarSleeveAccessibilityLabel(20));
+    const emptySleeve = preview.getByTestId('empty-bar-sleeve');
+    expect(flattenedStyle(emptySleeve)).toMatchObject({
+      width: '100%',
+      gap: 6,
+    });
+    expect(flattenedStyle(emptySleeve).paddingVertical).toBeUndefined();
+    expect(flattenedStyle(preview.getByTestId('plate-change-clear-bar'))).toMatchObject(
+      {
+        width: '100%',
+        flexDirection: 'row',
+        alignItems: 'center',
+      }
+    );
 
     await fireEvent.press(screen.getByTestId('breather-skip-button'));
 
@@ -505,6 +527,61 @@ describe('Exercise-to-exercise transition rest card', () => {
     await fireEvent.press(screen.getByTestId('done-reps-button'));
     expect(useSessionStore.getState().phase).toBe('rest');
     expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([]);
+  });
+
+  it('shows Work set 1 and a bare empty sleeve when the next lift is at the 7 kg bar', async () => {
+    const config7 = deriveEquipmentConfig({
+      ...DEFAULT_APP_SETTINGS.equipment,
+      barWeightKg: 7,
+      barWeightPreset: 'custom',
+      customBarWeightKg: 7,
+    });
+    const setup = seedStationShift({
+      equipmentConfig: config7,
+      liftWeights: { squat: 150, 'bench-press': 7 },
+      fromLiftId: 'squat',
+      toLiftId: 'bench-press',
+      fromWeightKg: 150,
+      toWeightKg: 7,
+    });
+    expect(setup.loadedPlatesPerSideKg.length).toBeGreaterThanOrEqual(4);
+    const screen = await renderScreen();
+
+    await continueFromStationShift(screen);
+
+    expect(screen.getByTestId('transition-rest-screen')).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatExerciseTransitionTargetLine({
+          role: 'work',
+          ordinal: 1,
+          reps: 5,
+          weightKg: 7,
+        })
+      )
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(
+        formatExerciseTransitionTargetLine({
+          role: 'warmup',
+          ordinal: 1,
+          reps: 5,
+          weightKg: 7,
+        })
+      )
+    ).toBeNull();
+    const preview = within(screen.getByTestId('breather-delta-preview'));
+    expect(preview.getByTestId('plate-change-clear-bar')).toHaveTextContent(
+      PLATE_CHANGE_COPY.clearBar
+    );
+    expect(preview.getByTestId('empty-bar-sleeve')).toBeTruthy();
+    expect(preview.queryByTestId('breather-barbell-sleeve')).toBeNull();
+    expect(preview.queryByTestId('delta-add-arrow')).toBeNull();
+    expect(preview.queryByTestId('delta-remove-arrow')).toBeNull();
+    expect(preview.queryByTestId('delta-add-span')).toBeNull();
+    expect(
+      preview.getByTestId('barbell-svg').props.accessibilityLabel
+    ).toBe(formatEmptyBarSleeveAccessibilityLabel(7));
   });
 
   it('always shows the transition rest card regardless of the breather preference and expires silently at 0:00', async () => {
