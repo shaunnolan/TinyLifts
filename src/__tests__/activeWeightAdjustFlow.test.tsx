@@ -408,6 +408,7 @@ describe('Active work-set Adjust trigger and single-lift sheet flow', () => {
 
     resetStore({
       phase: 'stationShift',
+      loadedPlatesPerSideKg: [25],
       pendingStationShift: {
         fromLiftId: 'squat',
         toLiftId: 'bench-press',

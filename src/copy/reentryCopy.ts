@@ -65,7 +65,7 @@ export function formatReentryPreviewLine(
 
 export const REENTRY_COPY_POLICY = {
   /** Never render an exact elapsed day/week/month count in re-entry UI copy. */
-  exactDayCountPattern: /\b\d+\s*[- ]?\s*(?:days?|weeks?|months?)\b/i,
+  exactDayCountPattern: /\b\d+\+?\s*[- ]?\s*(?:days?|weeks?|months?)\b/i,
   /** Calm, zero-guilt tone terms that must never appear in re-entry copy. */
   bannedToneTerms: [
     'failed',

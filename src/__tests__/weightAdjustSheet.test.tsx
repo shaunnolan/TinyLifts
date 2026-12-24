@@ -578,18 +578,19 @@ describe('WeightAdjustSheet — single-lift mode', () => {
 
     expect(minus.props.accessibilityState).toMatchObject({ disabled: true });
     expect(flattenedStyle(minus).opacity).toBeCloseTo(0.35);
+    expect(plus.props.accessibilityState).toMatchObject({ disabled: false });
 
-    await fireEvent.press(plus);
+    await fireEvent.press(screen.getByTestId('weight-adjust-plus'));
     expect(screen.getByTestId('weight-adjust-hero-weight')).toHaveTextContent(
       formatWeightValueKg(21)
     );
     expect(screen.getByTestId('weight-adjust-minus').props.accessibilityState)
       .toMatchObject({ disabled: false });
-    await fireEvent.press(plus);
+    await fireEvent.press(screen.getByTestId('weight-adjust-plus'));
     expect(screen.getByTestId('weight-adjust-hero-weight')).toHaveTextContent(
       formatWeightValueKg(22)
     );
-    await fireEvent.press(plus);
+    await fireEvent.press(screen.getByTestId('weight-adjust-plus'));
     expect(screen.getByTestId('weight-adjust-hero-weight')).toHaveTextContent(
       formatWeightValueKg(22.5)
     );
