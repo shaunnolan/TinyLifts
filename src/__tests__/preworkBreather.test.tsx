@@ -26,6 +26,7 @@ import {
   formatDeltaInstruction,
   formatKeepCurrentWeightInstruction,
   formatKeepOnBar,
+  formatRemovePill,
   formatSetPrescription,
   NEXT_CHANGE_PREFIX,
 } from '../copy/format';
@@ -43,6 +44,11 @@ import {
 } from '../program/programEngine';
 import { REST_MISSED_REP_HEADLINE } from '../program/progression';
 import { buildBreatherDeltaPreview } from '../rest/deltaPreview';
+import {
+  DEFAULT_APP_SETTINGS,
+  DEFAULT_COMMERCIAL_PLATES,
+  deriveEquipmentConfig,
+} from '../settings/settings';
 import { usePreferencesStore } from '../store/preferencesStore';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
@@ -87,6 +93,7 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     restCuePlayed: false,
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     ...overrides,
   });
 }
@@ -223,7 +230,7 @@ describe('Pre-work set breather', () => {
       resetStore({
         phase: 'breather',
         completedSets: completedLowSquatWarmups(),
-        loadedPlatesPerSideKg: [20],
+        loadedPlatesPerSideKg: [10, 5, 5],
         breatherEndsAt: baseTime + BREATHER_DURATION_MS,
       });
 
@@ -305,7 +312,9 @@ describe('Pre-work set breather', () => {
     }
 
     expect(useSessionStore.getState().phase).toBe('breather');
-    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([20]);
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([
+      10, 5, 5,
+    ]);
     expect(getByTestId('breather-screen')).toBeTruthy();
     expect(getByTestId('breather-countdown').props.children).toBe(
       formatBreatherTime(BREATHER_DURATION_MS)
@@ -323,19 +332,18 @@ describe('Pre-work set breather', () => {
     const deltaPreview = within(getByTestId('breather-delta-preview'));
     const sleeve = deltaPreview.getByTestId('breather-barbell-sleeve');
     const sleeveQueries = within(sleeve);
-    expect(sleeveQueries.getByTestId('plate-group-keep-0')).toBeTruthy();
-    expect(textContent(sleeveQueries.getByTestId('plate-label-keep-0'))).toBe(
-      formatWeightKg(20)
+    expect(sleeveQueries.queryByTestId('plate-group-keep-0')).toBeNull();
+    expect(sleeveQueries.getByTestId('plate-group-add-0')).toBeTruthy();
+    expect(textContent(sleeveQueries.getByTestId('plate-label-add-0'))).toBe(
+      formatWeightKg(25)
     );
-    expect(sleeveQueries.getByTestId('plate-group-add-1')).toBeTruthy();
-    expect(textContent(sleeveQueries.getByTestId('plate-label-add-1'))).toBe(
-      formatWeightKg(5)
-    );
-    expect(sleeveQueries.queryByTestId('plate-group-remove-1')).toBeNull();
+    expect(sleeveQueries.queryByTestId('plate-group-remove-0')).toBeNull();
     expect(sleeveQueries.getByTestId('delta-badge-add')).toHaveTextContent(
-      formatAddPerSide(5)
+      formatAddPerSide(25)
     );
-    expect(sleeveQueries.queryByTestId('delta-badge-remove')).toBeNull();
+    expect(sleeveQueries.getByTestId('delta-badge-remove')).toHaveTextContent(
+      formatRemovePill(20)
+    );
     const arrowShaft = sleeveQueries.getByTestId('delta-add-arrow-shaft');
     expect(resolvedColor(arrowShaft.props.stroke)).toBe(
       processColor(DELTA_ARROW_ADD_COLOR)
@@ -361,12 +369,12 @@ describe('Pre-work set breather', () => {
 
     expect(useSessionStore.getState().phase).toBe('active');
     expect(useSessionStore.getState().breatherEndsAt).toBeNull();
-    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([20, 5]);
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([25]);
     expect(getByTestId('active-set-screen')).toBeTruthy();
     expect(getByText(formatActiveSetPill('Squat', workSetOne))).toBeTruthy();
     expect(getByText(formatSetPrescription(5, 70))).toBeTruthy();
 
-    expectSettledWorkSetSleeve(screen, [20, 5]);
+    expectSettledWorkSetSleeve(screen, [25]);
 
     await fireEvent.press(getByTestId('done-reps-button'));
     expect(getByTestId('banked-screen')).toBeTruthy();
@@ -390,11 +398,11 @@ describe('Pre-work set breather', () => {
     await fireEvent.press(getByTestId('breather-skip-button'));
 
     expect(useSessionStore.getState().phase).toBe('active');
-    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([20, 5]);
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([25]);
     expect(
       getByText(formatActiveSetPill('Squat', workSetOneOfThree))
     ).toBeTruthy();
-    expectSettledWorkSetSleeve(screen, [20, 5]);
+    expectSettledWorkSetSleeve(screen, [25]);
 
     await fireEvent.press(getByTestId('done-reps-button'));
     expect(useSessionStore.getState().phase).toBe('rest');
@@ -403,11 +411,11 @@ describe('Pre-work set breather', () => {
     });
 
     expect(useSessionStore.getState().phase).toBe('active');
-    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([20, 5]);
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([25]);
     expect(
       getByText(formatActiveSetPill('Squat', workSetTwoOfThree))
     ).toBeTruthy();
-    expectSettledWorkSetSleeve(screen, [20, 5]);
+    expectSettledWorkSetSleeve(screen, [25]);
   });
 
   it('computes the target plate plan from the loaded stack for the breather', () => {
@@ -422,12 +430,15 @@ describe('Pre-work set breather', () => {
       setNumber: 5,
       currentWeightKg: 60,
       nextWeightKg: 70,
+      barWeightKg: 20,
+      availablePlatesKg: DEFAULT_COMMERCIAL_PLATES,
       currentPlatesPerSideKg: [20],
     });
     expect(preview.targetPlan.currentPlatesPerSideKg).toEqual([20]);
-    expect(preview.targetPlan.targetPlatesPerSideKg).toEqual([20, 5]);
-    expect(preview.targetPlan.addPerSideKg).toBe(5);
-    expect(preview.targetPlan.removePerSideKg).toBe(0);
+    expect(preview.targetPlan.targetPlatesPerSideKg).toEqual([25]);
+    expect(preview.targetPlan.addPerSideKg).toBe(25);
+    expect(preview.targetPlan.removePerSideKg).toBe(20);
+    expect(preview.change).toBe('swap');
   });
 
   it('never falls back to Keep current weight in a breather delta preview', () => {
@@ -457,7 +468,7 @@ describe('Pre-work set breather', () => {
     resetStore({
       phase: 'breather',
       completedSets: completedLowSquatWarmups(),
-      loadedPlatesPerSideKg: [20],
+      loadedPlatesPerSideKg: [10, 5, 5],
       breatherEndsAt: baseTime + BREATHER_DURATION_MS,
       lastSetFeedback: {
         liftId: 'squat',
@@ -496,12 +507,12 @@ describe('Pre-work set breather', () => {
 
     expect(useSessionStore.getState().phase).toBe('active');
     expect(useSessionStore.getState().breatherEndsAt).toBeNull();
-    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([20, 5]);
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([25]);
     expect(getByTestId('active-set-screen')).toBeTruthy();
     expect(getByText(formatActiveSetPill('Squat', workSetOne))).toBeTruthy();
     expect(queryByTestId('rest-missed-rep-notice')).toBeNull();
     expect(queryByTestId('single-cue-alert')).toBeNull();
-    expectSettledWorkSetSleeve(screen, [20, 5]);
+    expectSettledWorkSetSleeve(screen, [25]);
     expect(vibrateSpy).not.toHaveBeenCalled();
     expect(createAudioPlayerMock).not.toHaveBeenCalled();
 

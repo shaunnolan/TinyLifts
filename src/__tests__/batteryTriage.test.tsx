@@ -1,9 +1,10 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import { ACTIVE_SET_COPY } from '../copy/activeSetCopy';
+import { CHECKMARK } from '../copy/launchCopy';
 import {
   BATTERY_SEGMENT_COUNT,
   formatActiveSetPill,
@@ -18,7 +19,7 @@ import {
 } from '../program/programEngine';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
-import { typography } from '../theme/tokens';
+import { fontFamilies, lightPalette, typography } from '../theme/tokens';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -54,7 +55,7 @@ describe('Battery Level triage', () => {
   beforeEach(() => resetStore());
 
   it('renders the 3-column selector, selected state, detail strip, and Empty Bar card on Launch', async () => {
-    const { getByTestId, getByText } = await renderScreen();
+    const { getByTestId, getByText, queryByTestId } = await renderScreen();
 
     const low = getByTestId('battery-option-low');
     const half = getByTestId('battery-option-half');
@@ -83,9 +84,33 @@ describe('Battery Level triage', () => {
     expect(half.props.accessibilityState).toMatchObject({ selected: false });
     expect(full.props.accessibilityState).toMatchObject({ selected: true });
 
-    expect(getByTestId('battery-check-full')).toBeTruthy();
-    expect(() => getByTestId('battery-check-low')).toThrow();
-    expect(() => getByTestId('battery-check-half')).toThrow();
+    for (const level of BATTERY_ORDER) {
+      expect(queryByTestId(`battery-check-${level}`)).toBeNull();
+      expect(
+        within(getByTestId(`battery-option-${level}`)).queryByText(CHECKMARK)
+      ).toBeNull();
+    }
+    expect(
+      within(getByTestId('battery-detail-strip')).queryByText(CHECKMARK)
+    ).toBeNull();
+
+    const fullStyle = StyleSheet.flatten(full.props.style) as Record<
+      string,
+      unknown
+    >;
+    expect(fullStyle).toMatchObject({
+      backgroundColor: lightPalette.selectionFill,
+      borderColor: lightPalette.selectionBorder,
+      borderWidth: 1,
+    });
+    expect(
+      StyleSheet.flatten(
+        within(full).getByText(BATTERY_META.full.label).props.style
+      )
+    ).toMatchObject({
+      color: lightPalette.selectionInk,
+      fontFamily: fontFamilies.bold,
+    });
 
     expect(getByTestId('battery-detail-strip')).toBeTruthy();
     expect(getByText(BATTERY_META.full.detail)).toBeTruthy();
@@ -98,7 +123,7 @@ describe('Battery Level triage', () => {
   });
 
   it('updates selected state and active detail strip when choosing another battery level', async () => {
-    const { getByTestId, getByText } = await renderScreen();
+    const { getByTestId, getByText, queryByTestId } = await renderScreen();
 
     await fireEvent.press(getByTestId('battery-option-low'));
 
@@ -108,13 +133,23 @@ describe('Battery Level triage', () => {
     expect(
       getByTestId('battery-option-full').props.accessibilityState
     ).toMatchObject({ selected: false });
-    expect(getByTestId('battery-check-low')).toBeTruthy();
+    expect(queryByTestId('battery-check-low')).toBeNull();
+    expect(queryByTestId('battery-check-full')).toBeNull();
+    expect(
+      within(getByTestId('battery-option-low')).queryByText(CHECKMARK)
+    ).toBeNull();
+    expect(
+      within(getByTestId('battery-detail-strip')).queryByText(CHECKMARK)
+    ).toBeNull();
     expect(getByText(BATTERY_META.low.detail)).toBeTruthy();
     expect(useSessionStore.getState().battery).toBe('low');
 
     await fireEvent.press(getByTestId('battery-option-half'));
     expect(getByText(BATTERY_META.half.detail)).toBeTruthy();
-    expect(getByTestId('battery-check-half')).toBeTruthy();
+    expect(queryByTestId('battery-check-half')).toBeNull();
+    expect(
+      within(getByTestId('battery-option-half')).queryByText(CHECKMARK)
+    ).toBeNull();
     expect(useSessionStore.getState().battery).toBe('half');
   });
 

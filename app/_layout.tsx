@@ -11,6 +11,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
+import { useSettingsStore } from '../src/store/settingsStore';
 
 function RootStack() {
   const { mode, colors } = useTheme();
@@ -36,8 +37,9 @@ export default function RootLayout() {
     Figtree_700Bold,
     Figtree_800ExtraBold,
   });
+  const settingsHydrated = useSettingsStore((state) => state.hydrated);
 
-  if (!fontsLoaded) {
+  if (!fontsLoaded || !settingsHydrated) {
     return null;
   }
 

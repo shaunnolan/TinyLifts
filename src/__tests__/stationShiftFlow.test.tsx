@@ -14,6 +14,7 @@ import {
   formatStationStatusLine,
   sentenceCaseLiftName,
 } from '../copy/format';
+import { CHECKMARK } from '../copy/launchCopy';
 import {
   STATION_SHIFT_COPY,
   STATION_SHIFT_POLICY,
@@ -30,7 +31,7 @@ import {
   useSessionStore,
 } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
-import { darkPalette, lightPalette } from '../theme/tokens';
+import { darkPalette, fontFamilies, lightPalette } from '../theme/tokens';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -118,7 +119,7 @@ describe('Station Shift flow', () => {
       phase: 'active',
       battery: 'half',
       completedSets: completedBeforeShift,
-      loadedPlatesPerSideKg: [20, 5],
+      loadedPlatesPerSideKg: [25],
     });
 
     const screen = await renderScreen();
@@ -150,25 +151,46 @@ describe('Station Shift flow', () => {
       screen.getByText(formatStationShiftHeader(squatLabel, benchPressLabel))
     ).toBeTruthy();
 
-    // Environment toggle stays neutral when unselected; selected uses subtle
-    // emerald tint/border/check.
-    expect(
-      screen.getByTestId('station-env-same-rack').props.accessibilityState
-    ).toMatchObject({ selected: true });
-    expect(
-      flattenedStyle(screen.getByTestId('station-env-same-rack')).backgroundColor
-    ).toBe(lightPalette.selectedTint);
-    expect(
-      flattenedStyle(screen.getByTestId('station-env-same-rack')).borderColor
-    ).toBe(lightPalette.selectedBorder);
+    // Environment toggle stays neutral when unselected; selected uses Option A
+    // mint fill, 1px emerald border, bold dark emerald text, and no tick.
+    const sameRack = screen.getByTestId('station-env-same-rack');
+    const separateStation = screen.getByTestId(
+      'station-env-separate-station'
+    );
+    expect(sameRack.props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    expect(separateStation.props.accessibilityState).toMatchObject({
+      selected: false,
+    });
+    expect(flattenedStyle(sameRack)).toMatchObject({
+      backgroundColor: lightPalette.selectionFill,
+      borderColor: lightPalette.selectionBorder,
+      borderWidth: 1,
+    });
+    const sameRackLabel = within(sameRack).getByText(
+      STATION_SHIFT_COPY.environment.sameRack
+    );
+    expect(flattenedStyle(sameRackLabel)).toMatchObject({
+      color: lightPalette.selectionInk,
+      fontFamily: fontFamilies.bold,
+    });
+    expect(within(sameRack).queryByText(CHECKMARK)).toBeNull();
+    expect(screen.queryByText(CHECKMARK)).toBeNull();
+    expect(flattenedStyle(separateStation)).toMatchObject({
+      backgroundColor: lightPalette.card,
+      borderColor: lightPalette.border,
+      borderWidth: 1,
+    });
 
     // Transition plan banner is quiet/neutral, not emerald.
     const banner = screen.getByTestId('transition-plan-banner');
     expect(flattenedStyle(banner).backgroundColor).toBe(lightPalette.card);
     expect(flattenedStyle(banner).borderColor).toBe(lightPalette.border);
 
-    // Uniform neutral step badges and monochrome step-type labels.
-    for (const stepNumber of [1, 2, 3]) {
+    // Uniform neutral step badges and monochrome step-type labels. Pins
+    // adjustment steps are no longer part of the station shift plan.
+    for (const stepNumber of [1, 2]) {
       const badge = screen.getByTestId(
         `station-step-number-${stepNumber}`
       );
@@ -183,12 +205,10 @@ describe('Station Shift flow', () => {
       STATION_SHIFT_COPY.stepKindLabels.unload
     );
     expect(screen.getByTestId('station-step-type-2').props.children).toBe(
-      STATION_SHIFT_COPY.stepKindLabels.adjust
-    );
-    expect(screen.getByTestId('station-step-type-3').props.children).toBe(
       STATION_SHIFT_COPY.stepKindLabels.setup
     );
-    expect(screen.queryByTestId('station-step-4')).toBeNull();
+    expect(screen.queryByTestId('station-step-3')).toBeNull();
+    expect(screen.queryByText(/J-cup|safeties/i)).toBeNull();
     expect(
       screen.queryByText(STATION_SHIFT_COPY.stepKindLabels.load)
     ).toBeNull();
@@ -199,7 +219,7 @@ describe('Station Shift flow', () => {
     expect(
       screen.getByText(
         STATION_SHIFT_COPY.steps.weightDropUnloadAll(
-          describePlatesForUnload([20, 5])
+          describePlatesForUnload([25])
         )
       )
     ).toBeTruthy();
@@ -232,9 +252,30 @@ describe('Station Shift flow', () => {
     // Toggle preference updates instructions immediately and persists.
     await fireEvent.press(screen.getByTestId('station-env-separate-station'));
     expect(
-      screen.getByTestId('station-env-separate-station').props
-        .accessibilityState
+      screen.getByTestId('station-env-separate-station').props.accessibilityState
     ).toMatchObject({ selected: true });
+    expect(
+      screen.getByTestId('station-env-same-rack').props.accessibilityState
+    ).toMatchObject({ selected: false });
+    const selectedSeparate = screen.getByTestId(
+      'station-env-separate-station'
+    );
+    expect(flattenedStyle(selectedSeparate)).toMatchObject({
+      backgroundColor: lightPalette.selectionFill,
+      borderColor: lightPalette.selectionBorder,
+      borderWidth: 1,
+    });
+    const selectedSeparateLabel = within(selectedSeparate).getByText(
+      STATION_SHIFT_COPY.environment.separateStation
+    );
+    expect(flattenedStyle(selectedSeparateLabel)).toMatchObject({
+      color: lightPalette.selectionInk,
+      fontFamily: fontFamilies.bold,
+    });
+    expect(within(selectedSeparate).queryByText(CHECKMARK)).toBeNull();
+    expect(
+      flattenedStyle(screen.getByTestId('station-env-same-rack')).backgroundColor
+    ).toBe(lightPalette.card);
     expect(
       screen.getByText(STATION_SHIFT_COPY.setup.moveToBenchStation)
     ).toBeTruthy();
@@ -336,12 +377,11 @@ describe('Station Shift flow', () => {
     expect(
       screen.getByText(formatStationCtaLabel(barbellRowLabel))
     ).toBeTruthy();
-    expect(
-      screen.getByText(STATION_SHIFT_COPY.stepKindLabels.adjust)
-    ).toBeTruthy();
-    expect(
-      screen.getByText(STATION_SHIFT_COPY.stepKindLabels.setup)
-    ).toBeTruthy();
+    expect(screen.getByTestId('station-step-type-1').props.children).toBe(
+      STATION_SHIFT_COPY.stepKindLabels.setup
+    );
+    expect(screen.queryByTestId('station-step-2')).toBeNull();
+    expect(screen.queryByText(/J-cup|safeties/i)).toBeNull();
 
     await fireEvent.press(
       screen.getByTestId('continue-station-shift-button')
@@ -483,16 +523,27 @@ describe('Station Shift flow', () => {
       darkPalette.inkSecondary
     );
 
-    expect(
-      flattenedStyle(screen.getByTestId('station-env-same-rack')).backgroundColor
-    ).toBe(darkPalette.selectedTint);
-    expect(
-      flattenedStyle(screen.getByTestId('station-env-same-rack')).borderColor
-    ).toBe(darkPalette.selectedBorder);
-    expect(
-      flattenedStyle(screen.getByTestId('station-env-separate-station'))
-        .borderColor
-    ).toBe(darkPalette.border);
+    const selectedEnv = screen.getByTestId('station-env-same-rack');
+    const unselectedEnv = screen.getByTestId('station-env-separate-station');
+    expect(flattenedStyle(selectedEnv)).toMatchObject({
+      backgroundColor: darkPalette.selectionFill,
+      borderColor: darkPalette.selectionBorder,
+      borderWidth: 1,
+    });
+    const selectedEnvLabel = within(selectedEnv).getByText(
+      STATION_SHIFT_COPY.environment.sameRack
+    );
+    expect(flattenedStyle(selectedEnvLabel)).toMatchObject({
+      color: darkPalette.selectionInk,
+      fontFamily: fontFamilies.bold,
+    });
+    expect(within(selectedEnv).queryByText(CHECKMARK)).toBeNull();
+    expect(screen.queryByText(CHECKMARK)).toBeNull();
+    expect(flattenedStyle(unselectedEnv)).toMatchObject({
+      backgroundColor: darkPalette.card,
+      borderColor: darkPalette.border,
+      borderWidth: 1,
+    });
     expect(
       flattenedStyle(screen.getByTestId('continue-station-shift-button'))
         .backgroundColor

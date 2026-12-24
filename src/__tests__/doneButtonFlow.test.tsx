@@ -5,12 +5,15 @@ import EmptyBarSmokeScreen from '../../app/index';
 import {
   BatteryLevel,
   expandPlanSets,
-  generateSessionPlan,
   ProgramId,
   WorkoutId,
 } from '../program/programEngine';
 import { formatActiveSetPill } from '../copy/format';
-import { useSessionStore } from '../store/sessionStore';
+import {
+  DEFAULT_APP_SETTINGS,
+  deriveEquipmentConfig,
+} from '../settings/settings';
+import { selectSessionPlan, useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 
 const initialMetrics = {
@@ -47,6 +50,7 @@ function setLaunchState(
     stationEnvironment: 'same-rack',
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
   });
 }
 
@@ -66,7 +70,13 @@ describe('Done button flow', () => {
       await fireEvent.press(getByTestId('start-empty-bar-button'));
 
       const sets = expandPlanSets(
-        generateSessionPlan(programId, workoutId, battery)
+        selectSessionPlan({
+          programId,
+          workoutId,
+          battery,
+          equipmentConfig: useSessionStore.getState().equipmentConfig,
+        }),
+        useSessionStore.getState().liftWeights
       );
 
       for (let index = 0; index < sets.length; index += 1) {

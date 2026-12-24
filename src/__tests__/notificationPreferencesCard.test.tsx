@@ -1,6 +1,13 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
 import { NotificationPreferencesCard } from '../components/NotificationPreferencesCard';
 import { NOTIFICATION_PREFERENCES_COPY } from '../copy/notificationsCopy';
@@ -17,6 +24,14 @@ import {
   NOTIFICATION_PREFERENCES_STORAGE_KEY,
 } from '../storage/notificationPreferenceStorage';
 import { ThemeProvider } from '../theme/ThemeProvider';
+import { darkPalette, fontFamilies } from '../theme/tokens';
+
+function flattenedStyle(node: { props: Record<string, any> }) {
+  return StyleSheet.flatten(node.props.style as never) as Record<
+    string,
+    any
+  >;
+}
 
 function resetStores() {
   useNotificationPreferencesStore.setState({
@@ -70,6 +85,27 @@ describe('Launch screen gentle reminder preferences', () => {
         ).toBe(true)
       );
     });
+    const enabledAnchor = getByTestId('notification-anchor-heading-home');
+    expect(enabledAnchor.props.accessibilityState).toMatchObject({
+      checked: true,
+    });
+    expect(flattenedStyle(enabledAnchor)).toMatchObject({
+      backgroundColor: darkPalette.selectionFill,
+      borderColor: darkPalette.selectionBorder,
+      borderWidth: 1,
+    });
+    const enabledAnchorLabel = within(enabledAnchor).getByText(
+      TRANSITION_ANCHORS['heading-home'].label
+    );
+    expect(flattenedStyle(enabledAnchorLabel)).toMatchObject({
+      color: darkPalette.selectionInk,
+      fontFamily: fontFamilies.bold,
+    });
+    expect(
+      within(enabledAnchor).getByText(
+        NOTIFICATION_PREFERENCES_COPY.checkedGlyph
+      )
+    ).toBeTruthy();
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
 
     await act(async () => {
@@ -80,6 +116,17 @@ describe('Launch screen gentle reminder preferences', () => {
         )
       );
     });
+    const enabledReengagement = getByTestId(
+      'notification-reengagement-toggle'
+    );
+    expect(enabledReengagement.props.accessibilityState).toMatchObject({
+      checked: true,
+    });
+    expect(
+      within(enabledReengagement).getByText(
+        NOTIFICATION_PREFERENCES_COPY.checkedGlyph
+      )
+    ).toBeTruthy();
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
 
     expect(await loadNotificationPreferences()).toEqual({
@@ -100,6 +147,11 @@ describe('Launch screen gentle reminder preferences', () => {
         ).toBe(false)
       );
     });
+    expect(
+      within(getByTestId('notification-anchor-heading-home')).queryByText(
+        NOTIFICATION_PREFERENCES_COPY.checkedGlyph
+      )
+    ).toBeNull();
     expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith(
       NOTIFICATION_IDENTIFIERS['heading-home']
     );

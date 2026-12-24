@@ -9,3 +9,5 @@ export function roundPlateWeight(value: number): number {
 export function formatWeightKg(value: number): string {
   return String(roundPlateWeight(value));
 }
+
+export const fmtKg = formatWeightKg;

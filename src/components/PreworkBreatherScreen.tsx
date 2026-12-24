@@ -45,18 +45,18 @@ export function PreworkBreatherScreen() {
     programId,
     workoutId,
     battery,
-    targetWeightKg,
     liftWeights,
     completedSets,
     loadedPlatesPerSideKg,
     breatherEndsAt,
     finishBreather,
+    equipmentConfig,
   } = useSessionStore();
   const [now, setNow] = useState(() => Date.now());
 
   const plan = useMemo(
-    () => selectSessionPlan({ programId, workoutId, battery }),
-    [programId, workoutId, battery]
+    () => selectSessionPlan({ programId, workoutId, battery, equipmentConfig }),
+    [programId, workoutId, battery, equipmentConfig]
   );
   const upcomingSet = useMemo(
     () => getCurrentPlannedSet(plan, completedSets, liftWeights),
@@ -68,9 +68,13 @@ export function PreworkBreatherScreen() {
       return null;
     }
     const lastCompleted = completedSets[completedSets.length - 1];
+    const barWeightKg = equipmentConfig.barWeightKg;
     const currentWeightKg =
-      lastCompleted?.targetWeightKg ?? targetWeightKg;
-    const nextWeightKg = selectSetWeightKg({ liftWeights }, upcomingSet);
+      lastCompleted?.targetWeightKg ?? barWeightKg;
+    const nextWeightKg = selectSetWeightKg(
+      { liftWeights, equipmentConfig },
+      upcomingSet
+    );
     return {
       nextWeightKg,
       deltaPreview: buildBreatherDeltaPreview({
@@ -78,15 +82,18 @@ export function PreworkBreatherScreen() {
         setNumber: completedSets.length + 1,
         currentWeightKg,
         nextWeightKg,
+        barWeightKg,
+        availablePlatesKg: equipmentConfig.availablePlatesKg,
+        platePairLimits: equipmentConfig.platePairLimits,
         currentPlatesPerSideKg: loadedPlatesPerSideKg,
       }),
     };
   }, [
     upcomingSet,
     completedSets,
-    targetWeightKg,
     liftWeights,
     loadedPlatesPerSideKg,
+    equipmentConfig,
   ]);
 
   useEffect(() => {

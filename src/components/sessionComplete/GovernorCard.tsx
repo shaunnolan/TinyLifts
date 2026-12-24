@@ -1,11 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import {
-  GOVERNOR_COPY,
-  SESSION_COMPLETE_COPY,
-} from '../../copy/sessionCompleteCopy';
+import { GOVERNOR_COPY } from '../../copy/sessionCompleteCopy';
 import { useTheme } from '../../theme/ThemeProvider';
-import { radii, spacing, touchTargets } from '../../theme/tokens';
+import { fontFamilies, radii, spacing, touchTargets } from '../../theme/tokens';
 import { AppText } from '../ui';
 
 export interface GovernorCardProps {
@@ -49,31 +46,24 @@ export function GovernorCard({ enabled, onToggle }: GovernorCardProps) {
         style={({ pressed }) => [
           styles.toggle,
           {
-            backgroundColor: enabled ? colors.selectedTint : colors.card,
-            borderColor: enabled ? colors.selectedBorder : colors.border,
-            borderWidth: enabled ? 1.5 : 1,
+            backgroundColor: enabled ? colors.selectionFill : colors.card,
+            borderColor: enabled ? colors.selectionBorder : colors.border,
+            borderWidth: 1,
             opacity: pressed ? 0.85 : 1,
           },
         ]}
       >
-        <AppText variant="body-md" color={enabled ? 'primary' : 'secondary'}>
+        <AppText
+          variant="body-md"
+          color={enabled ? 'primary' : 'secondary'}
+          style={
+            enabled
+              ? [styles.enabledLabel, { color: colors.selectionInk }]
+              : undefined
+          }
+        >
           {GOVERNOR_COPY.toggleLabel}
         </AppText>
-        <View
-          style={[
-            styles.checkBox,
-            {
-              backgroundColor: enabled ? colors.selectedBorder : 'transparent',
-              borderColor: enabled ? colors.selectedBorder : colors.inkMuted,
-            },
-          ]}
-        >
-          {enabled ? (
-            <AppText variant="caption" color="onAccent">
-              {SESSION_COMPLETE_COPY.checkmark}
-            </AppText>
-          ) : null}
-        </View>
       </Pressable>
 
       {enabled ? (
@@ -113,12 +103,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  checkBox: {
-    width: 20,
-    height: 20,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
+  enabledLabel: {
+    fontFamily: fontFamilies.bold,
   },
 });

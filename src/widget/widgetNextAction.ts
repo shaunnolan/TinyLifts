@@ -4,6 +4,7 @@ import {
   generateSessionPlan,
   getCurrentPlannedSet,
   nextWorkoutId,
+  PlanEquipmentOptions,
   ProgramId,
   WorkoutId,
 } from '../program/programEngine';
@@ -16,7 +17,15 @@ import {
   formatWidgetNextActionWeighted,
 } from '../copy/launchCopy';
 import { sentenceCaseLiftName } from '../copy/format';
-import { DEFAULT_BAR_WEIGHT_KG } from '../solver/plateSolver';
+import {
+  DEFAULT_BAR_WEIGHT_KG,
+  roundPlateWeight,
+} from '../solver/plateSolver';
+import {
+  DEFAULT_APP_SETTINGS,
+  deriveEquipmentConfig,
+  EquipmentConfig,
+} from '../settings/settings';
 import { WIDGET_START_URL } from './widgetDeepLink';
 
 export {
@@ -41,6 +50,7 @@ export interface WidgetSnapshotSource {
   battery: BatteryLevel;
   liftWeights: WorkingWeightsKg;
   completedSets: readonly CompletedSetRecord[];
+  equipmentConfig?: EquipmentConfig;
 }
 
 export interface WidgetSnapshot {
@@ -67,16 +77,17 @@ export function formatWidgetNextAction(
 }
 
 function buildDefaultNextLabel(
-  plan: ReturnType<typeof generateSessionPlan>
+  plan: ReturnType<typeof generateSessionPlan>,
+  barWeightKg: number
 ): string {
   const firstExercise = plan.exercises[0];
   if (!firstExercise) {
-    return DEFAULT_WIDGET_NEXT_LABEL;
+    return formatWidgetNextAction('Squat', 5, barWeightKg, true);
   }
   return formatWidgetNextAction(
     sentenceCaseLiftName(firstExercise.liftId),
     firstExercise.warmUpReps,
-    DEFAULT_BAR_WEIGHT_KG,
+    barWeightKg,
     true
   );
 }
@@ -84,6 +95,24 @@ function buildDefaultNextLabel(
 export function buildWidgetSnapshot(
   source: WidgetSnapshotSource
 ): WidgetSnapshot {
+  const equipmentConfig =
+    source.equipmentConfig ??
+    deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment);
+  const barWeightKg =
+    Number.isFinite(equipmentConfig.barWeightKg) &&
+    equipmentConfig.barWeightKg > 0
+      ? roundPlateWeight(equipmentConfig.barWeightKg)
+      : DEFAULT_BAR_WEIGHT_KG;
+  const planOptions: PlanEquipmentOptions = {
+    barWeightKg,
+    availablePlatesKg: equipmentConfig.availablePlatesKg,
+    platePairLimits: equipmentConfig.platePairLimits,
+    maxLoadKg: equipmentConfig.maxLoadKg,
+  };
+  const setOptions = {
+    availablePlatesKg: equipmentConfig.availablePlatesKg,
+    platePairLimits: equipmentConfig.platePairLimits,
+  };
   let nextLabel: string;
 
   if (
@@ -95,7 +124,8 @@ export function buildWidgetSnapshot(
     const plan = generateSessionPlan(
       source.programId,
       source.workoutId,
-      source.battery
+      source.battery,
+      planOptions
     );
     const currentSet = getCurrentPlannedSet(
       plan,
@@ -103,20 +133,26 @@ export function buildWidgetSnapshot(
       source.liftWeights
     );
     if (currentSet) {
-      const weightKg = getSetTargetWeightKg(currentSet, source.liftWeights);
+      const weightKg = getSetTargetWeightKg(
+        currentSet,
+        source.liftWeights,
+        barWeightKg,
+        setOptions
+      );
       nextLabel = formatWidgetNextAction(
         sentenceCaseLiftName(currentSet.liftId),
         currentSet.reps,
         weightKg,
-        weightKg <= DEFAULT_BAR_WEIGHT_KG
+        weightKg <= barWeightKg + 1e-9
       );
     } else {
       const nextPlan = generateSessionPlan(
         source.programId,
         nextWorkoutId(source.workoutId),
-        'full'
+        'full',
+        planOptions
       );
-      nextLabel = buildDefaultNextLabel(nextPlan);
+      nextLabel = buildDefaultNextLabel(nextPlan, barWeightKg);
     }
   } else {
     // Banking advances the stored workoutId once, so a banked session is
@@ -125,9 +161,10 @@ export function buildWidgetSnapshot(
     const plan = generateSessionPlan(
       source.programId,
       source.workoutId,
-      battery
+      battery,
+      planOptions
     );
-    nextLabel = buildDefaultNextLabel(plan);
+    nextLabel = buildDefaultNextLabel(plan, barWeightKg);
   }
 
   return {

@@ -10,6 +10,10 @@ import {
   formatSetTargetLine,
 } from '../copy/format';
 import { LIFT_NAMES, PROGRAMS } from '../program/programEngine';
+import {
+  DEFAULT_APP_SETTINGS,
+  deriveEquipmentConfig,
+} from '../settings/settings';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 
@@ -40,6 +44,7 @@ describe('Empty Bar smoke path', () => {
       completedSets: [],
       restEndsAt: null,
       restCuePlayed: false,
+      equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     });
   });
 

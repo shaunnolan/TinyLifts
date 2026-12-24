@@ -56,8 +56,70 @@ import {
   loadStationEnvironment,
   saveStationEnvironment,
 } from '../storage/stationPreferenceStorage';
+import {
+  deriveEquipmentConfig,
+  EquipmentConfig,
+  FeedbackSetting,
+  mapFeedbackToCueMode,
+} from '../settings/settings';
 import type { WidgetSnapshotSource } from '../widget/widgetNextAction';
 import { usePreferencesStore } from './preferencesStore';
+import { useSettingsStore } from './settingsStore';
+
+type EquipmentConfigCarrier = { equipmentConfig?: EquipmentConfig };
+
+export function equipmentConfigsEqual(
+  first: EquipmentConfig | undefined,
+  second: EquipmentConfig | undefined
+): boolean {
+  if (first === second) {
+    return true;
+  }
+  if (!first || !second) {
+    return false;
+  }
+  if (
+    first.environment !== second.environment ||
+    first.barWeightKg !== second.barWeightKg ||
+    first.maxLoadKg !== second.maxLoadKg
+  ) {
+    return false;
+  }
+  if (first.availablePlatesKg.length !== second.availablePlatesKg.length) {
+    return false;
+  }
+  for (let index = 0; index < first.availablePlatesKg.length; index += 1) {
+    if (first.availablePlatesKg[index] !== second.availablePlatesKg[index]) {
+      return false;
+    }
+  }
+  const firstLimits = first.platePairLimits;
+  const secondLimits = second.platePairLimits;
+  if (firstLimits === undefined || secondLimits === undefined) {
+    return firstLimits === secondLimits;
+  }
+  const firstKeys = Object.keys(firstLimits);
+  const secondKeys = Object.keys(secondLimits);
+  if (firstKeys.length !== secondKeys.length) {
+    return false;
+  }
+  for (const key of firstKeys) {
+    const weightKg = Number(key);
+    if (firstLimits[weightKg] !== secondLimits[weightKg]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function resolveEquipmentConfig(
+  state?: EquipmentConfigCarrier
+): EquipmentConfig {
+  return (
+    state?.equipmentConfig ??
+    deriveEquipmentConfig(useSettingsStore.getState().equipment)
+  );
+}
 
 export type SmokePhase =
   | 'launch'
@@ -94,6 +156,8 @@ export interface SessionStoreState {
   workoutId: WorkoutId;
   battery: BatteryLevel;
   targetWeightKg: number;
+  /** Derived equipment profile used for warm-ups, plate math, and labels. */
+  equipmentConfig: EquipmentConfig;
   /** Optional per-lift working weight overrides; defaults live in liftWeights. */
   liftWeights: WorkingWeightsKg;
   sessionsBanked: number;
@@ -151,16 +215,27 @@ export interface SessionStoreState {
 }
 
 export function selectSessionPlan(
-  state: Pick<SessionStoreState, 'programId' | 'workoutId' | 'battery'>
+  state: Pick<SessionStoreState, 'programId' | 'workoutId' | 'battery'> &
+    EquipmentConfigCarrier
 ): SessionPlan {
-  return generateSessionPlan(state.programId, state.workoutId, state.battery);
+  const equipment = resolveEquipmentConfig(state);
+  return generateSessionPlan(state.programId, state.workoutId, state.battery, {
+    barWeightKg: equipment.barWeightKg,
+    availablePlatesKg: equipment.availablePlatesKg,
+    platePairLimits: equipment.platePairLimits,
+    maxLoadKg: equipment.maxLoadKg,
+  });
 }
 
 export function selectSetWeightKg(
-  state: Pick<SessionStoreState, 'liftWeights'>,
+  state: Pick<SessionStoreState, 'liftWeights'> & EquipmentConfigCarrier,
   set: Pick<PlannedSet, 'liftId' | 'role' | 'ordinal'>
 ): number {
-  return getSetTargetWeightKg(set, state.liftWeights);
+  const equipment = resolveEquipmentConfig(state);
+  return getSetTargetWeightKg(set, state.liftWeights, equipment.barWeightKg, {
+    availablePlatesKg: equipment.availablePlatesKg,
+    platePairLimits: equipment.platePairLimits,
+  });
 }
 
 export function selectSessionStateForWidget(
@@ -172,8 +247,10 @@ export function selectSessionStateForWidget(
     | 'battery'
     | 'liftWeights'
     | 'completedSets'
-  >
+  > &
+    EquipmentConfigCarrier
 ): WidgetSnapshotSource {
+  const equipmentConfig = resolveEquipmentConfig(state);
   return {
     phase: state.phase,
     programId: state.programId,
@@ -181,16 +258,22 @@ export function selectSessionStateForWidget(
     battery: state.battery,
     liftWeights: state.liftWeights,
     completedSets: state.completedSets,
+    equipmentConfig,
   };
 }
 
 function platesForWeight(
   weightKg: number,
   currentPlatesPerSideKg: readonly number[] = [],
-  role?: 'warmup' | 'work'
+  role?: 'warmup' | 'work',
+  equipmentConfig?: EquipmentConfig
 ): number[] {
+  const equipment = equipmentConfig ?? resolveEquipmentConfig();
   return solvePlateLoading({
     targetWeightKg: weightKg,
+    barWeightKg: equipment.barWeightKg,
+    availablePlatesKg: equipment.availablePlatesKg,
+    platePairLimits: equipment.platePairLimits,
     currentPlatesPerSideKg,
     mode: role === 'warmup' ? 'warmup' : 'workset',
   }).targetPlatesPerSideKg;
@@ -202,6 +285,7 @@ type BankableState = Pick<
   | 'workoutId'
   | 'battery'
   | 'targetWeightKg'
+  | 'equipmentConfig'
   | 'liftWeights'
   | 'sessionsBanked'
   | 'lifetimeBankKg'
@@ -227,8 +311,15 @@ function buildBankedPartial(
   | 'pendingDeloads'
 > {
   const sessionsBanked = state.sessionsBanked + 1;
+  const equipmentConfig = resolveEquipmentConfig(state);
   const addedKg = computeBankedKg(completedSets, state.targetWeightKg);
-  const nextUp = buildNextUp(state.programId, state.workoutId);
+  const nextUp = buildNextUp(
+    state.programId,
+    state.workoutId,
+    undefined,
+    undefined,
+    equipmentConfig.barWeightKg
+  );
   const log: BankedSessionLog = {
     id: `session-${sessionsBanked}`,
     programId: state.programId,
@@ -250,6 +341,7 @@ function buildBankedPartial(
   const progression = evaluateDeloads({
     history: sessionHistory,
     liftWeights: state.liftWeights,
+    minimumWeightKg: equipmentConfig.barWeightKg,
   });
 
   return {
@@ -312,6 +404,7 @@ function getBreatherCompletedPatch(
   | 'lastSetFeedback'
   | 'loadedPlatesPerSideKg'
 > {
+  const equipmentConfig = resolveEquipmentConfig(state);
   const plan = selectSessionPlan(state);
   const upcomingSet = getCurrentPlannedSet(
     plan,
@@ -322,7 +415,8 @@ function getBreatherCompletedPatch(
     ? platesForWeight(
         selectSetWeightKg(state, upcomingSet),
         state.loadedPlatesPerSideKg,
-        upcomingSet.role
+        upcomingSet.role,
+        equipmentConfig
       )
     : state.loadedPlatesPerSideKg;
   return {
@@ -354,6 +448,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   workoutId: 'A',
   battery: 'full',
   targetWeightKg: 20,
+  equipmentConfig: deriveEquipmentConfig(useSettingsStore.getState().equipment),
   liftWeights: {},
   sessionsBanked: 0,
   lifetimeBankKg: 0,
@@ -401,6 +496,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         return state;
       }
 
+      const equipmentConfig = resolveEquipmentConfig(state);
       const plan = selectSessionPlan(state);
       const currentSet = getCurrentPlannedSet(
         plan,
@@ -474,7 +570,8 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           loadedPlatesPerSideKg: platesForWeight(
             currentWeightKg,
             state.loadedPlatesPerSideKg,
-            currentSet.role
+            currentSet.role,
+            equipmentConfig
           ),
           pendingStationShift: {
             fromLiftId: currentSet.liftId,
@@ -492,7 +589,8 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       const completedSetPlates = platesForWeight(
         currentWeightKg,
         state.loadedPlatesPerSideKg,
-        currentSet.role
+        currentSet.role,
+        equipmentConfig
       );
 
       if (currentSet.role === 'warmup' && nextSet.role === 'warmup') {
@@ -628,10 +726,14 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         return state;
       }
       const shift = state.pendingStationShift;
+      const equipmentConfig = resolveEquipmentConfig(state);
       const plan = buildStationShiftPlan({
         ...shift,
         environment: state.stationEnvironment,
         fromPlatesPerSideKg: state.loadedPlatesPerSideKg,
+        barWeightKg: equipmentConfig.barWeightKg,
+        availablePlatesKg: equipmentConfig.availablePlatesKg,
+        platePairLimits: equipmentConfig.platePairLimits,
       });
       return {
         phase: 'active',
@@ -791,6 +893,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       restCuePlayed: false,
       pendingStationShift: null,
       loadedPlatesPerSideKg: [],
+      equipmentConfig: resolveEquipmentConfig(state),
       sessionEffort: DEFAULT_EFFORT_LEVEL,
       sessionNote: '',
       safeBonusEnabled: false,
@@ -903,3 +1006,33 @@ export async function hydrateStationEnvironment(): Promise<StationEnvironment | 
 void ensureLedgerHydrated();
 void hydrateProgressionFromStorage();
 void hydrateStationEnvironment();
+
+useSettingsStore.subscribe((state) => {
+  const nextConfig = deriveEquipmentConfig(state.equipment);
+  const currentConfig = useSessionStore.getState().equipmentConfig;
+  if (!equipmentConfigsEqual(currentConfig, nextConfig)) {
+    useSessionStore.setState({ equipmentConfig: nextConfig });
+  }
+});
+
+function applyFeedbackRuntime(feedback: FeedbackSetting): void {
+  const cueMode = mapFeedbackToCueMode(feedback);
+  if (usePreferencesStore.getState().cueMode !== cueMode) {
+    usePreferencesStore.getState().setCueMode(cueMode);
+  }
+  const shouldMute = feedback === 'tactile_only';
+  if (useSessionStore.getState().feedbackMuted !== shouldMute) {
+    useSessionStore.setState({ feedbackMuted: shouldMute });
+  }
+}
+
+let lastSyncedFeedback: FeedbackSetting = useSettingsStore.getState().feedback;
+applyFeedbackRuntime(lastSyncedFeedback);
+
+useSettingsStore.subscribe((state) => {
+  if (state.feedback === lastSyncedFeedback) {
+    return;
+  }
+  lastSyncedFeedback = state.feedback;
+  applyFeedbackRuntime(state.feedback);
+});

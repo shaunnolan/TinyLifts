@@ -24,6 +24,7 @@ export interface DeltaPreviewInput {
   barWeightKg?: number;
   currentPlatesPerSideKg?: readonly number[];
   availablePlatesKg?: readonly number[];
+  platePairLimits?: Readonly<Record<number, number>>;
 }
 
 export interface DeltaPreview {
@@ -51,6 +52,7 @@ export function buildDeltaPreview(input: DeltaPreviewInput): DeltaPreview {
     barWeightKg,
     currentPlatesPerSideKg,
     availablePlatesKg,
+    platePairLimits,
   } = input;
 
   const setNumber = input.setNumber ?? upcomingSet.ordinal;
@@ -60,6 +62,7 @@ export function buildDeltaPreview(input: DeltaPreviewInput): DeltaPreview {
     targetWeightKg: currentWeightKg,
     barWeightKg,
     availablePlatesKg,
+    platePairLimits,
     currentPlatesPerSideKg,
     mode: 'workset',
   });
@@ -68,6 +71,7 @@ export function buildDeltaPreview(input: DeltaPreviewInput): DeltaPreview {
     targetWeightKg: nextWeightKg,
     barWeightKg,
     availablePlatesKg,
+    platePairLimits,
     currentPlatesPerSideKg:
       currentPlatesPerSideKg ?? currentPlan.targetPlatesPerSideKg,
     mode: upcomingSet.role === 'warmup' ? 'warmup' : 'workset',

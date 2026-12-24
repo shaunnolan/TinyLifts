@@ -150,8 +150,8 @@ const BRIDGE_BACKGROUND = {
 } as const;
 
 const SELECTED_CHIP_TEXT_COLOR = {
-  light: '#065F46',
-  dark: '#A7F3D0',
+  light: lightPalette.selectionInk,
+  dark: darkPalette.selectionInk,
 } as const;
 
 const LIGHT_DIVIDER = '#E2E8F0';
@@ -2291,13 +2291,15 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
           selected: false,
         });
         expect(flattenedStyle(easy())).toMatchObject({
-          backgroundColor: palette.selectedTint,
-          borderColor: palette.selectedBorder,
+          backgroundColor: palette.selectionFill,
+          borderColor: palette.selectionBorder,
           borderWidth: 1,
         });
-        expect(
-          flattenedStyle(within(easy()).getByText(EFFORT_COPY.easy)).color
-        ).toBe(SELECTED_CHIP_TEXT_COLOR[theme]);
+        const easyLabel = within(easy()).getByText(EFFORT_COPY.easy);
+        expect(flattenedStyle(easyLabel).color).toBe(
+          SELECTED_CHIP_TEXT_COLOR[theme]
+        );
+        expect(flattenedStyle(easyLabel).fontFamily).toBe(fontFamilies.bold);
         expect(useSessionStore.getState().sessionEffort).toBe('easy');
         expect(useSessionStore.getState().lastSession?.effort).toBe('easy');
 
@@ -2315,7 +2317,7 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
         });
         expect(flattenedStyle(easy()).backgroundColor).toBe(palette.card);
         expect(flattenedStyle(solid()).backgroundColor).toBe(
-          palette.selectedTint
+          palette.selectionFill
         );
         expect(useSessionStore.getState().sessionEffort).toBe('solid');
 

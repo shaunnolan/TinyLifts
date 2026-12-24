@@ -30,6 +30,10 @@ import {
   REST_DURATION_MS,
   REST_MAX_DURATION_MS,
 } from '../rest/restTimer';
+import {
+  DEFAULT_APP_SETTINGS,
+  deriveEquipmentConfig,
+} from '../settings/settings';
 import { usePreferencesStore } from '../store/preferencesStore';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
@@ -66,6 +70,7 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     restEndsAt: null,
     restDurationMs: REST_DURATION_MS,
     restCuePlayed: false,
+    equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     ...overrides,
   });
 }

@@ -146,6 +146,15 @@ export const PLATE_IDENTITIES: Record<string, PlateIdentity> = {
     darkStrokeWidth: 1,
     tier: 'compact',
   },
+  '0.5': {
+    fill: '#0F766E',
+    text: '#FFFFFF',
+    lightStroke: '#115E59',
+    lightStrokeWidth: 1,
+    darkStroke: '#5EEAD4',
+    darkStrokeWidth: 1,
+    tier: 'compact',
+  },
 };
 
 const FALLBACK_PLATE_IDENTITY: PlateIdentity = {
@@ -188,6 +197,7 @@ export function getPlateLabelFontSize(weightKg: number): number {
     case '2.5':
       return 10.5;
     case '1.25':
+    case '0.5':
       return 9;
     case '25':
     case '20':

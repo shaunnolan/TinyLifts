@@ -8,7 +8,7 @@ import {
 } from '../copy/launchCopy';
 import { runwaySteps, useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
-import { radii, spacing } from '../theme/tokens';
+import { fontFamilies, radii, spacing } from '../theme/tokens';
 import { AppText } from './ui';
 
 const AUTO_COLLAPSE_DELAY_MS = 300;
@@ -135,12 +135,12 @@ export function RunwayChecklist() {
                   styles.chip,
                   {
                     backgroundColor: checked
-                      ? colors.selectedTint
+                      ? colors.selectionFill
                       : colors.card,
                     borderColor: checked
-                      ? colors.selectedBorder
+                      ? colors.selectionBorder
                       : colors.border,
-                    borderWidth: checked ? 1.5 : 1,
+                    borderWidth: 1,
                     opacity: pressed ? 0.85 : 1,
                   },
                 ]}
@@ -148,11 +148,20 @@ export function RunwayChecklist() {
                 <AppText
                   variant="body-sm"
                   color={checked ? 'primary' : 'muted'}
+                  style={
+                    checked
+                      ? [styles.checkedChipLabel, { color: colors.selectionInk }]
+                      : undefined
+                  }
                 >
                   {step.label}
                 </AppText>
                 {checked ? (
-                  <AppText variant="body-sm" color="accent">
+                  <AppText
+                    variant="body-sm"
+                    color="accent"
+                    style={{ color: colors.selectionInk }}
+                  >
                     {CHECKMARK}
                   </AppText>
                 ) : null}
@@ -197,5 +206,8 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     paddingHorizontal: spacing.cardPaddingCompact,
     gap: 6,
+  },
+  checkedChipLabel: {
+    fontFamily: fontFamilies.bold,
   },
 });

@@ -19,6 +19,10 @@ import {
 } from '../copy/format';
 import { formatWeightKg } from '../copy/weight';
 import { LIFT_NAMES } from '../program/programEngine';
+import {
+  DEFAULT_APP_SETTINGS,
+  deriveEquipmentConfig,
+} from '../settings/settings';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 
@@ -52,6 +56,7 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     restCuePlayed: false,
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     ...overrides,
   });
 }
@@ -98,10 +103,9 @@ describe('Low Battery warm-up flow', () => {
     jest.clearAllMocks();
   });
 
-  it('steps through the plate-friendly warm-up ramp and finishes with a simple + 5 kg work-set add', async () => {
+  it('steps through the commercial plate-friendly warm-up ramp, breather swap, and settled 25 kg work bar', async () => {
     const screen = await renderScreen();
     const {
-      getAllByTestId,
       getByTestId,
       getByText,
       queryByTestId,
@@ -143,29 +147,27 @@ describe('Low Battery warm-up flow', () => {
 
     await fireEvent.press(getByTestId('done-reps-button'));
 
-    // Set 3: swap 40 [10] -> 50 [15], target-only with emerald add arrow.
+    // Set 3: 40 [10] -> 50 [10, 5], keeping the 10 kg and adding a 5 kg plate.
     expect(getByText(warmupPill(3))).toBeTruthy();
     expect(getByText(formatRepsWeight(3, 50))).toBeTruthy();
     expect(getByText(formatSetTargetLine(3))).toBeTruthy();
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      formatAddPerSide(15)
+      formatAddPerSide(5)
     );
-    expect(getByTestId('delta-badge-remove')).toHaveTextContent(
-      formatRemovePill(10)
+    expect(queryByTestId('delta-badge-remove')).toBeNull();
+    expect(getByTestId('sleeve-instruction').props.children).toBe(
+      formatKeepOnBar([10])
     );
-    expect(
-      getAllByTestId(/^delta-badge-(add|remove)$/).map(
-        (badge) => badge.props.testID
-      )
-    ).toEqual(['delta-badge-remove', 'delta-badge-add']);
-    expect(queryByTestId('sleeve-instruction')).toBeNull();
-    expect(textContent(getByTestId('plate-label-add-0'))).toBe(
-      formatWeightKg(15)
+    expect(textContent(getByTestId('plate-label-keep-0'))).toBe(
+      formatWeightKg(10)
     );
+    expect(textContent(getByTestId('plate-label-add-1'))).toBe(
+      formatWeightKg(5)
+    );
+    expect(queryByTestId('plate-label-add-0')).toBeNull();
     expect(queryByTestId('plate-rect-remove-0')).toBeNull();
     expect(queryByTestId('plate-label-remove-0')).toBeNull();
     expect(queryByTestId('plate-outline-remove-0')).toBeNull();
-    expect(queryByTestId('delta-badge-remove')).toBeTruthy();
     expect(getByTestId('delta-add-arrow')).toBeTruthy();
     expect(getByTestId('delta-add-arrow-shaft')).toBeTruthy();
     expect(getByTestId('delta-add-arrow-head')).toBeTruthy();
@@ -174,24 +176,25 @@ describe('Low Battery warm-up flow', () => {
 
     await fireEvent.press(getByTestId('done-reps-button'));
 
-    // Set 4: swap 50 [15] -> 60 [20], target-only with emerald add arrow.
+    // Set 4: 50 [10, 5] -> 60 [10, 5, 5], keeping 10 + 5 and adding another 5.
     expect(getByText(warmupPill(4))).toBeTruthy();
     expect(getByText(formatRepsWeight(2, 60))).toBeTruthy();
     expect(getByText(formatSetTargetLine(2))).toBeTruthy();
     expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      formatAddPerSide(20)
+      formatAddPerSide(5)
     );
-    expect(getByTestId('delta-badge-remove')).toHaveTextContent(
-      formatRemovePill(15)
+    expect(queryByTestId('delta-badge-remove')).toBeNull();
+    expect(getByTestId('sleeve-instruction').props.children).toBe(
+      formatKeepOnBar([10, 5])
     );
-    expect(
-      getAllByTestId(/^delta-badge-(add|remove)$/).map(
-        (badge) => badge.props.testID
-      )
-    ).toEqual(['delta-badge-remove', 'delta-badge-add']);
-    expect(queryByTestId('sleeve-instruction')).toBeNull();
-    expect(textContent(getByTestId('plate-label-add-0'))).toBe(
-      formatWeightKg(20)
+    expect(textContent(getByTestId('plate-label-keep-0'))).toBe(
+      formatWeightKg(10)
+    );
+    expect(textContent(getByTestId('plate-label-keep-1'))).toBe(
+      formatWeightKg(5)
+    );
+    expect(textContent(getByTestId('plate-label-add-2'))).toBe(
+      formatWeightKg(5)
     );
     expect(queryByTestId('plate-rect-remove-0')).toBeNull();
     expect(queryByTestId('plate-label-remove-0')).toBeNull();
@@ -203,7 +206,9 @@ describe('Low Battery warm-up flow', () => {
 
     // The final warm-up flows into the 60-second Pre-work set breather.
     expect(useSessionStore.getState().phase).toBe('breather');
-    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([20]);
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([
+      10, 5, 5,
+    ]);
     expect(getByTestId('breather-screen')).toBeTruthy();
     expect(getByTestId('breather-countdown').props.children).toBe(
       formatBreatherTime(BREATHER_DURATION_MS)
@@ -212,22 +217,30 @@ describe('Low Battery warm-up flow', () => {
     expect(getByText(formatBreatherTargetLine(5, 70))).toBeTruthy();
     expect(getByText(BREATHER_CTA_LABEL)).toBeTruthy();
     expect(getByTestId('breather-delta-preview')).toBeTruthy();
-    expect(getByTestId('delta-badge-add')).toHaveTextContent(
-      formatAddPerSide(5)
+    expect(getByTestId('delta-badge-remove')).toHaveTextContent(
+      formatRemovePill(20)
     );
-    expect(queryByTestId('delta-badge-remove')).toBeNull();
+    expect(getByTestId('delta-badge-add')).toHaveTextContent(
+      formatAddPerSide(25)
+    );
+    expect(textContent(getByTestId('plate-label-add-0'))).toBe(
+      formatWeightKg(25)
+    );
     expect(queryByTestId('sleeve-instruction')).toBeNull();
     expect(getByTestId('delta-add-arrow')).toBeTruthy();
     await skipBreather();
 
     // Then the single Low Battery top work set opens already loaded: the
-    // breather handoff commits [20, 5], so it renders as a settled bar.
+    // breather handoff commits the clean 25 kg-per-side work stack.
     expect(getByText(workPill(1, 1))).toBeTruthy();
     expect(getByText(formatRepsWeight(5, 70))).toBeTruthy();
     expect(getByText(formatSetTargetLine(5))).toBeTruthy();
-    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([20, 5]);
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([25]);
     expect(getByTestId('sleeve-instruction').props.children).toBe(
-      formatKeepOnBar([20, 5])
+      formatKeepOnBar([25])
+    );
+    expect(textContent(getByTestId('plate-label-keep-0'))).toBe(
+      formatWeightKg(25)
     );
     expect(queryByTestId('delta-badges')).toBeNull();
     expect(queryByTestId('delta-badge-add')).toBeNull();

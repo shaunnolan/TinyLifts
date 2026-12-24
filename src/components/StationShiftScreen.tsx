@@ -35,6 +35,7 @@ export function StationShiftScreen() {
   const loadedPlatesPerSideKg = useSessionStore(
     (state) => state.loadedPlatesPerSideKg
   );
+  const equipmentConfig = useSessionStore((state) => state.equipmentConfig);
   const continueStationShift = useSessionStore(
     (state) => state.continueStationShift
   );
@@ -47,8 +48,16 @@ export function StationShiftScreen() {
       ...pendingStationShift,
       environment: stationEnvironment,
       fromPlatesPerSideKg: loadedPlatesPerSideKg,
+      barWeightKg: equipmentConfig.barWeightKg,
+      availablePlatesKg: equipmentConfig.availablePlatesKg,
+      platePairLimits: equipmentConfig.platePairLimits,
     });
-  }, [pendingStationShift, stationEnvironment, loadedPlatesPerSideKg]);
+  }, [
+    pendingStationShift,
+    stationEnvironment,
+    loadedPlatesPerSideKg,
+    equipmentConfig,
+  ]);
 
   if (!plan) {
     return null;
@@ -103,12 +112,12 @@ export function StationShiftScreen() {
                     styles.envOption,
                     {
                       backgroundColor: selected
-                        ? colors.selectedTint
+                        ? colors.selectionFill
                         : colors.card,
                       borderColor: selected
-                        ? colors.selectedBorder
+                        ? colors.selectionBorder
                         : colors.border,
-                      borderWidth: selected ? 1.5 : 1,
+                      borderWidth: 1,
                       opacity: pressed ? 0.85 : 1,
                     },
                   ]}
@@ -116,15 +125,14 @@ export function StationShiftScreen() {
                   <AppText
                     variant="body-md"
                     color={selected ? 'primary' : 'secondary'}
-                    style={selected ? styles.selectedEnvLabel : undefined}
+                    style={
+                      selected
+                        ? [styles.selectedEnvLabel, { color: colors.selectionInk }]
+                        : undefined
+                    }
                   >
                     {option.label}
                   </AppText>
-                  {selected ? (
-                    <AppText variant="caption" color="accent">
-                      {STATION_SHIFT_COPY.checkmark}
-                    </AppText>
-                  ) : null}
                 </Pressable>
               );
             })}

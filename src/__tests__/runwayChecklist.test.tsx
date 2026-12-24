@@ -1,11 +1,13 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import { formatRunwayPillLabel } from '../copy/format';
+import { CHECKMARK } from '../copy/launchCopy';
 import { runwaySteps, useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
+import { darkPalette, fontFamilies } from '../theme/tokens';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -24,6 +26,13 @@ async function renderWithProviders(theme: 'light' | 'dark' = 'dark') {
 
 function minHeightOf(style: unknown): number | undefined {
   return StyleSheet.flatten(style as never)?.minHeight;
+}
+
+function flattenedStyle(node: { props: Record<string, any> }) {
+  return StyleSheet.flatten(node.props.style as never) as Record<
+    string,
+    any
+  >;
 }
 
 function resetStore() {
@@ -91,6 +100,21 @@ describe('2-Minute Runway prep pill', () => {
 
     await fireEvent.press(getByTestId('runway-pill'));
     await fireEvent.press(getByTestId('runway-step-water'));
+    const checkedWater = getByTestId('runway-step-water');
+    expect(checkedWater.props.accessibilityState).toEqual({ checked: true });
+    expect(flattenedStyle(checkedWater)).toMatchObject({
+      backgroundColor: darkPalette.selectionFill,
+      borderColor: darkPalette.selectionBorder,
+      borderWidth: 1,
+    });
+    const waterStep = runwaySteps.find((step) => step.id === 'water')!;
+    expect(
+      flattenedStyle(within(checkedWater).getByText(waterStep.label))
+    ).toMatchObject({
+      color: darkPalette.selectionInk,
+      fontFamily: fontFamilies.bold,
+    });
+    expect(within(checkedWater).getByText(CHECKMARK)).toBeTruthy();
     await fireEvent.press(getByTestId('runway-step-shoes'));
     await fireEvent.press(getByTestId('runway-step-audio'));
 

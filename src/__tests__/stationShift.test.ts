@@ -70,9 +70,6 @@ describe('Station Shift scenarios', () => {
       )
     ).toBe(true);
     expect(
-      plan.steps.some((step) => step.text === STATION_SHIFT_COPY.pins.benchPress)
-    ).toBe(true);
-    expect(
       plan.steps.some(
         (step) => step.text === STATION_SHIFT_COPY.setup.rollBenchIntoRack
       )
@@ -80,7 +77,6 @@ describe('Station Shift scenarios', () => {
     // Empty-bar next target omits the redundant Load card.
     expect(plan.steps.map((step) => step.id)).toEqual([
       'unload',
-      'pins',
       'setup',
     ]);
     expect(plan.steps.some((step) => step.kind === 'load')).toBe(false);
@@ -140,11 +136,6 @@ describe('Station Shift scenarios', () => {
       expect(plan.header).toBe(
         formatStationShiftHeader(squatName, overheadPressName)
       );
-      expect(
-        plan.steps.some(
-          (step) => step.text === STATION_SHIFT_COPY.pins.overheadPress
-        )
-      ).toBe(true);
       expect(plan.steps.some((step) => step.text === expectedSetup)).toBe(
         true
       );
@@ -231,7 +222,7 @@ describe('Station Shift scenarios', () => {
     expect(plan.directive).toBe(
       STATION_SHIFT_COPY.directives.directTransferSame
     );
-    expect(plan.steps.map((step) => step.id)).toEqual(['pins', 'setup']);
+    expect(plan.steps.map((step) => step.id)).toEqual(['setup']);
     expect(
       plan.steps.some((step) => legacyPhrasePattern.test(step.text))
     ).toBe(false);
@@ -241,9 +232,6 @@ describe('Station Shift scenarios', () => {
           step.text ===
           STATION_SHIFT_COPY.setup.moveToStation(lowerFirst(barbellRowName))
       )
-    ).toBe(true);
-    expect(
-      plan.steps.some((step) => step.text === STATION_SHIFT_COPY.pins.barbellRow)
     ).toBe(true);
     expect(plan.nextPlatesPerSideKg).toEqual([10]);
     expect(plan.statusLine).toBe(
@@ -298,12 +286,10 @@ describe('Station Shift scenarios', () => {
     expect(plan.directive).toBe(
       STATION_SHIFT_COPY.directives.benchToOverheadPress
     );
-    expect(
-      plan.steps.some(
-        (step) =>
-          step.text === STATION_SHIFT_COPY.pins.benchToOverheadPress
-      )
-    ).toBe(true);
+    expect(plan.directive).toBe(
+      'Set up at collarbone height. Empty bar setup.'
+    );
+    expect(plan.directive).not.toMatch(/J-cup|safeties/i);
     expect(
       plan.steps.some(
         (step) => step.text === STATION_SHIFT_COPY.setup.clearBenchFromRack

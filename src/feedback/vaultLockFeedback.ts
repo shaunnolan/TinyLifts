@@ -4,6 +4,7 @@ import {
   createAudioPlayer,
   setAudioModeAsync,
 } from 'expo-audio';
+import type { CueMode } from '../rest/restCueConfig';
 
 let vaultLockPlayer: AudioPlayer | null = null;
 let audioModeConfigured = false;
@@ -56,16 +57,24 @@ export async function playVaultLockAudio(): Promise<void> {
 
 export interface VaultLockPayoffOptions {
   muted?: boolean;
+  mode?: CueMode;
 }
 
 /**
- * Multi-sensory Session Complete payoff. When muted, neither haptics nor audio
- * fire. Returns a promise that resolves after both channels settle.
+ * Multi-sensory Session Complete payoff. When muted or explicitly silent,
+ * neither haptics nor audio fire. Tactile-only plays haptics without audio;
+ * sound-and-haptics (or the legacy no-mode call) plays both. Returns a promise
+ * that resolves after the active channels settle.
  */
 export async function triggerVaultLockPayoff({
   muted = false,
+  mode,
 }: VaultLockPayoffOptions = {}): Promise<void> {
-  if (muted) {
+  if (muted || mode === 'off') {
+    return;
+  }
+  if (mode === 'haptics-only') {
+    await Promise.allSettled([playVaultLockHaptics()]);
     return;
   }
   await Promise.allSettled([playVaultLockHaptics(), playVaultLockAudio()]);

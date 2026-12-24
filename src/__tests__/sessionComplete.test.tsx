@@ -85,9 +85,13 @@ const setAudioModeAsyncMock = ExpoAudio.setAudioModeAsync as jest.Mock;
 
 const nextUpAfterWorkoutA = buildNextUp('stronglifts-5x5', 'A').label;
 const LIGHT_BANNER_BORDER = '#A7F3D0';
-const SELECTED_CHIP_TEXT_COLOR = {
+const AFFIRMATION_TEXT_COLOR = {
   light: '#065F46',
   dark: '#A7F3D0',
+} as const;
+const SELECTED_CHIP_TEXT_COLOR = {
+  light: lightPalette.selectionInk,
+  dark: darkPalette.selectionInk,
 } as const;
 const LIGHT_CARD_DIVIDER = '#E2E8F0';
 const BRIDGE_BACKGROUND_BY_MODE = {
@@ -506,13 +510,13 @@ describe('Session Complete & Banked payoff', () => {
     );
     expect(
       flattenedStyle(screen.getByTestId('affirmation-checkmark')).color
-    ).toBe(SELECTED_CHIP_TEXT_COLOR.light);
+    ).toBe(AFFIRMATION_TEXT_COLOR.light);
     expect(screen.getByTestId('affirmation-text')).toHaveTextContent(
       DOPAMINE_SNACKS[0]
     );
     expect(
       flattenedStyle(screen.getByTestId('affirmation-text')).color
-    ).toBe(SELECTED_CHIP_TEXT_COLOR.light);
+    ).toBe(AFFIRMATION_TEXT_COLOR.light);
 
     // Card 1: Today's workout with medallion, lift rows, divider, and volume.
     const todayCard = screen.getByTestId('today-workout-card');
@@ -1221,14 +1225,18 @@ describe('Session Complete & Banked payoff', () => {
     ).toMatchObject({ selected: false });
     const selectedChip = screen.getByTestId('effort-chip-easy');
     expect(flattenedStyle(selectedChip)).toMatchObject({
-      backgroundColor: lightPalette.selectedTint,
-      borderColor: lightPalette.selectedBorder,
+      backgroundColor: lightPalette.selectionFill,
+      borderColor: lightPalette.selectionBorder,
       borderWidth: 1,
       borderRadius: radii.pill,
     });
-    expect(
-      flattenedStyle(within(selectedChip).getByText(EFFORT_COPY.easy)).color
-    ).toBe(SELECTED_CHIP_TEXT_COLOR.light);
+    const selectedChipLabel = within(selectedChip).getByText(EFFORT_COPY.easy);
+    expect(flattenedStyle(selectedChipLabel).color).toBe(
+      SELECTED_CHIP_TEXT_COLOR.light
+    );
+    expect(flattenedStyle(selectedChipLabel).fontFamily).toBe(
+      fontFamilies.bold
+    );
     expect(
       within(selectedChip).queryByText(SESSION_COMPLETE_COPY.checkmark)
     ).toBeNull();
@@ -1360,9 +1368,13 @@ describe('Session Complete & Banked payoff', () => {
     await bankAfterWarmup(screen);
 
     expect(screen.getAllByTestId('governor-toggle')).toHaveLength(1);
+    const governorToggle = screen.getByTestId('governor-toggle');
+    expect(governorToggle.props.accessibilityState).toMatchObject({
+      checked: false,
+    });
     expect(
-      screen.getByTestId('governor-toggle').props.accessibilityState
-    ).toMatchObject({ checked: false });
+      within(governorToggle).queryByText(SESSION_COMPLETE_COPY.checkmark)
+    ).toBeNull();
     expect(
       screen.getByText(GOVERNOR_COPY.explanation)
     ).toBeTruthy();
@@ -1370,9 +1382,25 @@ describe('Session Complete & Banked payoff', () => {
     const completedBefore = useSessionStore.getState().completedSets.length;
     await fireEvent.press(screen.getByTestId('governor-toggle'));
 
+    const enabledGovernorToggle = screen.getByTestId('governor-toggle');
+    expect(enabledGovernorToggle.props.accessibilityState).toMatchObject({
+      checked: true,
+    });
     expect(
-      screen.getByTestId('governor-toggle').props.accessibilityState
-    ).toMatchObject({ checked: true });
+      within(enabledGovernorToggle).queryByText(SESSION_COMPLETE_COPY.checkmark)
+    ).toBeNull();
+    expect(flattenedStyle(enabledGovernorToggle)).toMatchObject({
+      backgroundColor: lightPalette.selectionFill,
+      borderColor: lightPalette.selectionBorder,
+      borderWidth: 1,
+    });
+    const enabledGovernorLabel = within(enabledGovernorToggle).getByText(
+      GOVERNOR_COPY.toggleLabel
+    );
+    expect(flattenedStyle(enabledGovernorLabel)).toMatchObject({
+      color: lightPalette.selectionInk,
+      fontFamily: fontFamilies.bold,
+    });
     expect(useSessionStore.getState().safeBonusEnabled).toBe(true);
     expect(useSessionStore.getState().lastSession?.safeBonus).toBe(true);
     expect(screen.getByTestId('governor-active-note')).toBeTruthy();
@@ -1382,9 +1410,15 @@ describe('Session Complete & Banked payoff', () => {
     expect(screen.getAllByTestId('governor-toggle')).toHaveLength(1);
 
     await fireEvent.press(screen.getByTestId('governor-toggle'));
+    const disabledGovernorToggle = screen.getByTestId('governor-toggle');
+    expect(disabledGovernorToggle.props.accessibilityState).toMatchObject({
+      checked: false,
+    });
     expect(
-      screen.getByTestId('governor-toggle').props.accessibilityState
-    ).toMatchObject({ checked: false });
+      within(disabledGovernorToggle).queryByText(
+        SESSION_COMPLETE_COPY.checkmark
+      )
+    ).toBeNull();
     expect(useSessionStore.getState().safeBonusEnabled).toBe(false);
     expect(useSessionStore.getState().lastSession?.safeBonus).toBe(false);
   });
@@ -2280,13 +2314,13 @@ describe('Session Complete & Banked payoff', () => {
     );
     expect(
       flattenedStyle(screen.getByTestId('affirmation-checkmark')).color
-    ).toBe(SELECTED_CHIP_TEXT_COLOR.dark);
+    ).toBe(AFFIRMATION_TEXT_COLOR.dark);
     expect(screen.getByTestId('affirmation-text')).toHaveTextContent(
       DOPAMINE_SNACKS[0]
     );
     expect(
       flattenedStyle(screen.getByTestId('affirmation-text')).color
-    ).toBe(SELECTED_CHIP_TEXT_COLOR.dark);
+    ).toBe(AFFIRMATION_TEXT_COLOR.dark);
 
     expect(
       flattenedStyle(screen.getByTestId('today-workout-divider')).backgroundColor
@@ -2312,12 +2346,17 @@ describe('Session Complete & Banked payoff', () => {
     await fireEvent.press(unselectedChip);
     const selectedChip = screen.getByTestId('effort-chip-easy');
     expect(flattenedStyle(selectedChip)).toMatchObject({
-      backgroundColor: darkPalette.selectedTint,
-      borderColor: darkPalette.selectedBorder,
+      backgroundColor: darkPalette.selectionFill,
+      borderColor: darkPalette.selectionBorder,
+      borderWidth: 1,
     });
-    expect(
-      flattenedStyle(within(selectedChip).getByText(EFFORT_COPY.easy)).color
-    ).toBe(SELECTED_CHIP_TEXT_COLOR.dark);
+    const selectedChipLabel = within(selectedChip).getByText(EFFORT_COPY.easy);
+    expect(flattenedStyle(selectedChipLabel).color).toBe(
+      SELECTED_CHIP_TEXT_COLOR.dark
+    );
+    expect(flattenedStyle(selectedChipLabel).fontFamily).toBe(
+      fontFamilies.bold
+    );
     expect(
       within(selectedChip).queryByText(SESSION_COMPLETE_COPY.checkmark)
     ).toBeNull();

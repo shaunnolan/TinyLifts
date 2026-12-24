@@ -37,6 +37,13 @@ export interface PlateLoadRequest {
    * more than once per side (e.g. two 20 kg plates per side).
    */
   availablePlatesKg?: readonly number[];
+  /**
+   * Optional per-side plate count limits keyed by denomination in kg. One
+   * unit is one plate per side (one home pair). A finite number caps how many
+   * plates of that size may be loaded per side; Infinity means unlimited.
+   * When provided, only denominations with a positive limit are available.
+   */
+  platePairLimits?: Readonly<Record<number, number>>;
   /** Plates currently loaded on one side, ordered inside -> outside. */
   currentPlatesPerSideKg?: readonly number[];
   /**
@@ -75,8 +82,15 @@ export interface PlateLoadPlan extends PlateStackDelta {
   instruction: string;
 }
 
+export interface ResolvedPlateInventory {
+  availablePlatesKg: number[];
+  /** Undefined means every available denomination is unlimited. */
+  platePairLimits?: Readonly<Record<number, number>>;
+}
+
 const EPSILON = 1e-9;
 const INFINITE_COINS = 1_000_000_000;
+const MAX_GENERAL_SCALED_SUM = 100_000;
 
 function sanitizePlateList(plates: readonly number[] | undefined): number[] {
   if (!plates) {
@@ -97,10 +111,64 @@ function sanitizePlateList(plates: readonly number[] | undefined): number[] {
   return result;
 }
 
-function normalizeAvailablePlates(plates: readonly number[] | undefined): number[] {
-  const cleaned =
-    plates === undefined ? [...DEFAULT_AVAILABLE_PLATES_KG] : sanitizePlateList(plates);
-  return cleaned.sort((a, b) => b - a);
+function normalizePlateLimit(value: unknown): number {
+  if (value === Number.POSITIVE_INFINITY) {
+    return Number.POSITIVE_INFINITY;
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    return 0;
+  }
+  return Math.floor(value);
+}
+
+/**
+ * Resolve which denominations are available and whether they are bounded.
+ * Preserves the historical defaults when neither explicit inventory nor
+ * limits are supplied, and treats an explicit list without limits as
+ * unbounded.
+ */
+export function resolvePlateInventory(
+  availablePlatesKg?: readonly number[],
+  platePairLimits?: Readonly<Record<number, number>>
+): ResolvedPlateInventory {
+  if (availablePlatesKg === undefined && platePairLimits === undefined) {
+    return {
+      availablePlatesKg: [...DEFAULT_AVAILABLE_PLATES_KG],
+      platePairLimits: DEFAULT_PLATE_PAIR_LIMITS,
+    };
+  }
+
+  if (platePairLimits === undefined) {
+    return {
+      availablePlatesKg: sanitizePlateList(availablePlatesKg),
+      platePairLimits: undefined,
+    };
+  }
+
+  const candidateWeights =
+    availablePlatesKg !== undefined
+      ? sanitizePlateList(availablePlatesKg)
+      : sanitizePlateList(
+          Object.keys(platePairLimits)
+            .map((key) => Number(key))
+            .filter((key) => Number.isFinite(key) && key > 0)
+        );
+
+  const effectivePlates: number[] = [];
+  const effectiveLimits: Record<number, number> = {};
+  for (const weight of candidateWeights) {
+    const limit = normalizePlateLimit(platePairLimits[weight]);
+    if (limit > 0) {
+      effectivePlates.push(weight);
+      effectiveLimits[weight] = limit;
+    }
+  }
+  effectivePlates.sort((a, b) => b - a);
+
+  return {
+    availablePlatesKg: effectivePlates,
+    platePairLimits: effectiveLimits,
+  };
 }
 
 function normalizeStack(plates: readonly number[] | undefined): number[] {
@@ -120,234 +188,427 @@ function toUnits(weightKg: number): number {
   return Math.round(roundPlateWeight(weightKg) * WEIGHT_PRECISION);
 }
 
+interface PlateCoin {
+  weightKg: number;
+  units: number;
+  limit: number;
+}
+
+interface ScaledPlateCoin {
+  weightKg: number;
+  units: number;
+  scaledUnits: number;
+  limit: number;
+}
+
 interface CoinChangeResult {
   platesKg: number[];
   sumKg: number;
 }
 
+interface LargeTargetCandidate {
+  sumScaled: number;
+  count: number;
+  baseCount: number;
+  remainder: number;
+}
+
+function buildCoins(inventory: ResolvedPlateInventory): PlateCoin[] {
+  const limits = inventory.platePairLimits;
+  return inventory.availablePlatesKg
+    .map((weightKg) => {
+      const rounded = roundPlateWeight(weightKg);
+      const rawLimit =
+        limits === undefined ? Number.POSITIVE_INFINITY : limits[rounded] ?? 0;
+      return {
+        weightKg: rounded,
+        units: toUnits(rounded),
+        limit:
+          limits === undefined
+            ? Number.POSITIVE_INFINITY
+            : normalizePlateLimit(rawLimit),
+      };
+    })
+    .filter((coin) => coin.units > 0 && coin.limit > 0)
+    .sort((a, b) => b.units - a.units);
+}
+
+function greatestCommonDivisor(a: number, b: number): number {
+  let first = Math.abs(a);
+  let second = Math.abs(b);
+  while (second !== 0) {
+    const remainder = first % second;
+    first = second;
+    second = remainder;
+  }
+  return first;
+}
+
+function addUnlimitedCoin(
+  previous: Int32Array,
+  coinUnits: number,
+  maxSum: number
+): Int32Array {
+  const next = new Int32Array(previous);
+  for (let sum = coinUnits; sum <= maxSum; sum += 1) {
+    const base = next[sum - coinUnits];
+    if (base < INFINITE_COINS) {
+      const candidate = base + 1;
+      if (candidate < next[sum]) {
+        next[sum] = candidate;
+      }
+    }
+  }
+  return next;
+}
+
 /**
- * Nearest-achievable unbounded coin change. Ties prefer the lower total
- * weight, then fewer plates, then heavier plates closer to the bar.
+ * Bounded coin change with O(maxSum) work per denomination using a monotone
+ * queue over each residue class modulo the coin size.
  */
-function findNearestPlateCombination(
-  desiredKg: number,
-  availablePlatesKg: readonly number[]
+function addBoundedCoin(
+  previous: Int32Array,
+  coinUnits: number,
+  limit: number,
+  maxSum: number
+): Int32Array {
+  if (limit <= 0) {
+    return new Int32Array(previous);
+  }
+  const next = new Int32Array(maxSum + 1);
+  next.fill(INFINITE_COINS);
+  const maxResidue = Math.min(coinUnits - 1, maxSum);
+  for (let residue = 0; residue <= maxResidue; residue += 1) {
+    const count = Math.floor((maxSum - residue) / coinUnits) + 1;
+    const queueIndex = new Int32Array(count);
+    const queueValue = new Int32Array(count);
+    let head = 0;
+    let tail = 0;
+    for (let step = 0; step < count; step += 1) {
+      const sum = residue + step * coinUnits;
+      const base = previous[sum];
+      if (base < INFINITE_COINS) {
+        const value = base - step;
+        while (head < tail && queueValue[tail - 1] >= value) {
+          tail -= 1;
+        }
+        queueIndex[tail] = step;
+        queueValue[tail] = value;
+        tail += 1;
+      }
+      while (head < tail && queueIndex[head] < step - limit) {
+        head += 1;
+      }
+      if (head < tail) {
+        const candidate = queueValue[head] + step;
+        if (candidate < next[sum]) {
+          next[sum] = candidate;
+        }
+      }
+    }
+  }
+  return next;
+}
+
+function reconstructStack(
+  suffix: readonly Int32Array[],
+  coins: readonly ScaledPlateCoin[],
+  bestSum: number
+): number[] {
+  const stack: number[] = [];
+  let remaining = bestSum;
+  let coinsLeft = suffix[0][bestSum];
+  for (let index = 0; index < coins.length && coinsLeft > 0; index += 1) {
+    const coin = coins[index];
+    const bySum = Math.floor(remaining / coin.scaledUnits);
+    const maxTake = Number.isFinite(coin.limit)
+      ? Math.min(coin.limit, bySum, coinsLeft)
+      : Math.min(bySum, coinsLeft);
+    let chosen = -1;
+    for (let take = maxTake; take >= 0; take -= 1) {
+      const nextRemaining = remaining - take * coin.scaledUnits;
+      const needed = coinsLeft - take;
+      if (needed < 0) {
+        continue;
+      }
+      if (index === coins.length - 1) {
+        if (nextRemaining === 0 && needed === 0) {
+          chosen = take;
+          break;
+        }
+      } else if (suffix[index + 1][nextRemaining] === needed) {
+        chosen = take;
+        break;
+      }
+    }
+    if (chosen <= 0) {
+      continue;
+    }
+    for (let count = 0; count < chosen; count += 1) {
+      stack.push(coin.weightKg);
+    }
+    remaining -= chosen * coin.scaledUnits;
+    coinsLeft -= chosen;
+  }
+  return stack;
+}
+
+/**
+ * Exact fast path for large targets when the largest denomination is
+ * unlimited. The largest coin is used as the base; any minimum-plate
+ * representation has fewer than C non-base coins, so only a bounded remainder
+ * table is needed. Smaller denominations may be bounded or unlimited.
+ */
+function findNearestLargeUnlimitedBase(
+  targetUnits: number,
+  coins: readonly PlateCoin[],
+  gcdUnits: number
 ): CoinChangeResult {
-  const clampedDesired = Math.max(0, desiredKg);
-  if (availablePlatesKg.length === 0) {
+  const scaledCoins: ScaledPlateCoin[] = coins.map((coin) => ({
+    weightKg: coin.weightKg,
+    units: coin.units,
+    scaledUnits: coin.units / gcdUnits,
+    limit: coin.limit,
+  }));
+  const baseCoin = scaledCoins[0];
+  const baseUnits = baseCoin.scaledUnits;
+  const targetScaled = targetUnits / gcdUnits;
+  const remainderCoins = scaledCoins.slice(1);
+  const maxRemainder = (baseUnits - 1) * (baseUnits - 1);
+
+  const suffix: Int32Array[] = new Array(remainderCoins.length + 1);
+  const baseTable = new Int32Array(maxRemainder + 1);
+  baseTable.fill(INFINITE_COINS);
+  baseTable[0] = 0;
+  suffix[remainderCoins.length] = baseTable;
+  for (let index = remainderCoins.length - 1; index >= 0; index -= 1) {
+    const coin = remainderCoins[index];
+    suffix[index] = Number.isFinite(coin.limit)
+      ? addBoundedCoin(
+          suffix[index + 1],
+          coin.scaledUnits,
+          coin.limit,
+          maxRemainder
+        )
+      : addUnlimitedCoin(
+          suffix[index + 1],
+          coin.scaledUnits,
+          maxRemainder
+        );
+  }
+  const remainderMinCoins = suffix[0];
+
+  let best: LargeTargetCandidate | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  const consider = (remainder: number, baseCount: number, nonBaseCount: number) => {
+    if (baseCount < 0) {
+      return;
+    }
+    const sumScaled = remainder + baseCount * baseUnits;
+    const sumUnits = sumScaled * gcdUnits;
+    const distance = Math.abs(sumUnits - targetUnits);
+    const count = nonBaseCount + baseCount;
+    const currentBest = best;
+    const isBetter =
+      currentBest === null ||
+      distance < bestDistance ||
+      (distance === bestDistance && sumScaled < currentBest.sumScaled) ||
+      (distance === bestDistance &&
+        sumScaled === currentBest.sumScaled &&
+        count < currentBest.count) ||
+      (distance === bestDistance &&
+        sumScaled === currentBest.sumScaled &&
+        count === currentBest.count &&
+        baseCount > currentBest.baseCount);
+    if (isBetter) {
+      best = { sumScaled, count, baseCount, remainder };
+      bestDistance = distance;
+    }
+  };
+
+  for (let remainder = 0; remainder <= maxRemainder; remainder += 1) {
+    const nonBaseCount = remainderMinCoins[remainder];
+    if (nonBaseCount >= INFINITE_COINS) {
+      continue;
+    }
+    const rawBaseCount = Math.floor((targetScaled - remainder) / baseUnits);
+    const baseCount = Math.max(0, rawBaseCount);
+    consider(remainder, baseCount, nonBaseCount);
+    consider(remainder, baseCount + 1, nonBaseCount);
+  }
+
+  if (best === null) {
     return { platesKg: [], sumKg: 0 };
   }
 
-  const coins = availablePlatesKg
-    .map((plate) => toUnits(plate))
-    .filter((coin) => coin > 0)
-    .sort((a, b) => b - a);
+  const chosen = best as LargeTargetCandidate;
+  const stack: number[] = [];
+  for (let count = 0; count < chosen.baseCount; count += 1) {
+    stack.push(baseCoin.weightKg);
+  }
+  if (chosen.remainder > 0) {
+    let remaining = chosen.remainder;
+    let coinsLeft = remainderMinCoins[chosen.remainder];
+    for (
+      let index = 0;
+      index < remainderCoins.length && coinsLeft > 0;
+      index += 1
+    ) {
+      const coin = remainderCoins[index];
+      const bySum = Math.floor(remaining / coin.scaledUnits);
+      const maxTake = Number.isFinite(coin.limit)
+        ? Math.min(coin.limit, bySum, coinsLeft)
+        : Math.min(bySum, coinsLeft);
+      let taken = -1;
+      for (let take = maxTake; take >= 0; take -= 1) {
+        const nextRemaining = remaining - take * coin.scaledUnits;
+        const needed = coinsLeft - take;
+        if (needed < 0) {
+          continue;
+        }
+        if (index === remainderCoins.length - 1) {
+          if (nextRemaining === 0 && needed === 0) {
+            taken = take;
+            break;
+          }
+        } else if (suffix[index + 1][nextRemaining] === needed) {
+          taken = take;
+          break;
+        }
+      }
+      if (taken <= 0) {
+        continue;
+      }
+      for (let count = 0; count < taken; count += 1) {
+        stack.push(coin.weightKg);
+      }
+      remaining -= taken * coin.scaledUnits;
+      coinsLeft -= taken;
+    }
+  }
 
+  return {
+    platesKg: stack,
+    sumKg: roundPlateWeight(
+      ((chosen.sumScaled * gcdUnits) / WEIGHT_PRECISION)
+    ),
+  };
+}
+
+/**
+ * Nearest-achievable coin change over a (possibly bounded) inventory. Ties
+ * prefer the lower total weight, then fewer plates, then the lexicographically
+ * heaviest inside-to-outside stack (heaviest plates closer to the bar).
+ */
+function findNearestPlateCombination(
+  desiredKg: number,
+  coins: readonly PlateCoin[]
+): CoinChangeResult {
+  const clampedDesired = Math.max(0, desiredKg);
   if (coins.length === 0) {
     return { platesKg: [], sumKg: 0 };
   }
 
   const targetUnits = toUnits(clampedDesired);
-  const largestCoin = coins[0];
-  const maxSum = targetUnits + largestCoin;
+  const largestCoinUnits = coins[0].units;
+  const allUnlimited = coins.every(
+    (coin) => coin.limit === Number.POSITIVE_INFINITY
+  );
 
-  const minPlates = new Int32Array(maxSum + 1);
-  minPlates.fill(INFINITE_COINS);
-  minPlates[0] = 0;
-
-  for (let sum = 1; sum <= maxSum; sum += 1) {
-    let best = INFINITE_COINS;
+  let maxSumUnits: number;
+  if (allUnlimited) {
+    maxSumUnits = targetUnits + largestCoinUnits;
+  } else {
+    let finiteTotalUnits = 0;
+    let hasUnlimited = false;
     for (const coin of coins) {
-      if (coin > sum) {
-        continue;
+      if (!Number.isFinite(coin.limit)) {
+        hasUnlimited = true;
+        break;
       }
-      const candidate = minPlates[sum - coin] + 1;
-      if (candidate < best) {
-        best = candidate;
-      }
+      finiteTotalUnits += coin.limit * coin.units;
     }
-    minPlates[sum] = best;
+    maxSumUnits = hasUnlimited
+      ? targetUnits + largestCoinUnits
+      : Math.min(finiteTotalUnits, targetUnits + largestCoinUnits);
   }
 
-  let bestSum = 0;
+  let gcdUnits = coins[0].units;
+  for (let index = 1; index < coins.length; index += 1) {
+    gcdUnits = greatestCommonDivisor(gcdUnits, coins[index].units);
+  }
+
+  const maxSumScaled = Math.floor(maxSumUnits / gcdUnits);
+  if (
+    coins[0].limit === Number.POSITIVE_INFINITY &&
+    maxSumScaled > MAX_GENERAL_SCALED_SUM
+  ) {
+    return findNearestLargeUnlimitedBase(targetUnits, coins, gcdUnits);
+  }
+
+  const scaledCoins: ScaledPlateCoin[] = coins.map((coin) => ({
+    weightKg: coin.weightKg,
+    units: coin.units,
+    scaledUnits: coin.units / gcdUnits,
+    limit: coin.limit,
+  }));
+
+  const suffix: Int32Array[] = new Array(scaledCoins.length + 1);
+  const baseTable = new Int32Array(maxSumScaled + 1);
+  baseTable.fill(INFINITE_COINS);
+  baseTable[0] = 0;
+  suffix[scaledCoins.length] = baseTable;
+
+  for (let index = scaledCoins.length - 1; index >= 0; index -= 1) {
+    const coin = scaledCoins[index];
+    suffix[index] = Number.isFinite(coin.limit)
+      ? addBoundedCoin(
+          suffix[index + 1],
+          coin.scaledUnits,
+          coin.limit,
+          maxSumScaled
+        )
+      : addUnlimitedCoin(
+          suffix[index + 1],
+          coin.scaledUnits,
+          maxSumScaled
+        );
+  }
+
+  let bestSumScaled = 0;
   let bestDistance = Math.abs(targetUnits);
-  for (let sum = 1; sum <= maxSum; sum += 1) {
-    if (minPlates[sum] >= INFINITE_COINS) {
+  const minCoins = suffix[0];
+  for (let sum = 1; sum <= maxSumScaled; sum += 1) {
+    if (minCoins[sum] >= INFINITE_COINS) {
       continue;
     }
-    const distance = Math.abs(sum - targetUnits);
-    if (distance < bestDistance || (distance === bestDistance && sum < bestSum)) {
-      bestSum = sum;
+    const sumUnits = sum * gcdUnits;
+    const distance = Math.abs(sumUnits - targetUnits);
+    if (
+      distance < bestDistance ||
+      (distance === bestDistance && sum < bestSumScaled)
+    ) {
+      bestSumScaled = sum;
       bestDistance = distance;
     }
   }
 
-  // Reconstruct the lexicographically heaviest stack that uses the fewest
-  // plates for the chosen achievable total.
-  const platesUnits: number[] = [];
-  let remaining = bestSum;
-  while (remaining > 0) {
-    let picked = false;
-    for (const coin of coins) {
-      if (
-        coin <= remaining &&
-        minPlates[remaining - coin] === minPlates[remaining] - 1
-      ) {
-        platesUnits.push(coin);
-        remaining -= coin;
-        picked = true;
-        break;
-      }
-    }
-    if (!picked) {
-      break;
-    }
-  }
+  const platesKg =
+    bestSumScaled === 0
+      ? []
+      : reconstructStack(suffix, scaledCoins, bestSumScaled);
 
-  const platesKg = platesUnits.map((units) => roundPlateWeight(units / WEIGHT_PRECISION));
   return {
     platesKg,
-    sumKg: roundPlateWeight(bestSum / WEIGHT_PRECISION),
+    sumKg: roundPlateWeight((bestSumScaled * gcdUnits) / WEIGHT_PRECISION),
   };
-}
-
-interface BoundedCandidate {
-  units: number;
-  platesKg: number[];
-}
-
-function isBetterBoundedCandidate(
-  candidate: BoundedCandidate,
-  best: BoundedCandidate,
-  targetUnits: number
-): boolean {
-  const distance = Math.abs(candidate.units - targetUnits);
-  const bestDistance = Math.abs(best.units - targetUnits);
-  if (distance !== bestDistance) {
-    return distance < bestDistance;
-  }
-  if (candidate.units !== best.units) {
-    return candidate.units < best.units;
-  }
-  if (candidate.platesKg.length !== best.platesKg.length) {
-    return candidate.platesKg.length < best.platesKg.length;
-  }
-  for (let index = 0; index < candidate.platesKg.length; index += 1) {
-    if (candidate.platesKg[index] !== best.platesKg[index]) {
-      return candidate.platesKg[index] > best.platesKg[index];
-    }
-  }
-  return false;
 }
 
 /**
- * Bounded coin change for the default finite plate inventory. The 20 kg
- * denomination is unlimited; every other available denomination respects its
- * pair limit (one pair by default). Ties follow the same rules as the
- * unbounded clean solver: nearest total, then lower total, fewer plates, and
- * heavier plates closer to the bar.
+ * Preserve the exact physical inner -> outer order already on the bar.
+ * Descending (heaviest-inside) ordering only comes from a clean load or an
+ * explicit workset rebuild, never from re-sorting kept plates.
  */
-function findNearestBoundedPlateCombination(
-  desiredKg: number,
-  availablePlatesKg: readonly number[],
-  limits: Readonly<Record<number, number>>
-): CoinChangeResult {
-  const clampedDesired = Math.max(0, desiredKg);
-  const coins = availablePlatesKg
-    .map((weightKg) => {
-      const weight = roundPlateWeight(weightKg);
-      return {
-        weightKg: weight,
-        units: toUnits(weight),
-        limit: limits[weight] ?? 1,
-      };
-    })
-    .filter((coin) => coin.units > 0)
-    .sort((a, b) => b.units - a.units);
-
-  if (coins.length === 0) {
-    return { platesKg: [], sumKg: 0 };
-  }
-
-  const targetUnits = toUnits(clampedDesired);
-  const maxSumUnits = targetUnits + coins[0].units;
-  const unlimitedCoins = coins.filter((coin) => !Number.isFinite(coin.limit));
-  const limitedItems: { weightKg: number; units: number }[] = [];
-  for (const coin of coins) {
-    if (Number.isFinite(coin.limit)) {
-      const count = Math.max(0, Math.floor(coin.limit));
-      for (let index = 0; index < count; index += 1) {
-        limitedItems.push({ weightKg: coin.weightKg, units: coin.units });
-      }
-    }
-  }
-
-  const limitedCombos: { units: number; platesKg: number[] }[] = [];
-  const walkLimited = (
-    index: number,
-    units: number,
-    platesKg: number[]
-  ) => {
-    if (index >= limitedItems.length) {
-      limitedCombos.push({ units, platesKg });
-      return;
-    }
-    walkLimited(index + 1, units, platesKg);
-    const item = limitedItems[index];
-    if (units + item.units <= maxSumUnits) {
-      walkLimited(index + 1, units + item.units, [...platesKg, item.weightKg]);
-    }
-  };
-  walkLimited(0, 0, []);
-
-  let best: BoundedCandidate = { units: 0, platesKg: [] };
-  const consider = (units: number, platesKg: number[]) => {
-    if (units < 0 || units > maxSumUnits) {
-      return;
-    }
-    const candidate: BoundedCandidate = {
-      units,
-      platesKg: [...platesKg].sort((a, b) => b - a),
-    };
-    if (isBetterBoundedCandidate(candidate, best, targetUnits)) {
-      best = candidate;
-    }
-  };
-
-  // Default inventory has a single unlimited denomination (20 kg). Support
-  // multiple unlimited denominations by taking the unbounded clean solution
-  // for any remaining amount is unnecessary here; handle one unlimited coin
-  // directly and fall back to no-unlimited for other custom layouts.
-  const unlimitedCoin = unlimitedCoins[0];
-  for (const combo of limitedCombos) {
-    if (!unlimitedCoin) {
-      consider(combo.units, combo.platesKg);
-      continue;
-    }
-    const remaining = targetUnits - combo.units;
-    const baseCount =
-      remaining >= 0 ? Math.floor(remaining / unlimitedCoin.units) : 0;
-    for (const count of new Set([baseCount, baseCount + 1])) {
-      const safeCount = Math.max(0, count);
-      consider(
-        combo.units + safeCount * unlimitedCoin.units,
-        [
-          ...Array.from(
-            { length: safeCount },
-            () => unlimitedCoin.weightKg
-          ),
-          ...combo.platesKg,
-        ]
-      );
-    }
-  }
-
-  return {
-    platesKg: best.platesKg,
-    sumKg: roundPlateWeight(best.units / WEIGHT_PRECISION),
-  };
-}
-
 function stackRespectsPlateLimits(
   plates: readonly number[],
   limits: Readonly<Record<number, number>>
@@ -358,7 +619,7 @@ function stackRespectsPlateLimits(
   }
   for (const [weight, count] of counts) {
     const limit = limits[weight];
-    if (limit !== undefined && count > limit) {
+    if (limit === undefined || count > limit) {
       return false;
     }
   }
@@ -407,19 +668,14 @@ export function solvePlateLoading(request: PlateLoadRequest): PlateLoadPlan {
     Number.isFinite(request.targetWeightKg) ? request.targetWeightKg : barWeightKg
   );
   const mode: PlateLoadingMode = request.mode ?? 'workset';
-  const available = normalizeAvailablePlates(request.availablePlatesKg);
-  const plateLimits =
-    request.availablePlatesKg === undefined
-      ? DEFAULT_PLATE_PAIR_LIMITS
-      : null;
+  const inventory = resolvePlateInventory(
+    request.availablePlatesKg,
+    request.platePairLimits
+  );
+  const coins = buildCoins(inventory);
+  const plateLimits = inventory.platePairLimits;
   const findCombination = (desiredKg: number) =>
-    plateLimits
-      ? findNearestBoundedPlateCombination(
-          desiredKg,
-          available,
-          plateLimits
-        )
-      : findNearestPlateCombination(desiredKg, available);
+    findNearestPlateCombination(desiredKg, coins);
   // Preserve the exact physical inner -> outer order already on the bar.
   // Descending (heaviest-inside) ordering only comes from a clean load or an
   // explicit workset rebuild, never from re-sorting kept plates.
@@ -449,15 +705,15 @@ export function solvePlateLoading(request: PlateLoadRequest): PlateLoadPlan {
     const additiveDistance = Math.abs(additiveSideWeight - requestedSideWeight);
     const cleanDistance = Math.abs(clean.sumKg - requestedSideWeight);
 
-    const withinDefaultLimits =
-      plateLimits === null ||
+    const withinPlateLimits =
+      plateLimits === undefined ||
       stackRespectsPlateLimits(additiveStack, plateLimits);
     const noMorePlatesThanClean =
-      plateLimits === null ||
+      plateLimits === undefined ||
       additiveStack.length <= clean.platesKg.length;
 
     if (
-      withinDefaultLimits &&
+      withinPlateLimits &&
       noMorePlatesThanClean &&
       additiveDistance <= cleanDistance + EPSILON
     ) {

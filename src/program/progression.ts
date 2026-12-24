@@ -224,8 +224,10 @@ export function getConsecutiveUnderTargetCount(
 export function evaluateDeloads(params: {
   history: readonly BankedSessionLog[];
   liftWeights: WorkingWeightsKg;
+  minimumWeightKg?: number;
+  incrementKg?: number;
 }): ProgressionEvaluation {
-  const { history, liftWeights } = params;
+  const { history, liftWeights, minimumWeightKg, incrementKg } = params;
   const updatedWeights: WorkingWeightsKg = { ...liftWeights };
   const deloads: DeloadEvent[] = [];
 
@@ -271,7 +273,10 @@ export function evaluateDeloads(params: {
       continue;
     }
 
-    const newWeightKg = calculateDeloadWeight(workingWeightKg);
+    const newWeightKg = calculateDeloadWeight(workingWeightKg, {
+      minimumWeightKg,
+      incrementKg,
+    });
     if (newWeightKg >= existingTarget - WEIGHT_EPSILON) {
       continue;
     }

@@ -77,6 +77,7 @@ export interface StationShiftInput {
   environment: StationEnvironment;
   barWeightKg?: number;
   availablePlatesKg?: readonly number[];
+  platePairLimits?: Readonly<Record<number, number>>;
   /** Reps planned for the next lift's first set. Defaults to 5. */
   nextReps?: number;
 }
@@ -123,23 +124,6 @@ function stacksMatch(
       (plate, index) => Math.abs(plate - second[index]) < EPSILON
     )
   );
-}
-
-function pinsInstruction(toLiftId: LiftId): string {
-  switch (toLiftId) {
-    case 'bench-press':
-      return STATION_SHIFT_COPY.pins.benchPress;
-    case 'overhead-press':
-      return STATION_SHIFT_COPY.pins.overheadPress;
-    case 'barbell-row':
-      return STATION_SHIFT_COPY.pins.barbellRow;
-    case 'squat':
-      return STATION_SHIFT_COPY.pins.squat;
-    default:
-      return STATION_SHIFT_COPY.pins.generic(
-        lowercaseFirst(sentenceCaseLiftName(toLiftId))
-      );
-  }
 }
 
 /**
@@ -278,11 +262,6 @@ function buildSteps(params: {
     }
 
     steps.push({
-      id: 'pins',
-      kind: 'adjust',
-      text: pinsInstruction(toLiftId),
-    });
-    steps.push({
       id: 'setup',
       kind: 'setup',
       text: stationSetupInstruction(fromLiftId, toLiftId, environment),
@@ -382,11 +361,6 @@ function buildSteps(params: {
     }
 
     steps.push({
-      id: 'pins',
-      kind: 'adjust',
-      text: STATION_SHIFT_COPY.pins.benchToOverheadPress,
-    });
-    steps.push({
       id: 'setup',
       kind: 'setup',
       text: stationSetupInstruction(fromLiftId, toLiftId, environment),
@@ -417,11 +391,6 @@ function buildSteps(params: {
   }
 
   steps.push({
-    id: 'pins',
-    kind: 'adjust',
-    text: pinsInstruction(toLiftId),
-  });
-  steps.push({
     id: 'setup',
     kind: 'setup',
     text: stationSetupInstruction(fromLiftId, toLiftId, environment),
@@ -451,6 +420,7 @@ export function buildStationShiftPlan(
           targetWeightKg: fromWeightKg,
           barWeightKg,
           availablePlatesKg: input.availablePlatesKg,
+          platePairLimits: input.platePairLimits,
           mode: 'workset',
         }).targetPlatesPerSideKg;
 
@@ -458,6 +428,7 @@ export function buildStationShiftPlan(
     targetWeightKg: toWeightKg,
     barWeightKg,
     availablePlatesKg: input.availablePlatesKg,
+    platePairLimits: input.platePairLimits,
     currentPlatesPerSideKg: currentPlates,
     mode: 'workset',
   });

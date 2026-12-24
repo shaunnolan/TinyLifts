@@ -37,3 +37,26 @@ export function nextCueMode(mode: CueMode): CueMode {
   const index = CUE_MODE_ORDER.indexOf(mode);
   return CUE_MODE_ORDER[(index + 1) % CUE_MODE_ORDER.length];
 }
+
+export interface EffectiveCueModeInput {
+  cueMode: CueMode;
+  feedbackMuted: boolean;
+}
+
+/**
+ * Resolves the legacy audio-mute flag together with the active cue mode.
+ * Explicit silent and tactile-only modes keep their meaning even when the
+ * legacy mute flag is set.
+ */
+export function resolveEffectiveCueMode({
+  cueMode,
+  feedbackMuted,
+}: EffectiveCueModeInput): CueMode {
+  if (cueMode === 'off') {
+    return 'off';
+  }
+  if (cueMode === 'haptics-only') {
+    return 'haptics-only';
+  }
+  return feedbackMuted ? 'off' : 'sound-and-haptics';
+}

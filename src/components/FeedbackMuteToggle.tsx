@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { formatMuteToggleLabel } from '../copy/format';
 import { CUE_MODE_META } from '../copy/restCopy';
-import { usePreferencesStore } from '../store/preferencesStore';
+import { toggleFeedbackMuteFromUi } from '../store/feedbackPreferences';
 import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { radii, touchTargets } from '../theme/tokens';
@@ -11,15 +11,11 @@ import { AppText } from './ui';
 export function FeedbackMuteToggle() {
   const { colors } = useTheme();
   const feedbackMuted = useSessionStore((state) => state.feedbackMuted);
-  const setFeedbackMuted = useSessionStore((state) => state.setFeedbackMuted);
-  const setCueMode = usePreferencesStore((state) => state.setCueMode);
 
   const label = formatMuteToggleLabel(feedbackMuted);
 
   const handlePress = () => {
-    const nextMuted = !feedbackMuted;
-    setFeedbackMuted(nextMuted);
-    setCueMode(nextMuted ? 'off' : 'sound-and-haptics');
+    toggleFeedbackMuteFromUi();
   };
 
   return (

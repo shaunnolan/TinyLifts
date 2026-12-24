@@ -15,11 +15,6 @@ import {
 } from '../../theme/tokens';
 import { AppText } from '../ui';
 
-const SELECTED_CHIP_TEXT_COLOR = {
-  light: '#065F46',
-  dark: '#A7F3D0',
-} as const;
-
 export interface EffortLoggerProps {
   effort: EffortLevel | null;
   note: string;
@@ -33,7 +28,7 @@ export function EffortLogger({
   onSelectEffort,
   onChangeNote,
 }: EffortLoggerProps) {
-  const { colors, mode } = useTheme();
+  const { colors } = useTheme();
 
   return (
     <View style={styles.container} testID="effort-logger">
@@ -64,10 +59,10 @@ export function EffortLogger({
                 styles.chip,
                 {
                   backgroundColor: selected
-                    ? colors.selectedTint
+                    ? colors.selectionFill
                     : colors.card,
                   borderColor: selected
-                    ? colors.selectedBorder
+                    ? colors.selectionBorder
                     : colors.border,
                   opacity: pressed ? 0.85 : 1,
                 },
@@ -78,7 +73,7 @@ export function EffortLogger({
                 color="secondary"
                 style={
                   selected
-                    ? { color: SELECTED_CHIP_TEXT_COLOR[mode] }
+                    ? [styles.selectedChipLabel, { color: colors.selectionInk }]
                     : undefined
                 }
               >
@@ -130,6 +125,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
+  },
+  selectedChipLabel: {
+    fontFamily: fontFamilies.bold,
   },
   noteInput: {
     height: 44,
