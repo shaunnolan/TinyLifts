@@ -18,6 +18,11 @@
   npm install
   ```
 - Do not base new work on a stale local branch or reuse another worktree's `node_modules`. Check `git status --short --branch` and `git log --oneline -5 origin/main` when orienting.
+
+## Before creating a PR
+- Update project context documentation before creating any PR. Review `docs/project_context.md` and update it for changes to the implementation snapshot, screen-to-code map, state/data flow, persistence keys, native/widget/notification setup, or workflow; update `README.md` if the overview/status or setup/development instructions changed.
+- Also update the affected specifications and guides: `docs/tiny_lifts_app_plan.md` for behavior or flow changes, `docs/design_system_styleguide.md` for visual or component changes, and `docs/copy_and_testing_guide.md` for copy or test-policy changes.
+- If no documentation update is required, state that explicitly in the PR description. Do not create a PR while the project context documentation is stale.
 - When asked to open a PR, describe what changed and link issues in the body with `Closes #<number>` for the resolved issue and `Refs #<number>` for follow-ups.
 
 ## General project conventions
