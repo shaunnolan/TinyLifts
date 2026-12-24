@@ -58,7 +58,7 @@ function makeLastSession(id = 'session-2') {
 
 const samplePendingDeload = {
   liftId: 'bench-press' as const,
-  liftName: 'Bench press',
+  liftName: 'Bench Press',
   previousWeightKg: 50,
   newWeightKg: 45,
   message: 'deload',
@@ -104,10 +104,6 @@ describe('Re-entry dismissal storage', () => {
     await AsyncStorage.clear();
     await clearReentryDismissalStorage();
     jest.clearAllMocks();
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
   });
 
   it('round-trips a dismissed session id through AsyncStorage', async () => {
@@ -190,25 +186,19 @@ describe('Re-entry dismissal storage', () => {
   });
 
   it('never throws when AsyncStorage fails', async () => {
-    const getItemSpy = jest
-      .spyOn(AsyncStorage, 'getItem')
-      .mockRejectedValueOnce(new Error('read failed'));
+    const getItemMock = AsyncStorage.getItem as jest.Mock;
+    getItemMock.mockRejectedValueOnce(new Error('read failed'));
     await expect(loadReentryDismissal()).resolves.toBeNull();
-    getItemSpy.mockRestore();
 
-    const setItemSpy = jest
-      .spyOn(AsyncStorage, 'setItem')
-      .mockRejectedValueOnce(new Error('write failed'));
+    const setItemMock = AsyncStorage.setItem as jest.Mock;
+    setItemMock.mockRejectedValueOnce(new Error('write failed'));
     await expect(saveReentryDismissal('session-9')).resolves.toBeUndefined();
     await expect(flushReentryDismissalPersistence()).resolves.toBeUndefined();
-    setItemSpy.mockRestore();
 
-    const removeItemSpy = jest
-      .spyOn(AsyncStorage, 'removeItem')
-      .mockRejectedValueOnce(new Error('remove failed'));
+    const removeItemMock = AsyncStorage.removeItem as jest.Mock;
+    removeItemMock.mockRejectedValueOnce(new Error('remove failed'));
     await expect(saveReentryDismissal(null)).resolves.toBeUndefined();
     await expect(clearReentryDismissalStorage()).resolves.toBeUndefined();
-    removeItemSpy.mockRestore();
   });
 });
 
