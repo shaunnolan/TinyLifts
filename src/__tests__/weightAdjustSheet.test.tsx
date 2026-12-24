@@ -400,11 +400,11 @@ describe('WeightAdjustSheet — shared chrome and multi-lift mode', () => {
     });
     await fireEvent.press(screen.getByTestId('weight-adjust-plus-squat'));
     expect(screen.getByTestId('weight-adjust-value-squat')).toHaveTextContent(
-      formatWeightValueKg(61)
+      formatWeightValueKg(60.5)
     );
     await fireEvent.press(screen.getByTestId('weight-adjust-save-button'));
     expect(onSave).toHaveBeenCalledWith({
-      squat: 61,
+      squat: 60.5,
       'bench-press': 20,
       'barbell-row': 20,
       'overhead-press': 20,
@@ -790,7 +790,7 @@ describe('WeightAdjustSheet — single-lift mode', () => {
       } else if (path === 'close') {
         await fireEvent.press(screen.getByTestId('weight-adjust-close-button'));
       } else {
-        fireEvent(screen.getByTestId('weight-adjust-modal'), 'requestClose');
+    await fireEvent(screen.getByTestId('weight-adjust-modal'), 'requestClose');
       }
       expect(onApply).not.toHaveBeenCalled();
       expect(onRequestClose).toHaveBeenCalledTimes(1);

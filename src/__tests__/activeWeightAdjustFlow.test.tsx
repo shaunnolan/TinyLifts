@@ -728,7 +728,7 @@ describe('Active work-set Adjust trigger and single-lift sheet flow', () => {
 
     await openSheet();
     await fireEvent.press(screen.getByTestId('weight-adjust-minus'));
-    fireEvent(screen.getByTestId('weight-adjust-modal'), 'requestClose');
+    await fireEvent(screen.getByTestId('weight-adjust-modal'), 'requestClose');
     expectUnchanged();
   });
 });

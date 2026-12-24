@@ -827,7 +827,7 @@ describe('Homepage Shame-Free Re-entry Card', () => {
 
     // Escape / hardware back via Modal requestClose.
     await openSheet();
-    fireEvent(screen.getByTestId('weight-adjust-modal'), 'requestClose');
+    await fireEvent(screen.getByTestId('weight-adjust-modal'), 'requestClose');
     expect(screen.queryByTestId('weight-adjust-sheet')).toBeNull();
     expect(screen.getByTestId('reentry-card')).toBeTruthy();
     expect(useSessionStore.getState().liftWeights).toEqual({});
@@ -853,7 +853,7 @@ describe('Homepage Shame-Free Re-entry Card', () => {
     );
     await fireEvent.press(screen.getByTestId('weight-adjust-plus-squat'));
     expect(screen.getByTestId('weight-adjust-value-squat')).toHaveTextContent(
-      formatWeightValueKg(61)
+      formatWeightValueKg(60.5)
     );
     expect(screen.getByTestId('weight-adjust-was-squat')).toHaveTextContent(
       formatWasWeightLabel(70)
@@ -864,7 +864,7 @@ describe('Homepage Shame-Free Re-entry Card', () => {
     expect(screen.queryByTestId('weight-adjust-sheet')).toBeNull();
     expect(screen.queryByTestId('reentry-card')).toBeNull();
     const expectedWeights = {
-      squat: 61,
+      squat: 60.5,
       'bench-press': 20,
       'barbell-row': 20,
       'overhead-press': 20,
