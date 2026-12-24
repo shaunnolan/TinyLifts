@@ -1,0 +1,84 @@
+# Project Context & Code Map
+
+Orientation for contributors and coding agents starting work in this repo. Product behavior and visual design are specified in `tiny_lifts_app_plan.md` and `design_system_styleguide.md`; this document maps those specs to the codebase, summarizes how state flows, and points to the working conventions. Treat the snapshot as a starting point—verify current behavior in code/tests and check GitHub Issues/PRs for work in flight.
+
+## Orientation checklist
+
+1. Run `git fetch origin --prune`, then check `git status --short --branch` and `git log --oneline -5 origin/main`. Local `main` may be behind `origin/main`, and older issue worktrees may still exist.
+2. Read this document, then the relevant sections of `tiny_lifts_app_plan.md` (functional behavior and screen flow) and `design_system_styleguide.md` (visual tokens, components, and layout).
+3. Read `copy_and_testing_guide.md` and `AGENTS.md` before changing UI copy, tests, or workflow.
+4. Check GitHub Issues/PRs for the task, open questions, and latest merged state.
+5. Create a fresh worktree from `origin/main` and install its own `node_modules` before running typecheck, Jest, or Expo (see `AGENTS.md`).
+
+## Current implementation snapshot
+
+Stack: Expo (SDK 58) + React Native + Expo Router, strict TypeScript, Zustand stores, AsyncStorage persistence, and Jest + jest-expo + React Native Testing Library. Native Android pieces live in `modules/` and `plugins/`; `android/` is generated and ignored.
+
+Implemented flows include:
+
+- **Launch & triage (Screen 1):** 2-Minute Runway checklist, Low/Half/Full battery selector, Empty Bar Contract with first-set preview, cue-mode control, Settings entry, and notification preferences.
+- **Active set (Screen 2):** battery-aware session plans, scaled warm-up ramp, first-set preview, LIFO plate loading, plate-change strips, barbell sleeve, rep logging/short-set feedback, and transitions into rest, breather, or station shift.
+- **Pre-work Set Breather:** optional 60-second breather before the first work set.
+- **Rest timer (Screen 3):** timed rest with +30s/skip controls, single-cue feedback, rest snacks, and delta preview.
+- **Station shift (Screen 4):** same-rack and separate-station unload/load plans for lift transitions.
+- **Session complete (Screen 5):** banked confirmation, today's workout, lifetime vault, deload notices, forward momentum bridge, effort/note logging, Governor safe bonus, affirmations, and workout rotation.
+- **Settings (Screens A/B):** theme, feedback, commercial/home equipment profiles, plate availability/pair counts, and custom bar weight validation.
+- **Android native features:** home-screen widget next-action snapshot with a `tinylifts://` deep link, plus local transition-anchor and gentle re-engagement notifications.
+
+The product specs describe intended v1 behavior; this list is a snapshot, not a changelog. If code and spec disagree while you are working, treat it as a docs/implementation sync task instead of silently choosing one.
+
+## Screen-to-code map
+
+| Spec area | Primary code | Notes |
+| :--- | :--- | :--- |
+| App shell & routing | `app/_layout.tsx`, `app/index.tsx`, `app/session/start.tsx`, `app/settings/*.tsx` | `_layout.tsx` loads fonts and waits for settings hydration. `app/index.tsx` renders Launch and switches session phases. `app/session/start.tsx` is the widget deep-link alias; settings route files are thin wrappers. |
+| Screen 1 Launch | Launch branch of `app/index.tsx`; `src/components/BatterySelector.tsx`, `src/components/RunwayChecklist.tsx`, `src/components/EmptyBarSleeve.tsx`, `src/components/BarbellSleeve.tsx`, `src/components/NotificationPreferencesCard.tsx`, `src/components/CueModeToggle.tsx`, `src/components/settings/SettingsEntryButton.tsx` | First-set preview comes from `src/program/firstSetPreview.ts`. |
+| Screen 2 Active Set | `ActiveSetScreen` in `app/index.tsx`; `src/components/NeutralRepGrid.tsx`, `src/components/BarbellSleeve.tsx`, `src/components/RightSleeveBase.tsx`, `src/components/PlateChangeStrip.tsx`, `src/components/EmptyBarSleeve.tsx`; `src/program/*`, `src/solver/plateSolver.ts` | Planning in `programEngine.ts`; warm-up ramp in `warmup.ts`; first-set preview in `firstSetPreview.ts`; plate loading/diff in `plateSolver.ts`. |
+| Pre-work Set Breather | `src/components/PreworkBreatherScreen.tsx`, `src/breather/breatherTimer.ts` | Phase `breather`, wall-clock countdown, enabled via `preferencesStore`. |
+| Screen 3 Rest timer | `src/components/RestTimerScreen.tsx`, `src/components/RestControls.tsx`, `src/components/CueModeToggle.tsx`; `src/rest/*`; `src/feedback/vaultLockFeedback.ts` | Rest timer, cue config/feedback, and delta preview. |
+| Screen 4 Station shift | `src/components/StationShiftScreen.tsx`, `src/program/stationShift.ts`, `src/copy/stationShiftCopy.ts` | Builds the unload/load plan and copy for the next lift. |
+| Screen 5 Session complete | `src/components/SessionCompleteScreen.tsx`, `src/components/sessionComplete/*`, `src/ledger/*`, `src/copy/sessionCompleteCopy.ts`, `src/copy/ledgerCopy.ts` | Banking, lifetime vault, effort logging, Governor card, next-up rotation. |
+| Settings A/B | `app/settings/index.tsx`, `app/settings/equipment.tsx`, `src/components/settings/*`, `src/settings/settings.ts` | Schema/defaults/validation/normalization in `settings.ts`; persisted by `settingsStore.ts`. |
+| Android widget | `src/widget/*`, `src/hooks/useWidgetIntegration.ts`, `modules/tiny-lifts-widget/`, `plugins/tiny-lifts-widget/`, `plugins/withTinyLiftsWidget.js`, `plugins/withAndroidCmakeObjectPath.js`, `src/copy/widgetCopy.json`, `src/copy/launchCopy.ts` | Deep link comes from `launchCopy.ts`. Native templates consume `__WIDGET_*__` tokens substituted from JSON. |
+| Notifications | `src/notifications/*`, `src/hooks/useNotificationLifecycle.ts`, `src/components/NotificationPreferencesCard.tsx`, `src/storage/notificationPreferenceStorage.ts` | Transition anchors, re-engagement nudges, permission/channel scheduling, and preferences UI. |
+| UI primitives & theme | `src/components/ui.tsx`, `src/theme/ThemeProvider.tsx`, `src/theme/tokens.ts` | Shared primitives and light/dark tokens. |
+| Copy | `src/copy/*` | Single source of truth for user-facing copy and formatters; see `copy_and_testing_guide.md`. |
+
+## Session state and data flow
+
+- `src/store/sessionStore.ts` owns the in-memory session. Its `phase` (`launch`, `active`, `breather`, `rest`, `stationShift`, `banked`) determines which screen `app/index.tsx` renders.
+- `startEmptyBar()` starts a session. Session plans are derived through `selectSessionPlan` → `generateSessionPlan` (`src/program/programEngine.ts`) from program, workout, battery, and the derived equipment config; warm-up sets come from `src/program/warmup.ts`.
+- `completeCurrentSet()` records reps/weight, advances to the next planned set, and transitions through breather, rest, or station shift phases. Plate stacks are solved with `src/solver/plateSolver.ts`; short work sets drive progression/deload evaluation in `src/program/progression.ts`.
+- `bankSession()` and `ensureSessionCommitted()` compute banked volume (`src/ledger/ledgerMath.ts`), append the session log, advance workout rotation, and persist progression and ledger state.
+- The widget snapshot is derived through `src/widget/widgetNextAction.ts` and synced by `src/widget/widgetSync.ts`/`useWidgetIntegration`; notification schedules sync through `useNotificationLifecycle`.
+- Stores: `settingsStore.ts` (persisted settings/equipment), `preferencesStore.ts` (cue mode + breather preference), `notificationPreferencesStore.ts`, `sessionStore.ts` (active session + ledger/progression hydration), and `feedbackPreferences.ts` (keeps feedback setting, cue mode, and legacy mute flag aligned).
+
+### Persistence keys (AsyncStorage)
+
+Storage keys and payload shapes are data contracts; preserve them and keep normalization backward compatible when state evolves.
+
+| Key | Module | Contents |
+| :--- | :--- | :--- |
+| `tiny-lifts/settings/v1` | `src/storage/settingsStorage.ts` | `AppSettings`: theme, feedback, equipment profile. Normalized by `src/settings/settings.ts`. |
+| `tiny-lifts/progression/v1` | `src/storage/progressionStorage.ts` | `PersistedProgressionState`: per-lift working weights and pending deloads. |
+| `tiny-lifts/lifetime-bank/v1` | `src/storage/ledgerStorage.ts` | `LifetimeBankLedger`: lifetime volume, session count, last session, up to 50 session logs, feedback mute flag. |
+| `tiny-lifts/station-environment/v1` | `src/storage/stationPreferenceStorage.ts` | `same-rack` or `separate-station`. |
+| `tiny-lifts/prework-breather/v1` | `src/storage/breatherPreferenceStorage.ts` | `"true"` / `"false"` pre-work breather enabled flag. |
+| `tiny-lifts/notification-preferences/v1` | `src/storage/notificationPreferenceStorage.ts` | Notification preference flags. |
+
+The active session itself is kept in memory; only the state above is persisted across launches.
+
+## Getting started
+
+Worktree setup, branch naming, commit/push rules, and verification commands are in `AGENTS.md`; copy/test policy is in `copy_and_testing_guide.md`. In short: create a fresh worktree from `origin/main`, run `npm install` inside it, use `npm run typecheck` plus scoped Jest suites while iterating, and run the full Jest suite at handoff for broad changes.
+
+## Documentation index
+
+| Document | Purpose |
+| :--- | :--- |
+| `README.md` | Project overview, quick start, documentation links. |
+| `AGENTS.md` | Working rules for coding agents. |
+| `docs/tiny_lifts_app_plan.md` | Product requirements, behavior rules, and screen-by-screen flow. |
+| `docs/design_system_styleguide.md` | Visual language, tokens, barbell/plate rendering, and component specs. |
+| `docs/copy_and_testing_guide.md` | Copy resource layout, copy-change workflow, and test-writing policy. |
+| `docs/project_context.md` | This code map and workflow orientation. |
