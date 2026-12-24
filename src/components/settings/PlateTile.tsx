@@ -105,6 +105,7 @@ const styles = StyleSheet.create({
   tile: {
     width: '22.5%',
     aspectRatio: 1,
+    alignSelf: 'flex-start',
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',

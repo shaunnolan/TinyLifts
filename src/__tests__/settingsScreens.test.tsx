@@ -496,6 +496,10 @@ describe('Settings screens', () => {
         borderColor: lightPalette.selectionBorder,
         borderWidth: 2.5,
         borderStyle: 'solid',
+        width: '22.5%',
+        aspectRatio: 1,
+        alignSelf: 'flex-start',
+        borderRadius: 999,
       });
       expect(
         flattenedStyle(screen.getByTestId('plate-tile-inner-25'))
