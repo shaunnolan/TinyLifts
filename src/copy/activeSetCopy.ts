@@ -8,6 +8,7 @@ export const PLATE_CHANGE_COPY = {
   eachSide: 'Each side',
   remove: '− Remove',
   add: '+ Add',
+  clearBar: 'Clear bar',
   noChange: 'No plate change',
 } as const;
 
