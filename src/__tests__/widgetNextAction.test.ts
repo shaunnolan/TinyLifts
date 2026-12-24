@@ -12,6 +12,7 @@ import {
   formatWidgetNextActionWeighted,
 } from '../copy/launchCopy';
 import { WIDGET_START_URL } from '../widget/widgetDeepLink';
+import type { CompletedSetRecord } from '../program/programEngine';
 
 function source(
   overrides: Partial<WidgetSnapshotSource> = {}
@@ -26,6 +27,19 @@ function source(
     ...overrides,
   };
 }
+
+const completedSquatRampAndWork: CompletedSetRecord[] = [
+  { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
+  { liftId: 'squat', role: 'warmup', ordinal: 2, reps: 5 },
+  { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 3 },
+  { liftId: 'squat', role: 'warmup', ordinal: 4, reps: 2 },
+  ...[1, 2, 3, 4, 5].map((ordinal) => ({
+    liftId: 'squat' as const,
+    role: 'work' as const,
+    ordinal,
+    reps: 5,
+  })),
+];
 
 describe('Android widget next-action model', () => {
   it('formats the launch action as the first warm-up set', () => {
@@ -91,21 +105,50 @@ describe('Android widget next-action model', () => {
         phase: 'active',
         workoutId: 'B',
         liftWeights: { 'overhead-press': 42.5 },
-        completedSets: [
-          { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
-          { liftId: 'squat', role: 'warmup', ordinal: 2, reps: 5 },
-          { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 3 },
-          { liftId: 'squat', role: 'warmup', ordinal: 4, reps: 2 },
-          { liftId: 'squat', role: 'work', ordinal: 1, reps: 5 },
-          { liftId: 'squat', role: 'work', ordinal: 2, reps: 5 },
-          { liftId: 'squat', role: 'work', ordinal: 3, reps: 5 },
-          { liftId: 'squat', role: 'work', ordinal: 4, reps: 5 },
-          { liftId: 'squat', role: 'work', ordinal: 5, reps: 5 },
-        ],
+        completedSets: completedSquatRampAndWork,
+      })
+    );
+    // Overhead press 42.5 kg starts with its own generated warm-up ramp.
+    expect(snapshot.nextLabel).toBe(
+      formatWidgetNextAction('Overhead press', 5, 20, true)
+    );
+  });
+
+  it('shows the next lift’s generated warm-up after Lift 1 finishes', () => {
+    const snapshot = buildWidgetSnapshot(
+      source({
+        phase: 'active',
+        liftWeights: { 'bench-press': 70 },
+        completedSets: completedSquatRampAndWork,
       })
     );
     expect(snapshot.nextLabel).toBe(
-      formatWidgetNextAction('Overhead press', 5, 42.5, false)
+      formatWidgetNextAction('Bench press', 5, 30, false)
+    );
+  });
+
+  it('shows an empty-bar work set when Lift 2 generates 0 warm-ups', () => {
+    const snapshot = buildWidgetSnapshot(
+      source({
+        phase: 'active',
+        completedSets: completedSquatRampAndWork,
+      })
+    );
+    expect(snapshot.nextLabel).toBe(
+      formatWidgetNextAction('Bench press', 5, 20, true)
+    );
+  });
+
+  it('keeps the next lift’s first warm-up during an exercise transition rest', () => {
+    const snapshot = buildWidgetSnapshot(
+      source({
+        phase: 'breather',
+        liftWeights: { 'bench-press': 70 },
+        completedSets: completedSquatRampAndWork,
+      })
+    );
+    expect(snapshot.nextLabel).toBe(
+      formatWidgetNextAction('Bench press', 5, 30, false)
     );
   });
 

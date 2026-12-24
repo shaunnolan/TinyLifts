@@ -68,8 +68,15 @@ function ActiveSetScreen() {
   const [showRepGrid, setShowRepGrid] = useState(false);
 
   const plan = useMemo(
-    () => selectSessionPlan({ programId, workoutId, battery, equipmentConfig }),
-    [programId, workoutId, battery, equipmentConfig]
+    () =>
+      selectSessionPlan({
+        programId,
+        workoutId,
+        battery,
+        equipmentConfig,
+        liftWeights,
+      }),
+    [programId, workoutId, battery, equipmentConfig, liftWeights]
   );
   const currentSet = useMemo(
     () => getCurrentPlannedSet(plan, completedSets, liftWeights),
@@ -176,6 +183,12 @@ function ActiveSetScreen() {
     platePlan.currentPlatesPerSideKg,
     platePlan.targetPlatesPerSideKg
   );
+  const renderEmptyBarSleeve =
+    (platePlan.targetPlatesPerSideKg.length === 0 &&
+      activePlateChange.clearBar) ||
+    (loadedPlatesPerSideKg.length === 0 &&
+      platePlan.targetPlatesPerSideKg.length === 0 &&
+      currentWeightKg <= barWeightKg);
   const activePlateChangeStrip = (
     <PlateChangeStrip
       previousPlatesPerSide={platePlan.currentPlatesPerSideKg}
@@ -275,9 +288,10 @@ function ActiveSetScreen() {
               {ACTIVE_SET_COPY.warmupCue}
             </AppText>
           ) : null}
-          {loadedPlatesPerSideKg.length > 0 ||
-          platePlan.targetPlatesPerSideKg.length > 0 ||
-          currentWeightKg > barWeightKg ? (
+          {!renderEmptyBarSleeve &&
+          (loadedPlatesPerSideKg.length > 0 ||
+            platePlan.targetPlatesPerSideKg.length > 0 ||
+            currentWeightKg > barWeightKg) ? (
             <BarbellSleeve
               testID="active-barbell-sleeve"
               plan={platePlan}
@@ -349,6 +363,7 @@ export default function EmptyBarSmokeScreen() {
     workoutId,
     battery,
     equipmentConfig,
+    liftWeights,
   });
   const barWeightKg = equipmentConfig.barWeightKg;
   const firstExercise = plan.exercises[0];

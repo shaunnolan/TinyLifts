@@ -22,6 +22,7 @@ import {
   CompletedSetRecord,
   expandPlanSets,
   generateWarmupRamp,
+  getCurrentPlannedSet,
 } from '../program/programEngine';
 import {
   DELOAD_MESSAGE,
@@ -156,21 +157,23 @@ async function finishRest() {
 async function finishRemainingWarmups(
   screen: Awaited<ReturnType<typeof renderScreen>>
 ) {
-  const state = useSessionStore.getState();
-  const plan = selectSessionPlan({
-    programId: state.programId,
-    workoutId: state.workoutId,
-    battery: state.battery,
-    equipmentConfig: state.equipmentConfig,
-  });
-  const warmupTotal = expandPlanSets(plan, state.liftWeights).filter(
-    (set) => set.role === 'warmup'
-  ).length;
-  const warmupDone = state.completedSets.filter(
-    (set) => set.role === 'warmup'
-  ).length;
-  const remaining = Math.max(0, warmupTotal - warmupDone);
-  for (let index = 0; index < remaining; index += 1) {
+  while (true) {
+    const state = useSessionStore.getState();
+    const plan = selectSessionPlan({
+      programId: state.programId,
+      workoutId: state.workoutId,
+      battery: state.battery,
+      equipmentConfig: state.equipmentConfig,
+      liftWeights: state.liftWeights,
+    });
+    const nextSet = getCurrentPlannedSet(
+      plan,
+      state.completedSets,
+      state.liftWeights
+    );
+    if (!nextSet || nextSet.role !== 'warmup') {
+      return;
+    }
     await fireEvent.press(screen.getByTestId('done-reps-button'));
     const phase = useSessionStore.getState().phase;
     if (phase === 'rest') {

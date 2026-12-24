@@ -70,8 +70,15 @@ export function RestTimerScreen() {
   const [now, setNow] = useState(() => Date.now());
 
   const plan = useMemo(
-    () => selectSessionPlan({ programId, workoutId, battery, equipmentConfig }),
-    [programId, workoutId, battery, equipmentConfig]
+    () =>
+      selectSessionPlan({
+        programId,
+        workoutId,
+        battery,
+        equipmentConfig,
+        liftWeights,
+      }),
+    [programId, workoutId, battery, equipmentConfig, liftWeights]
   );
   const upcomingSet = useMemo(
     () => getCurrentPlannedSet(plan, completedSets, liftWeights),

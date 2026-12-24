@@ -28,6 +28,7 @@ describe('LIFO plate solver', () => {
       unchangedCount: 0,
       remove: [],
       add: [10],
+      clearBar: false,
     });
     expect(
       getPlateChange([10, 10, 5, 2.5], [10, 10, 5, 5, 0.5, 0.5, 0.5])
@@ -35,26 +36,31 @@ describe('LIFO plate solver', () => {
       unchangedCount: 3,
       remove: [2.5],
       add: [5, 0.5, 0.5, 0.5],
+      clearBar: false,
     });
     expect(getPlateChange([10, 10, 5], [10, 10])).toEqual({
       unchangedCount: 2,
       remove: [5],
       add: [],
+      clearBar: false,
     });
     expect(getPlateChange([10, 5], [10, 5])).toEqual({
       unchangedCount: 2,
       remove: [],
       add: [],
+      clearBar: false,
     });
     expect(getPlateChange([10, 5], [15])).toEqual({
       unchangedCount: 0,
       remove: [5, 10],
       add: [15],
+      clearBar: false,
     });
     expect(getPlateChange([0.1 + 0.2], [0.3])).toEqual({
       unchangedCount: 1,
       remove: [],
       add: [],
+      clearBar: false,
     });
   });
 

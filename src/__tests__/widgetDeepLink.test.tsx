@@ -104,6 +104,24 @@ describe('Widget deep links', () => {
     );
   });
 
+  it('preserves in-progress session state while on a breather or transition rest', () => {
+    useSessionStore.setState({
+      phase: 'breather',
+      completedSets: [
+        { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
+      ],
+      breatherEndsAt: Date.now() + 180_000,
+    });
+    const before = useSessionStore.getState();
+
+    applyWidgetDeepLink(parseWidgetDeepLink(WIDGET_START_URL));
+
+    const after = useSessionStore.getState();
+    expect(after.phase).toBe('breather');
+    expect(after.completedSets).toEqual(before.completedSets);
+    expect(after.breatherEndsAt).toBe(before.breatherEndsAt);
+  });
+
   it('routes a cold-start widget URL straight into the active set screen', async () => {
     jest.mocked(Linking.getInitialURL).mockResolvedValueOnce(WIDGET_START_URL);
 

@@ -103,6 +103,11 @@ describe('Done button flow', () => {
             await fireEvent.press(
               getByTestId('continue-station-shift-button')
             );
+            // Continuing opens the exercise transition rest card before the
+            // next lift's first set.
+            expect(useSessionStore.getState().phase).toBe('breather');
+            expect(getByTestId('transition-rest-screen')).toBeTruthy();
+            await fireEvent.press(getByTestId('breather-skip-button'));
           } else if (nextSet.role === 'warmup') {
             // Intermediate warm-up sets advance directly to the next warm-up.
             expect(useSessionStore.getState().phase).toBe('active');
