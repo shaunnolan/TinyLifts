@@ -683,9 +683,19 @@ describe('Active work-set Adjust trigger and single-lift sheet flow', () => {
 
     expect(screen.queryByTestId('active-barbell-sleeve')).toBeNull();
     expect(screen.getByTestId('barbell-svg')).toBeTruthy();
-    expect(screen.getByTestId('plate-change-clear-bar')).toHaveTextContent(
-      PLATE_CHANGE_COPY.clearBar
-    );
+    const emptySleeve = screen.getByTestId('empty-bar-sleeve');
+    expect(flattenedStyle(emptySleeve)).toMatchObject({
+      width: '100%',
+      gap: 6,
+    });
+    expect(flattenedStyle(emptySleeve).paddingVertical).toBeUndefined();
+    const clearBar = screen.getByTestId('plate-change-clear-bar');
+    expect(clearBar).toHaveTextContent(PLATE_CHANGE_COPY.clearBar);
+    expect(flattenedStyle(clearBar)).toMatchObject({
+      width: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+    });
     expect(screen.queryByTestId('plate-change-each-side')).toBeNull();
     expect(screen.queryByTestId('plate-change-add')).toBeNull();
     expect(screen.queryByTestId('plate-change-remove')).toBeNull();
