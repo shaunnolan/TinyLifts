@@ -16,7 +16,7 @@ Stack: Expo (SDK 58) + React Native + Expo Router, strict TypeScript, Zustand st
 
 Implemented flows include:
 
-- **Launch & triage (Screen 1):** 2-Minute Runway checklist, Low/Half/Full battery selector, Empty Bar Contract with first-set preview, cue-mode control, Settings entry, and notification preferences.
+- **Launch & triage (Screen 1):** 2-Minute Runway checklist, Low/Half/Full battery selector with a plain muted helper line, Empty Bar Contract with first-set preview, cue-mode control, Settings entry, and notification preferences. No homepage last-session carryover card is rendered.
 - **Active set (Screen 2):** battery-aware session plans, scaled warm-up ramp, first-set preview, LIFO plate loading, plate-change strips, barbell sleeve, rep logging/short-set feedback, and transitions into rest, breather, or station shift.
 - **Pre-work Set Breather:** optional 60-second breather before the first work set.
 - **Rest timer (Screen 3):** timed rest with +30s/skip controls, single-cue feedback, rest snacks, and delta preview.
@@ -32,7 +32,7 @@ The product specs describe intended v1 behavior; this list is a snapshot, not a 
 | Spec area | Primary code | Notes |
 | :--- | :--- | :--- |
 | App shell & routing | `app/_layout.tsx`, `app/index.tsx`, `app/session/start.tsx`, `app/settings/*.tsx` | `_layout.tsx` loads fonts and waits for settings hydration. `app/index.tsx` renders Launch and switches session phases. `app/session/start.tsx` is the widget deep-link alias; settings route files are thin wrappers. |
-| Screen 1 Launch | Launch branch of `app/index.tsx`; `src/components/BatterySelector.tsx`, `src/components/RunwayChecklist.tsx`, `src/components/EmptyBarSleeve.tsx`, `src/components/BarbellSleeve.tsx`, `src/components/NotificationPreferencesCard.tsx`, `src/components/CueModeToggle.tsx`, `src/components/settings/SettingsEntryButton.tsx` | First-set preview comes from `src/program/firstSetPreview.ts`. |
+| Screen 1 Launch | Launch branch of `app/index.tsx`; `src/components/BatterySelector.tsx`, `src/components/RunwayChecklist.tsx`, `src/components/EmptyBarSleeve.tsx`, `src/components/BarbellSleeve.tsx`, `src/components/NotificationPreferencesCard.tsx`, `src/components/CueModeToggle.tsx`, `src/components/settings/SettingsEntryButton.tsx` | First-set preview comes from `src/program/firstSetPreview.ts`; no last-session carryover card on Launch. |
 | Screen 2 Active Set | `ActiveSetScreen` in `app/index.tsx`; `src/components/NeutralRepGrid.tsx`, `src/components/BarbellSleeve.tsx`, `src/components/RightSleeveBase.tsx`, `src/components/PlateChangeStrip.tsx`, `src/components/EmptyBarSleeve.tsx`; `src/program/*`, `src/solver/plateSolver.ts` | Planning in `programEngine.ts`; warm-up ramp in `warmup.ts`; first-set preview in `firstSetPreview.ts`; plate loading/diff in `plateSolver.ts`. |
 | Pre-work Set Breather | `src/components/PreworkBreatherScreen.tsx`, `src/breather/breatherTimer.ts` | Phase `breather`, wall-clock countdown, enabled via `preferencesStore`. |
 | Screen 3 Rest timer | `src/components/RestTimerScreen.tsx`, `src/components/RestControls.tsx`, `src/components/CueModeToggle.tsx`; `src/rest/*`; `src/feedback/vaultLockFeedback.ts` | Rest timer, cue config/feedback, and delta preview. |
@@ -50,6 +50,7 @@ The product specs describe intended v1 behavior; this list is a snapshot, not a 
 - `startEmptyBar()` starts a session. Session plans are derived through `selectSessionPlan` → `generateSessionPlan` (`src/program/programEngine.ts`) from program, workout, battery, and the derived equipment config; warm-up sets come from `src/program/warmup.ts`.
 - `completeCurrentSet()` records reps/weight, advances to the next planned set, and transitions through breather, rest, or station shift phases. Plate stacks are solved with `src/solver/plateSolver.ts`; short work sets drive progression/deload evaluation in `src/program/progression.ts`.
 - `bankSession()` and `ensureSessionCommitted()` compute banked volume (`src/ledger/ledgerMath.ts`), append the session log, advance workout rotation, and persist progression and ledger state.
+- The persisted lifetime ledger keeps session history, last-session effort/note, and `bankedAt` timestamps; Screen 1 intentionally renders no `Last session banked` carryover card, while Screen 5 and the future >14-day re-entry card read from that hydrated ledger state.
 - The widget snapshot is derived through `src/widget/widgetNextAction.ts` and synced by `src/widget/widgetSync.ts`/`useWidgetIntegration`; notification schedules sync through `useNotificationLifecycle`.
 - Stores: `settingsStore.ts` (persisted settings/equipment), `preferencesStore.ts` (cue mode + breather preference), `notificationPreferencesStore.ts`, `sessionStore.ts` (active session + ledger/progression hydration), and `feedbackPreferences.ts` (keeps feedback setting, cue mode, and legacy mute flag aligned).
 

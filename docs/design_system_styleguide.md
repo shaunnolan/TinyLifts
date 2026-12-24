@@ -105,7 +105,8 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 ## 5. UI Component Specifications
 
 ### 5.1. The "2-Minute Runway" Pill (Optional Prep)
-* **Placement:** Positioned **below** the `Tiny Lifts` header and greeting, and **above** the Battery Level Selector. Never placed above the app title.
+* **Placement:** Positioned directly **below** the `Tiny Lifts` header and greeting, and **above** the Battery Level Selector, using the standard `12px` section gap. Never placed above the app title.
+* **No Homepage Carryover Card:** Screen 1 renders no `Last session banked` card, text line, banner, or reserved placeholder above Quick prep; the greeting flows directly into the `Quick prep (optional) · 0/4` row. Persisted session history, last-session effort/note, and timestamps stay in storage for Screen 5 and the future >14-day re-entry card, which will conditionally slot in here later.
 * **Default State (Collapsed Pill):** A quiet single-line row (~44px height) with soft tint background (`#F8FAFC` / `#161C23`), subtle `1px` border, and trailing chevron (`▾`).
   * Label (sentence case, no lightning icon): `Quick prep (optional) · 0/4`
   * Completed label: `✓ Prep complete · 4/4`
@@ -123,7 +124,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Visual States (Option A, §5.15):**
   * **Selected:** `selectionFill` background, `1px` `selectionBorder`, bold `selectionInk` label, and a `selectionBorder`-colored battery icon. **No check badge.**
   * **Unselected:** `Card Background`, `1px` `Border / Separator`, muted proportional battery icon, and `caption` metadata (`1 lift • ~10m`, `3×5 • ~25m`, `5×5 • ~50m`).
-* **Active Detail Strip:** A dedicated full-width helper banner immediately below the row explaining the selection (`selectionFill` fill, `1px` `selectionBorder`, `body-sm` primary text, **no leading checkmark**). Keep all three detail strings compact and parallel so each stays on one line at the same strip height (no downward shift when switching options):
+* **Battery Helper Line (Borderless):** Render the active battery description as plain muted helper text directly on the app canvas immediately below the three tiles—no background fill, border, border-radius, or card padding, and no checkmark. Typography: `13px` / `18px` line height, medium weight (regular/medium allowed), left-aligned with the header/greeting, `Secondary Ink` (`#56606B` Light / `#94A3B8` Dark). Keep compact, balanced vertical spacing (`12px` below the tiles and `12px` above the following section/card; no fixed strip height), and leave no passive emerald-bordered boxes on Screen 1. The line switches dynamically with the selected battery option; keep all three strings compact and parallel so each stays on one line:
   * `Low Battery: 1 top work set, guilt-free.`
   * `Half Battery: Reduced volume, half the fatigue.`
   * `Full Battery: Full program, standard volume.`
@@ -320,12 +321,12 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Single-Select / Mutually Exclusive Controls (Option A):** Applies to all segmented rails (Theme, Feedback, Environment, Bar weight), the Battery selector, Station shift environment, Screen 5 `Easy` / `Solid` / `Grind` effort chips, and compact toggle-like buttons such as the Governor Safe Bonus toggle.
   * **Selected:** `selectionFill` fill (`#ECFDF5` Light / `#0D2820` Dark), `1px` `selectionBorder` (`#10B981`), bold `selectionInk` text (`#047857` Light / `#34D399` Dark).
   * **Unselected:** neutral `Card Background` or `Surface Tint` fill, `1px` `Border / Separator`, `Secondary Ink` (or muted) text.
-  * **No checkmarks or ticks:** Do not render checkmarks/tick glyphs on single-select controls, detail strips, or toggle badges. Selection is communicated by the fill/border/bold treatment plus `accessibilityState` (`selected` / `checked`, with `aria-selected` or `aria-pressed` where applicable).
+  * **No checkmarks or ticks:** Do not render checkmarks/tick glyphs on single-select controls, battery helper lines, or toggle badges. Selection is communicated by the fill/border/bold treatment plus `accessibilityState` (`selected` / `checked`, with `aria-selected` or `aria-pressed` where applicable).
 * **Multi-Select Toggles Keep a Non-Color Structural Cue:**
   * **Mini plate tiles (Commercial gym):** solid `2.5px` emerald outer rim plus inner ring when active vs `1.5px` dashed neutral ring with no inner ring when inactive; **no checkmarks**.
   * **Runway checklist chips** (existing multi-select checkboxes): checkmark stays; checked state uses `selectionFill`, `1px` `selectionBorder`, and bold `selectionInk` label/checkmark. Unchecked uses `Card Background`, `1px` `Border / Separator`, muted label.
   * **Notification preferences checkboxes** (existing multi-select checkboxes): checkmark stays in `selectionInk`; checked state uses `selectionFill`, `1px` `selectionBorder`, and bold `selectionInk` label (unchecked uses `Surface Tint`, `1px` `Border / Separator`, primary label).
-* **Removed Stray Single-Select Ticks:** The Battery selector check badge and detail-strip `✓` are removed; the Station shift selected-state tick is removed; the Governor toggle checkbox/tick is removed. The Screen 5 affirmation banner checkmark is a celebratory prefix, not a selection indicator, and stays.
+* **Removed Stray Single-Select Ticks:** The Battery selector check badge and battery helper-line `✓` are removed (the helper line is plain muted text, not a bordered strip); the Station shift selected-state tick is removed; the Governor toggle checkbox/tick is removed. The Screen 5 affirmation banner checkmark is a celebratory prefix, not a selection indicator, and stays.
 
 ---
 
