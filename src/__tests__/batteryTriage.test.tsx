@@ -304,6 +304,16 @@ describe('Battery Level triage', () => {
     expect(BATTERY_META.full.detail).toMatch(/full program/i);
   });
 
+  it('uses the reviewed battery time estimates with matching captions', () => {
+    expect(BATTERY_META.low.estimatedMinutes).toBe(10);
+    expect(BATTERY_META.half.estimatedMinutes).toBe(30);
+    expect(BATTERY_META.full.estimatedMinutes).toBe(55);
+    for (const level of BATTERY_ORDER) {
+      const meta = BATTERY_META[level];
+      expect(meta.caption).toContain(`~${meta.estimatedMinutes}m`);
+    }
+  });
+
   it('keeps the battery helper line on consistent 13px/18px typography without a fixed-height box for every level', async () => {
     const { getByTestId, getByText } = await renderScreen();
     const styles: Record<string, unknown>[] = [];

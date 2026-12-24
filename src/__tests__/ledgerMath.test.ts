@@ -578,6 +578,41 @@ describe('Top lift medallion summary', () => {
     });
   });
 
+  it('excludes warm-ups across multiple lifts from work-set rows and top-lift metrics while keeping inclusive volume', () => {
+    const sets: CompletedSetRecord[] = [
+      set('warmup', 5, 1, 30, 'squat'),
+      set('work', 5, 1, 30, 'squat'),
+      set('warmup', 5, 1, 40, 'bench-press'),
+      set('warmup', 5, 2, 60, 'bench-press'),
+    ];
+    expect(buildHeroLiftRows(sets, 20)).toEqual([
+      {
+        liftId: 'squat',
+        liftName: sentenceCaseLiftName('squat'),
+        summary: heroUniformSummary(1, 5, 30),
+      },
+      {
+        liftId: 'bench-press',
+        liftName: sentenceCaseLiftName('bench-press'),
+        summary: heroWarmupOnlySummary(2, 10),
+      },
+    ]);
+    expect(buildTopLiftSummary(sets, 20)).toEqual({
+      liftId: 'squat',
+      liftName: sentenceCaseLiftName('squat'),
+      weightKg: 30,
+      isPersonalRecord: true,
+      kind: 'personal-record',
+    });
+    expect(
+      buildTopLiftSummary(
+        [...sets, set('warmup', 5, 1, 90, 'deadlift')],
+        20
+      )
+    ).toMatchObject({ liftId: 'squat', weightKg: 30 });
+    expect(computeBankedKg(sets, 20)).toBe(800);
+  });
+
   it('breaks top-lift ties in favor of the first logged set', () => {
     const summary = buildTopLiftSummary(
       [

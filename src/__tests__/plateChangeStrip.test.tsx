@@ -7,7 +7,11 @@ import {
 } from '../components/PlateChangeStrip';
 import { BarbellSleeve } from '../components/BarbellSleeve';
 import { PLATE_CHANGE_COPY } from '../copy/activeSetCopy';
-import { formatPlateChangeAccessibilityLabel } from '../copy/format';
+import {
+  CLEAR_BAR_ACCESSIBILITY_PREFIX,
+  formatPlateChangeAccessibilityLabel,
+} from '../copy/format';
+import { getPlateChange } from '../solver/plateSolver';
 import type { PlateLoadPlan } from '../solver/plateSolver';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import {
@@ -69,6 +73,7 @@ describe('PlateChangeStrip', () => {
       });
 
       expect(screen.queryByTestId('plate-change-remove')).toBeNull();
+      expect(screen.queryByTestId('plate-change-clear-bar')).toBeNull();
       const addStrip = screen.getByTestId('plate-change-add');
       expect(flattenedStyle(addStrip)).toMatchObject({
         backgroundColor: colors.addStrip,
@@ -110,6 +115,181 @@ describe('PlateChangeStrip', () => {
     }
   );
 
+  it('uses warm amber Clear bar tokens in both themes', () => {
+    expect(PLATE_CHANGE_COLORS.light.clearBarStrip).toBe('#FEF3C7');
+    expect(PLATE_CHANGE_COLORS.light.clearBarLabel).toBe('#92400E');
+    expect(PLATE_CHANGE_COLORS.dark.clearBarStrip).toBe('#2D2212');
+    expect(PLATE_CHANGE_COLORS.dark.clearBarLabel).toBe('#FCD34D');
+  });
+
+  it.each([
+    ['light', 360],
+    ['light', 390],
+    ['dark', 360],
+    ['dark', 390],
+  ] as const)(
+    'collapses a heavy full-bar strip-down into Clear bar then Each side and Add in %s at %spx',
+    async (theme, _width) => {
+      const previous = [10, 10, 5, 5, 0.5, 0.5, 0.5];
+      const next = [5];
+      const change = getPlateChange(previous, next);
+      expect(change).toMatchObject({
+        unchangedCount: 0,
+        add: [5],
+        clearBar: true,
+      });
+
+      const screen = await renderStrip(previous, next, theme);
+      const palette = theme === 'light' ? lightPalette : darkPalette;
+      const colors = PLATE_CHANGE_COLORS[theme];
+
+      expect(
+        screen
+          .getAllByTestId(/^plate-change-(clear-bar|each-side|add)$/)
+          .map((node) => node.props.testID)
+      ).toEqual([
+        'plate-change-clear-bar',
+        'plate-change-each-side',
+        'plate-change-add',
+      ]);
+      expect(screen.queryByTestId('plate-change-remove')).toBeNull();
+      expect(
+        screen.queryAllByTestId(/^plate-change-remove-token-/)
+      ).toHaveLength(0);
+      expect(screen.queryByTestId('plate-change-none')).toBeNull();
+
+      const root = screen.getByTestId('plate-change-strip');
+      expect(root.props.accessibilityLabel).toBe(
+        formatPlateChangeAccessibilityLabel(change)
+      );
+      expect(root.props.accessibilityLabel).toContain(
+        CLEAR_BAR_ACCESSIBILITY_PREFIX
+      );
+      expect(root.props['aria-label']).toBe(root.props.accessibilityLabel);
+
+      const clearBar = screen.getByTestId('plate-change-clear-bar');
+      expect(clearBar).toHaveTextContent(PLATE_CHANGE_COPY.clearBar);
+      expect(flattenedStyle(clearBar)).toMatchObject({
+        backgroundColor: colors.clearBarStrip,
+        borderRadius: 10,
+        borderWidth: 0,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        width: '100%',
+      });
+      const clearBarText = within(clearBar).getByText(
+        PLATE_CHANGE_COPY.clearBar
+      );
+      expect(flattenedStyle(clearBarText)).toMatchObject({
+        color: colors.clearBarLabel,
+        fontFamily: fontFamilies.semibold,
+        fontSize: 13,
+        textAlign: 'left',
+      });
+
+      const eachSide = screen.getByTestId('plate-change-each-side');
+      expect(eachSide).toHaveTextContent(PLATE_CHANGE_COPY.eachSide);
+      expect(flattenedStyle(eachSide)).toMatchObject({
+        color: palette.inkSecondary,
+        fontSize: typography['body-sm'].fontSize,
+        fontFamily: fontFamilies.medium,
+        marginBottom: 6,
+      });
+
+      const addStrip = screen.getByTestId('plate-change-add');
+      expect(flattenedStyle(addStrip)).toMatchObject({
+        backgroundColor: colors.addStrip,
+        borderWidth: 0,
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        width: '100%',
+      });
+      const addTokens = within(addStrip).getAllByTestId(
+        /^plate-change-add-token-/
+      );
+      expect(addTokens).toHaveLength(1);
+      expect(within(addTokens[0]).getByText('5')).toBeTruthy();
+      expect(flattenedStyle(addTokens[0])).toMatchObject({
+        width: 30,
+        height: 30,
+        borderRadius: 9999,
+        borderWidth: 1.5,
+        backgroundColor: colors.addChipFill,
+        borderColor: colors.addChipBorder,
+      });
+      expect(
+        flattenedStyle(within(addTokens[0]).getByText('5'))
+      ).toMatchObject({
+        color: colors.addChipText,
+        fontFamily: fontFamilies.bold,
+        fontVariant: ['tabular-nums'],
+      });
+      expect(screen.queryByText(/×/)).toBeNull();
+    }
+  );
+
+  it.each(['light', 'dark'] as const)(
+    'renders only the Clear bar strip when stripping a heavy bar to the empty bar in %s theme',
+    async (theme) => {
+      const previous = [10, 10, 5, 5];
+      const next: number[] = [];
+      const change = getPlateChange(previous, next);
+      expect(change).toMatchObject({
+        unchangedCount: 0,
+        remove: [5, 5, 10, 10],
+        add: [],
+        clearBar: true,
+      });
+
+      const screen = await renderStrip(previous, next, theme);
+      const colors = PLATE_CHANGE_COLORS[theme];
+
+      expect(
+        screen
+          .getAllByTestId(
+            /^plate-change-(clear-bar|each-side|add|remove|none)$/
+          )
+          .map((node) => node.props.testID)
+      ).toEqual(['plate-change-clear-bar']);
+      expect(screen.queryByTestId('plate-change-each-side')).toBeNull();
+      expect(screen.queryByTestId('plate-change-add')).toBeNull();
+      expect(screen.queryByTestId('plate-change-remove')).toBeNull();
+      expect(screen.queryByTestId('plate-change-none')).toBeNull();
+      expect(
+        screen.queryAllByTestId(/^plate-change-(remove|add)-token-/)
+      ).toHaveLength(0);
+
+      const root = screen.getByTestId('plate-change-strip');
+      expect(root.props.accessibilityLabel).toBe(
+        CLEAR_BAR_ACCESSIBILITY_PREFIX
+      );
+      expect(root.props.accessibilityLabel).toBe(
+        formatPlateChangeAccessibilityLabel(change)
+      );
+      expect(root.props['aria-label']).toBe(root.props.accessibilityLabel);
+
+      const clearBar = screen.getByTestId('plate-change-clear-bar');
+      expect(clearBar).toHaveTextContent(PLATE_CHANGE_COPY.clearBar);
+      expect(flattenedStyle(clearBar)).toMatchObject({
+        backgroundColor: colors.clearBarStrip,
+        borderRadius: 10,
+        borderWidth: 0,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        width: '100%',
+      });
+      expect(
+        flattenedStyle(within(clearBar).getByText(PLATE_CHANGE_COPY.clearBar))
+      ).toMatchObject({
+        color: colors.clearBarLabel,
+        fontFamily: fontFamilies.semibold,
+        fontSize: 13,
+        textAlign: 'left',
+      });
+    }
+  );
+
   it('renders remove above add with individual chips and a concise accessibility summary', async () => {
     const screen = await renderStrip(
       [10, 10, 5, 2.5],
@@ -125,6 +305,7 @@ describe('PlateChangeStrip', () => {
     ).toEqual(['plate-change-remove', 'plate-change-add']);
     expect(screen.getByText(PLATE_CHANGE_COPY.eachSide)).toBeTruthy();
     expect(PLATE_CHANGE_COPY.remove.startsWith('− ')).toBe(true);
+    expect(screen.queryByTestId('plate-change-clear-bar')).toBeNull();
 
     const removeStrip = screen.getByTestId('plate-change-remove');
     expect(flattenedStyle(removeStrip)).toMatchObject({
@@ -184,6 +365,7 @@ describe('PlateChangeStrip', () => {
 
     expect(screen.getByText(PLATE_CHANGE_COPY.eachSide)).toBeTruthy();
     expect(screen.queryByTestId('plate-change-add')).toBeNull();
+    expect(screen.queryByTestId('plate-change-clear-bar')).toBeNull();
     const removeStrip = screen.getByTestId('plate-change-remove');
     expect(flattenedStyle(removeStrip)).toMatchObject({
       backgroundColor: colors.removeStrip,
@@ -200,6 +382,89 @@ describe('PlateChangeStrip', () => {
     });
     expect(screen.getByTestId('plate-change-strip').props.accessibilityLabel)
       .toBe('Each side: remove 5 kg.');
+  });
+
+  it('keeps individual LIFO chips for a short two-plate swap', async () => {
+    const previous = [10, 5];
+    const next = [5];
+    expect(getPlateChange(previous, next)).toMatchObject({
+      unchangedCount: 0,
+      remove: [5, 10],
+      add: [5],
+      clearBar: false,
+    });
+
+    const screen = await renderStrip(previous, next, 'light');
+    const colors = PLATE_CHANGE_COLORS.light;
+
+    expect(screen.queryByTestId('plate-change-clear-bar')).toBeNull();
+    expect(screen.getByTestId('plate-change-each-side')).toHaveTextContent(
+      PLATE_CHANGE_COPY.eachSide
+    );
+    expect(
+      screen
+        .getAllByTestId(/^plate-change-(remove|add)$/)
+        .map((node) => node.props.testID)
+    ).toEqual(['plate-change-remove', 'plate-change-add']);
+    const removeStrip = screen.getByTestId('plate-change-remove');
+    expect(flattenedStyle(removeStrip)).toMatchObject({
+      backgroundColor: colors.removeStrip,
+      borderWidth: 0,
+    });
+    expect(
+      within(removeStrip)
+        .getAllByTestId(/^plate-change-remove-token-/)
+        .map((token) => within(token).getByText(/./).props.children)
+    ).toEqual(['5', '10']);
+    const addStrip = within(screen.getByTestId('plate-change-add'));
+    expect(
+      addStrip
+        .getAllByTestId(/^plate-change-add-token-/)
+        .map((token) => within(token).getByText(/./).props.children)
+    ).toEqual(['5']);
+    expect(screen.getByTestId('plate-change-strip').props.accessibilityLabel)
+      .toBe(
+        formatPlateChangeAccessibilityLabel({
+          clearBar: false,
+          remove: [5, 10],
+          add: [5],
+        })
+      );
+  });
+
+  it('keeps individual remove chips when stripping three plates per side to the empty bar', async () => {
+    const previous = [10, 10, 5];
+    const next: number[] = [];
+    expect(getPlateChange(previous, next)).toMatchObject({
+      unchangedCount: 0,
+      remove: [5, 10, 10],
+      add: [],
+      clearBar: false,
+    });
+
+    const screen = await renderStrip(previous, next, 'dark');
+    const colors = PLATE_CHANGE_COLORS.dark;
+
+    expect(screen.queryByTestId('plate-change-clear-bar')).toBeNull();
+    expect(screen.queryByTestId('plate-change-add')).toBeNull();
+    expect(screen.getByTestId('plate-change-each-side')).toBeTruthy();
+    const removeStrip = screen.getByTestId('plate-change-remove');
+    expect(flattenedStyle(removeStrip)).toMatchObject({
+      backgroundColor: colors.removeStrip,
+      borderWidth: 0,
+    });
+    expect(
+      within(removeStrip)
+        .getAllByTestId(/^plate-change-remove-token-/)
+        .map((token) => within(token).getByText(/./).props.children)
+    ).toEqual(['5', '10', '10']);
+    expect(screen.getByTestId('plate-change-strip').props.accessibilityLabel)
+      .toBe(
+        formatPlateChangeAccessibilityLabel({
+          remove: [5, 10, 10],
+          add: [],
+        })
+      );
   });
 
   it('renders a quiet no-change line with no strips or Each side label', async () => {

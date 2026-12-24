@@ -252,18 +252,31 @@ export function formatNextUpWeight(reps: number, weightKg: number): string {
   return `(${reps} × ${formatWeightKg(weightKg)} kg)`;
 }
 
+export const CLEAR_BAR_ACCESSIBILITY_PREFIX =
+  'Clear all plates from both sides of the bar.';
+
 export function formatPlateChangeAccessibilityLabel(change: {
+  clearBar?: boolean;
   remove: readonly number[];
   add: readonly number[];
 }): string {
+  const addClause =
+    change.add.length > 0
+      ? `add ${change.add.map(formatWeightKg).join(', ')} kg`
+      : null;
+  if (change.clearBar) {
+    return addClause
+      ? `${CLEAR_BAR_ACCESSIBILITY_PREFIX} Then ${PLATE_CHANGE_COPY.eachSide.toLowerCase()}: ${addClause}.`
+      : CLEAR_BAR_ACCESSIBILITY_PREFIX;
+  }
   const parts: string[] = [];
   if (change.remove.length > 0) {
     parts.push(
       `remove ${change.remove.map(formatWeightKg).join(', ')} kg`
     );
   }
-  if (change.add.length > 0) {
-    parts.push(`add ${change.add.map(formatWeightKg).join(', ')} kg`);
+  if (addClause) {
+    parts.push(addClause);
   }
   if (parts.length === 0) {
     return `${PLATE_CHANGE_COPY.eachSide}: ${PLATE_CHANGE_COPY.noChange.toLowerCase()}.`;

@@ -9,12 +9,21 @@ import {
   formatActiveSetPill,
   formatEmptyBarReadySubtext,
   formatRepsWeight,
+  formatRestStatusLabel,
   formatStationContextPill,
   formatStationCtaLabel,
   formatStationShiftHeader,
   formatStationStatusLine,
   sentenceCaseLiftName,
 } from '../copy/format';
+import { PLATE_CHANGE_COPY } from '../copy/activeSetCopy';
+import {
+  EXERCISE_TRANSITION_COPY,
+  formatExerciseTransitionCtaLabel,
+  formatExerciseTransitionTargetLine,
+  REST_EXTEND_LABEL,
+  REST_SKIP_LABEL,
+} from '../copy/restCopy';
 import { CHECKMARK } from '../copy/launchCopy';
 import {
   STATION_SHIFT_COPY,
@@ -293,12 +302,41 @@ describe('Station Shift flow', () => {
       'separate-station'
     );
 
-    // Continuing advances to Bench Press with an empty-bar stack synced.
+    // Continuing opens the exercise transition rest card before Bench Press.
     await fireEvent.press(
       screen.getByTestId('continue-station-shift-button')
     );
+    expect(useSessionStore.getState().phase).toBe('breather');
+    expect(useSessionStore.getState().pendingStationShift).toBeNull();
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([25]);
+    expect(screen.getByTestId('transition-rest-screen')).toBeTruthy();
+    expect(
+      screen.getByText(formatRestStatusLabel(LIFT_NAMES['bench-press']))
+    ).toBeTruthy();
+    expect(screen.getByText(EXERCISE_TRANSITION_COPY)).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatExerciseTransitionTargetLine({
+          role: 'work',
+          ordinal: 1,
+          reps: 5,
+          weightKg: 20,
+        })
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatExerciseTransitionCtaLabel(LIFT_NAMES['bench-press'])
+      )
+    ).toBeTruthy();
+    expect(screen.getByTestId('breather-skip-button')).toBeTruthy();
+    expect(screen.queryByText(REST_EXTEND_LABEL)).toBeNull();
+    expect(screen.queryByText(REST_SKIP_LABEL)).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('breather-skip-button'));
     expect(useSessionStore.getState().phase).toBe('active');
-    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([]);
+    // The transition rest card does not pre-commit the next target stack.
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([25]);
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
     expect(
       screen.getByText(
@@ -310,6 +348,15 @@ describe('Station Shift flow', () => {
       )
     ).toBeTruthy();
     expect(screen.getByText(formatRepsWeight(5, 20))).toBeTruthy();
+    const benchSleeve = within(screen.getByTestId('active-barbell-sleeve'));
+    expect(benchSleeve.getByTestId('plate-change-each-side')).toHaveTextContent(
+      PLATE_CHANGE_COPY.eachSide
+    );
+    expect(
+      benchSleeve.getByTestId('plate-change-remove-token-0')
+    ).toBeTruthy();
+    expect(benchSleeve.queryByTestId('plate-change-add')).toBeNull();
+    expect(benchSleeve.queryByTestId('plate-change-clear-bar')).toBeNull();
   });
 
   it('restores the persisted environment preference across restarts', async () => {
@@ -329,7 +376,7 @@ describe('Station Shift flow', () => {
     );
   });
 
-  it('keeps direct-transfer plates in sync when continuing to the next lift', async () => {
+  it('does not pre-commit next target plates when continuing to the next lift', async () => {
     const plan = generateSessionPlan('stronglifts-5x5', 'A', 'full');
     const allSets = expandPlanSets(plan);
     const rowIndex = allSets.findIndex((set) => set.liftId === 'barbell-row');
@@ -390,27 +437,55 @@ describe('Station Shift flow', () => {
       screen.getByTestId('continue-station-shift-button')
     );
 
+    expect(useSessionStore.getState().phase).toBe('breather');
+    expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([10]);
+    expect(screen.getByTestId('transition-rest-screen')).toBeTruthy();
+    expect(
+      screen.getByText(formatRestStatusLabel(LIFT_NAMES['barbell-row']))
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatExerciseTransitionTargetLine({
+          role: 'warmup',
+          ordinal: 1,
+          reps: 5,
+          weightKg: 20,
+        })
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatExerciseTransitionCtaLabel(LIFT_NAMES['barbell-row'])
+      )
+    ).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('breather-skip-button'));
     const state = useSessionStore.getState();
     expect(state.phase).toBe('active');
     expect(state.loadedPlatesPerSideKg).toEqual([10]);
     expect(
       screen.getByText(
         formatActiveSetPill(LIFT_NAMES['barbell-row'], {
-          role: 'work',
+          role: 'warmup',
           ordinal: 1,
-          totalInRole: 5,
+          totalInRole: 3,
         })
       )
     ).toBeTruthy();
-    expect(screen.getByText(formatRepsWeight(5, 40))).toBeTruthy();
+    expect(screen.getByText(formatRepsWeight(5, 20))).toBeTruthy();
     expect(screen.getByTestId('active-barbell-sleeve')).toBeTruthy();
+    expect(
+      within(screen.getByTestId('active-barbell-sleeve')).getByTestId(
+        'plate-change-remove-token-0'
+      )
+    ).toBeTruthy();
 
     // The active sleeve after a station shift reuses the right-facing base
     // with the plate stack seated on the sleeve and no collar clamp.
     const shaft = screen.getByTestId('barbell-shaft');
     const flange = screen.getByTestId('barbell-flange');
     const sleeve = screen.getByTestId('barbell-sleeve');
-    const plate = screen.getByTestId('plate-rect-keep-0');
+    const plate = screen.getByTestId('plate-rect-remove-0');
     expect(Number(shaft.props.x)).toBeLessThan(Number(flange.props.x));
     expect(Number(flange.props.x)).toBeLessThan(Number(sleeve.props.x));
     expect(Number(plate.props.x)).toBeGreaterThanOrEqual(

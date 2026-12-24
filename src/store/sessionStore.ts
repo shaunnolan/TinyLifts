@@ -15,6 +15,7 @@ import {
   CompletedSetRecord,
   generateSessionPlan,
   getCurrentPlannedSet,
+  isExerciseTransition,
   LiftId,
   nextWorkoutId,
   PlannedSet,
@@ -34,7 +35,6 @@ import {
   sanitizeLiftWeights,
 } from '../program/progression';
 import {
-  buildStationShiftPlan,
   DEFAULT_STATION_ENVIRONMENT,
   isStationEnvironment,
   StationEnvironment,
@@ -245,15 +245,21 @@ export interface SessionStoreState {
 
 export function selectSessionPlan(
   state: Pick<SessionStoreState, 'programId' | 'workoutId' | 'battery'> &
-    EquipmentConfigCarrier
+    EquipmentConfigCarrier & { liftWeights?: WorkingWeightsKg }
 ): SessionPlan {
   const equipment = resolveEquipmentConfig(state);
-  return generateSessionPlan(state.programId, state.workoutId, state.battery, {
-    barWeightKg: equipment.barWeightKg,
-    availablePlatesKg: equipment.availablePlatesKg,
-    platePairLimits: equipment.platePairLimits,
-    maxLoadKg: equipment.maxLoadKg,
-  });
+  return generateSessionPlan(
+    state.programId,
+    state.workoutId,
+    state.battery,
+    {
+      barWeightKg: equipment.barWeightKg,
+      availablePlatesKg: equipment.availablePlatesKg,
+      platePairLimits: equipment.platePairLimits,
+      maxLoadKg: equipment.maxLoadKg,
+    },
+    state.liftWeights
+  );
 }
 
 export function selectSetWeightKg(
@@ -443,6 +449,8 @@ function getRestCompletedPatch(): RestCompletedPatch {
 /**
  * Leaving the breather (CTA tap or silent expiry) commits the bar to Work
  * set 1's target stack so the active set opens as an unchanged loaded bar.
+ * An exercise transition rest card instead leaves Lift N's completed plates
+ * untouched so Lift N+1's first active set shows the same physical diff.
  */
 function getBreatherCompletedPatch(
   state: SessionStoreState
@@ -463,6 +471,18 @@ function getBreatherCompletedPatch(
     state.completedSets,
     state.liftWeights
   );
+  const previousSet = state.completedSets[state.completedSets.length - 1];
+  if (isExerciseTransition(previousSet, upcomingSet)) {
+    return {
+      phase: 'active',
+      breatherEndsAt: null,
+      restEndsAt: null,
+      restDurationMs: REST_DURATION_MS,
+      restCuePlayed: false,
+      lastSetFeedback: null,
+      loadedPlatesPerSideKg: state.loadedPlatesPerSideKg,
+    };
+  }
   const targetPlatesPerSideKg = upcomingSet
     ? platesForWeight(
         selectSetWeightKg(state, upcomingSet),
@@ -611,7 +631,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       const currentWeightKg = targetWeightKg;
       const nextWeightKg = selectSetWeightKg(state, nextSet);
 
-      if (nextSet.liftId !== currentSet.liftId) {
+      if (isExerciseTransition(currentSet, nextSet)) {
         return {
           completedSets,
           lastSetFeedback: null,
@@ -778,24 +798,19 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       if (state.phase !== 'stationShift' || !state.pendingStationShift) {
         return state;
       }
-      const shift = state.pendingStationShift;
-      const equipmentConfig = resolveEquipmentConfig(state);
-      const plan = buildStationShiftPlan({
-        ...shift,
-        environment: state.stationEnvironment,
-        fromPlatesPerSideKg: state.loadedPlatesPerSideKg,
-        barWeightKg: equipmentConfig.barWeightKg,
-        availablePlatesKg: equipmentConfig.availablePlatesKg,
-        platePairLimits: equipmentConfig.platePairLimits,
-      });
+      // Exercise transitions always open the normal-duration rest card before
+      // Lift N+1's first set. Keep Lift N's completed plates on the bar so the
+      // rest and active cards show the same physical diff; the first completed
+      // set of Lift N+1 commits its actual warm-up/work plates as usual.
       return {
-        phase: 'active',
+        phase: 'breather',
+        breatherEndsAt: Date.now() + REST_DURATION_MS,
         restEndsAt: null,
         restDurationMs: REST_DURATION_MS,
         restCuePlayed: false,
         lastSetFeedback: null,
         pendingStationShift: null,
-        loadedPlatesPerSideKg: [...plan.nextPlatesPerSideKg],
+        loadedPlatesPerSideKg: state.loadedPlatesPerSideKg,
       };
     }),
 

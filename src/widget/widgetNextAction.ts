@@ -147,7 +147,8 @@ export function buildWidgetSnapshot(
       source.programId,
       source.workoutId,
       source.battery,
-      planOptions
+      planOptions,
+      source.liftWeights
     );
     const currentSet = getCurrentPlannedSet(
       plan,
@@ -172,7 +173,8 @@ export function buildWidgetSnapshot(
         source.programId,
         nextWorkoutId(source.workoutId),
         'full',
-        planOptions
+        planOptions,
+        source.liftWeights
       );
       nextLabel = buildDefaultNextLabel(
         nextPlan,
@@ -189,7 +191,8 @@ export function buildWidgetSnapshot(
       source.programId,
       source.workoutId,
       battery,
-      planOptions
+      planOptions,
+      source.liftWeights
     );
     nextLabel = buildDefaultNextLabel(
       plan,

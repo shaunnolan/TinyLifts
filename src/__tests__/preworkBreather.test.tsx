@@ -345,13 +345,13 @@ describe('Pre-work set breather', () => {
     expect(
       sleeveQueries.getByTestId('plate-change-each-side')
     ).toHaveTextContent(PLATE_CHANGE_COPY.eachSide);
-    const removedTokens = sleeveQueries.getAllByTestId(
-      /^plate-change-remove-token-/
-    );
-    expect(removedTokens).toHaveLength(4);
-    for (const token of removedTokens) {
-      expect(within(token).getByText(formatWeightKg(5))).toBeTruthy();
-    }
+    expect(
+      sleeveQueries.getByTestId('plate-change-clear-bar')
+    ).toHaveTextContent(PLATE_CHANGE_COPY.clearBar);
+    expect(sleeveQueries.queryByTestId('plate-change-remove')).toBeNull();
+    expect(
+      sleeveQueries.queryAllByTestId(/^plate-change-remove-token-/)
+    ).toHaveLength(0);
     const addStrip = within(sleeveQueries.getByTestId('plate-change-add'));
     expect(
       within(addStrip.getByTestId('plate-change-add-token-0')).getByText(

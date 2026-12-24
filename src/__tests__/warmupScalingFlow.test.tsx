@@ -289,14 +289,15 @@ describe('Low Battery warm-up flow', () => {
     expect(getByTestId('plate-change-each-side')).toHaveTextContent(
       PLATE_CHANGE_COPY.eachSide
     );
-    const removeStrip = within(getByTestId('plate-change-remove'));
-    const removedTokens = removeStrip.getAllByTestId(
-      /^plate-change-remove-token-/
+    // Four full-bar plates collapse into the quiet Clear bar state instead of
+    // four individual Remove chips; the added work plate stays below it.
+    expect(getByTestId('plate-change-clear-bar')).toHaveTextContent(
+      PLATE_CHANGE_COPY.clearBar
     );
-    expect(removedTokens).toHaveLength(4);
-    for (const token of removedTokens) {
-      expect(within(token).getByText(formatWeightKg(5))).toBeTruthy();
-    }
+    expect(queryByTestId('plate-change-remove')).toBeNull();
+    expect(
+      screen.queryAllByTestId(/^plate-change-remove-token-/)
+    ).toHaveLength(0);
     const addStrip = within(getByTestId('plate-change-add'));
     expect(
       addStrip.getByTestId('plate-change-add-token-0')
