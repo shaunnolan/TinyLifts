@@ -12,9 +12,11 @@ import {
 export function EmptyBarSleeve({
   weightKg = 20,
   children,
+  testID = 'empty-bar-sleeve',
 }: {
   weightKg?: number;
   children?: React.ReactNode;
+  testID?: string;
 }) {
   const { mode } = useTheme();
   const [containerWidth, setContainerWidth] = useState(
@@ -23,7 +25,7 @@ export function EmptyBarSleeve({
   const svgHeight = computeSleeveSvgHeight(containerWidth);
 
   return (
-    <View style={styles.container}>
+    <View testID={testID} style={styles.container}>
       <View
         style={[styles.svgWrap, { height: svgHeight }]}
         onLayout={(event) => {
@@ -48,9 +50,8 @@ export function EmptyBarSleeve({
 
 const styles = StyleSheet.create({
   container: {
-    alignItems: 'center',
+    width: '100%',
     gap: 6,
-    paddingVertical: 4,
   },
   svgWrap: {
     width: '100%',
