@@ -255,7 +255,7 @@ function ActiveSetScreen() {
         </AppText>
       ) : null}
 
-      <SurfaceCard>
+      <SurfaceCard testID="active-set-card">
         <View style={styles.cardStack}>
           <StatusPill
             testID="active-set-status-pill"
@@ -429,7 +429,6 @@ export default function EmptyBarSmokeScreen() {
             <BarbellSleeve
               testID="launch-barbell-sleeve"
               plan={firstSetPlatePlan}
-              showSubline={false}
             />
           ) : (
             <EmptyBarSleeve weightKg={barWeightKg} />

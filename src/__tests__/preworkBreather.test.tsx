@@ -26,7 +26,6 @@ import {
   formatBreatherTargetLine,
   formatDeltaInstruction,
   formatKeepCurrentWeightInstruction,
-  formatKeepOnBar,
   formatSetPrescription,
   NEXT_CHANGE_PREFIX,
 } from '../copy/format';
@@ -169,9 +168,7 @@ function expectSettledWorkSetSleeve(
 ) {
   const sleeve = screen.getByTestId('active-barbell-sleeve');
   const sleeveQueries = within(sleeve);
-  expect(
-    sleeveQueries.getByTestId('sleeve-instruction').props.children
-  ).toBe(formatKeepOnBar(expectedPlatesPerSideKg));
+  expect(sleeveQueries.queryByTestId('sleeve-instruction')).toBeNull();
   expect(
     sleeveQueries.getByTestId('plate-change-none')
   ).toHaveTextContent(PLATE_CHANGE_COPY.noChange);

@@ -4,7 +4,6 @@ import {
   formatAddPerSide,
   formatBarbellSleeveAccessibilityLabel,
   formatEmptyBarSleeveAccessibilityLabel,
-  formatKeepOnBar,
   formatKeptPlatesClause,
   formatRemovalBadgeLabel,
   formatRemovePill,
@@ -432,16 +431,13 @@ describe('Plate copy formatting', () => {
     const note = formatRoundedWeightNote(72.5, 73);
     expect(note).toContain(formatWeightKg(72.5));
     expect(note).toContain(formatWeightKg(73));
-    expect(formatKeepOnBar([20])).toContain(formatWeightList([20]));
 
     const slideOff = formatSlideOff([5, 10]);
     expect(slideOff.indexOf(formatWeightKg(5))).toBeGreaterThan(-1);
     expect(slideOff.indexOf(formatWeightKg(5))).toBeLessThan(
       slideOff.indexOf(formatWeightKg(10))
     );
-    expect(
-      `${formatKeepOnBar([20])}${DELTA_SUBLINE_SEPARATOR}${slideOff}`
-    ).toContain(DELTA_SUBLINE_SEPARATOR);
+    expect(DELTA_SUBLINE_SEPARATOR.length).toBeGreaterThan(0);
 
     expect(formatRemovalBadgeLabel(10).startsWith('− ')).toBe(true);
     expect(formatRemovePill(10).startsWith('− ')).toBe(true);

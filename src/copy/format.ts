@@ -71,10 +71,6 @@ export function formatRoundedWeightNote(
   )} kg (nearest available)`;
 }
 
-export function formatKeepOnBar(weights: readonly number[]): string {
-  return `Keep the ${formatWeightList(weights)} kg on the bar`;
-}
-
 export function formatSlideOff(weights: readonly number[]): string {
   if (weights.length === 1) {
     return `Slide off ${formatWeightKg(weights[0])} kg`;

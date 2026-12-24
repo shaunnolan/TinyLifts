@@ -21,7 +21,6 @@ import {
 import {
   formatActiveSetPill,
   formatBreatherTargetLine,
-  formatKeepOnBar,
   formatOptionalEmptyBarPrimerCue,
   formatRepsWeight,
   formatVolumeDeltaKg,
@@ -191,9 +190,8 @@ describe('Low Battery warm-up flow', () => {
       Number(getByTestId('plate-rect-keep-0').props.x),
       3
     );
-    expect(getByTestId('sleeve-instruction').props.children).toBe(
-      formatKeepOnBar([5])
-    );
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
+    expect(queryByText(/Keep the .* on the bar/)).toBeNull();
     expect(textContent(getByTestId('plate-label-keep-0'))).toBe(
       formatWeightKg(5)
     );
@@ -223,9 +221,7 @@ describe('Low Battery warm-up flow', () => {
         formatWeightKg(5)
       )
     ).toBeTruthy();
-    expect(getByTestId('sleeve-instruction').props.children).toBe(
-      formatKeepOnBar([5, 5])
-    );
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
     expect(textContent(getByTestId('plate-label-keep-0'))).toBe(
       formatWeightKg(5)
     );
@@ -256,9 +252,7 @@ describe('Low Battery warm-up flow', () => {
         formatWeightKg(5)
       )
     ).toBeTruthy();
-    expect(getByTestId('sleeve-instruction').props.children).toBe(
-      formatKeepOnBar([5, 5, 5])
-    );
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
     expect(textContent(getByTestId('plate-label-keep-0'))).toBe(
       formatWeightKg(5)
     );
@@ -325,9 +319,7 @@ describe('Low Battery warm-up flow', () => {
     expect(getByText(formatRepsWeight(5, 70))).toBeTruthy();
     expect(queryByTestId('warmup-set-cue')).toBeNull();
     expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([25]);
-    expect(getByTestId('sleeve-instruction').props.children).toBe(
-      formatKeepOnBar([25])
-    );
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
     expect(textContent(getByTestId('plate-label-keep-0'))).toBe(
       formatWeightKg(25)
     );

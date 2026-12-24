@@ -13,10 +13,7 @@ import {
   Text as SvgText,
 } from 'react-native-svg';
 import {
-  DELTA_SUBLINE_SEPARATOR,
   formatBarbellSleeveAccessibilityLabel,
-  formatKeepOnBar,
-  formatSlideOff,
 } from '../copy/format';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { formatWeightKg, PlateLoadPlan } from '../solver/plateSolver';
@@ -208,31 +205,6 @@ export function getPlateLabelFontSize(weightKg: number): number {
   }
 }
 
-/**
- * Quiet secondary instruction beneath the plate-change strip. Only returns copy when
- * it adds new information beyond the strip: LIFO unload order for two
- * or more removed plates and/or kept plates. Returns null for single-plate
- * removals or pure additions with no kept plates, and for empty unchanged bars.
- */
-export function buildDeltaSubline(plan: PlateLoadPlan): string | null {
-  const keptNote =
-    plan.sharedPrefix.length > 0
-      ? formatKeepOnBar(plan.sharedPrefix)
-      : null;
-  if (plan.toRemove.length >= 2) {
-    const slideOff = formatSlideOff(plan.toRemove);
-    if (keptNote) {
-      const lowerKeptNote =
-        keptNote.charAt(0).toLowerCase() + keptNote.slice(1);
-      return `${slideOff}${DELTA_SUBLINE_SEPARATOR}${lowerKeptNote}`;
-    }
-    return slideOff;
-  }
-  // A single removed plate is already stated in the removal pill; only kept
-  // plates add new information to the helper line.
-  return keptNote;
-}
-
 interface PlateVisual {
   weightKg: number;
   indexInStack: number;
@@ -274,8 +246,6 @@ export interface BarbellSleeveProps {
   testID?: string;
   /** Optional override for tests or explicit user preference. */
   reduceMotion?: boolean;
-  /** Hide the quiet helper line when surrounding screen context makes it redundant. */
-  showSubline?: boolean;
   /** Number of inner plates that stay unchanged (defaults to the plan prefix). */
   unchangedCount?: number;
   children?: React.ReactNode;
@@ -285,7 +255,6 @@ export function BarbellSleeve({
   plan,
   testID,
   reduceMotion: reduceMotionOverride,
-  showSubline = true,
   unchangedCount,
   children,
 }: BarbellSleeveProps) {
@@ -600,7 +569,6 @@ export function BarbellSleeve({
       )
     : 0;
   const addedSpanColor = mode === 'light' ? '#059669' : '#10B981';
-  const deltaSubline = showSubline ? buildDeltaSubline(plan) : null;
 
   return (
     <View style={styles.container} testID={testID}>
@@ -736,18 +704,6 @@ export function BarbellSleeve({
 
       {children}
 
-      {deltaSubline ? (
-        <AppText
-          testID="sleeve-instruction"
-          variant="body-sm"
-          color="secondary"
-          tabular
-          style={styles.instruction}
-        >
-          {deltaSubline}
-        </AppText>
-      ) : null}
-
       {plan.note ? (
         <AppText
           testID="sleeve-note"
@@ -770,8 +726,5 @@ const styles = StyleSheet.create({
   svgWrap: {
     width: '100%',
     position: 'relative',
-  },
-  instruction: {
-    fontWeight: '400',
   },
 });

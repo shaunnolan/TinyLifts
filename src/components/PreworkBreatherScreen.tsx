@@ -226,7 +226,6 @@ export function PreworkBreatherScreen() {
             <BarbellSleeve
               testID="breather-barbell-sleeve"
               plan={breatherTargetPlan}
-              showSubline={false}
               unchangedCount={breatherPlateChange.unchangedCount}
             >
               <PlateChangeStrip

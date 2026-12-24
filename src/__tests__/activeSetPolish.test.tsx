@@ -28,6 +28,7 @@ import {
   darkPalette,
   fontFamilies,
   lightPalette,
+  spacing,
   typography,
 } from '../theme/tokens';
 
@@ -143,6 +144,11 @@ describe('Active set card polish', () => {
         lineHeight: 18,
       });
       expect(screen.queryByText(/Target:/)).toBeNull();
+      expect(
+        flattenedStyle(screen.getByTestId('active-set-card'))
+      ).toMatchObject({ padding: spacing.cardPadding });
+      expect(screen.queryByTestId('sleeve-instruction')).toBeNull();
+      expect(screen.queryByText(/Keep the .* on the bar/)).toBeNull();
 
       expect(screen.getByTestId('plate-change-each-side')).toHaveTextContent(
         PLATE_CHANGE_COPY.eachSide
@@ -219,9 +225,15 @@ describe('Active set card polish', () => {
     });
     expect(screen.queryByTestId('warmup-set-cue')).toBeNull();
     expect(screen.queryByText(/Target:/)).toBeNull();
+    expect(
+      flattenedStyle(screen.getByTestId('active-set-card'))
+    ).toMatchObject({ padding: spacing.cardPadding });
     expect(screen.getByTestId('plate-change-none')).toHaveTextContent(
       PLATE_CHANGE_COPY.noChange
     );
+    expect(screen.queryByTestId('plate-change-each-side')).toBeNull();
+    expect(screen.queryByTestId('sleeve-instruction')).toBeNull();
+    expect(screen.queryByText(/Keep the .* on the bar/)).toBeNull();
     expect(screen.queryByTestId('plate-change-remove')).toBeNull();
     expect(screen.queryByTestId('plate-change-add')).toBeNull();
     expect(screen.queryByTestId('delta-add-arrow')).toBeNull();

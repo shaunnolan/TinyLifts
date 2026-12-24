@@ -6,11 +6,8 @@ import {
 } from 'react-native';
 import { cleanup, render, waitFor } from '@testing-library/react-native';
 import {
-  DELTA_SUBLINE_SEPARATOR,
   formatBarbellSleeveAccessibilityLabel,
-  formatKeepOnBar,
   formatRoundedWeightNote,
-  formatSlideOff,
 } from '../copy/format';
 import { formatWeightKg } from '../copy/weight';
 import {
@@ -37,7 +34,6 @@ import {
   PLATE_SLIDE_EASE_BEZIER,
   PLATE_SLIDE_EASING,
   REMOVE_PLATE_OFFSET,
-  buildDeltaSubline,
   computePlateHeight,
   computePlateWidth,
   getPlateCornerRadius,
@@ -51,7 +47,7 @@ import { fontFamilies } from '../theme/tokens';
 async function renderSleeve(
   plan: ReturnType<typeof solvePlateLoading>,
   theme: 'light' | 'dark' = 'light',
-  props: { reduceMotion?: boolean; showSubline?: boolean } = {}
+  props: { reduceMotion?: boolean } = {}
 ) {
   return render(
     <ThemeProvider initialPreference={theme}>
@@ -112,10 +108,6 @@ function textContent(node: { props?: Record<string, any> }): string {
     return textContent(children as { props?: Record<string, any> });
   }
   return '';
-}
-
-function lowerFirst(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 function groupTranslateX(node: { props?: Record<string, any> }): number {
@@ -210,15 +202,12 @@ describe('BarbellSleeve', () => {
       targetWeightKg: 70,
       currentPlatesPerSideKg: [20],
     });
-    const { getByTestId, getAllByTestId, queryByTestId } =
+    const { getByTestId, queryByTestId } =
       await renderSleeve(plan, 'light', {
         reduceMotion: true,
       });
 
-    expect(getByTestId('sleeve-instruction')).toHaveTextContent(
-      formatKeepOnBar([20])
-    );
-    expect(getAllByTestId('sleeve-instruction')).toHaveLength(1);
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
     expect(queryByTestId('delta-badge-add')).toBeNull();
     expect(queryByTestId('delta-badge-remove')).toBeNull();
     const span = getByTestId('delta-add-span');
@@ -260,7 +249,6 @@ describe('BarbellSleeve', () => {
     expectVectorArrow(getByTestId('delta-add-arrow-head'), '#10B981');
     expectAddArrowGeometry(getByTestId, 'plate-rect-add-1');
     expect(collectText(getByTestId('barbell-svg'))).not.toMatch(/[←→]/);
-    expect(getAllByTestId('delta-add-arrow')).toHaveLength(1);
     expect(groupTranslateX(getByTestId('delta-add-cue'))).toBe(0);
     expect(numericValue(getByTestId('delta-add-cue').props.opacity)).toBe(1);
   });
@@ -275,9 +263,7 @@ describe('BarbellSleeve', () => {
         reduceMotion: true,
       });
 
-    expect(getByTestId('sleeve-instruction')).toHaveTextContent(
-      formatKeepOnBar([20])
-    );
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
     expect(queryByTestId('delta-badge-remove')).toBeNull();
     expect(queryByTestId('delta-badge-add')).toBeNull();
     expect(queryByTestId('delta-add-span')).toBeNull();
@@ -584,11 +570,7 @@ describe('BarbellSleeve', () => {
     expectAddArrowGeometry(getByTestId, 'plate-rect-add-2');
     expect(collectText(getByTestId('barbell-svg'))).not.toMatch(/[←→]/);
 
-    expect(getByTestId('sleeve-instruction')).toHaveTextContent(
-      `${formatSlideOff([5, 10])}${DELTA_SUBLINE_SEPARATOR}${lowerFirst(
-        formatKeepOnBar([20])
-      )}`
-    );
+    expect(queryByTestId('sleeve-instruction')).toBeNull();
   });
 
   it('seats added plates flush and shifts removed plates right of their seated positions', async () => {
@@ -1023,9 +1005,7 @@ describe('BarbellSleeve', () => {
       expect(queryByTestId('delta-badge-remove')).toBeNull();
       expect(queryByTestId('delta-badge-add')).toBeNull();
       expect(queryByTestId('delta-add-span')).toBeNull();
-      expect(getByTestId('sleeve-instruction').props.children).toBe(
-        buildDeltaSubline(plan)
-      );
+      expect(queryByTestId('sleeve-instruction')).toBeNull();
     }
   );
 
@@ -1098,93 +1078,37 @@ describe('BarbellSleeve', () => {
     }
   );
 
-  it('shows a quiet secondary line only when it adds new information', async () => {
-    const partialAdd = solvePlateLoading({
-      targetWeightKg: 70,
-      currentPlatesPerSideKg: [20],
-    });
-    expect(buildDeltaSubline(partialAdd)).toBe(formatKeepOnBar([20]));
-
-    const swap = solvePlateLoading({
-      targetWeightKg: 75,
-      currentPlatesPerSideKg: [20, 10, 5],
-    });
-    expect(buildDeltaSubline(swap)).toBe(
-      `${formatSlideOff([5, 10])}${DELTA_SUBLINE_SEPARATOR}${lowerFirst(
-        formatKeepOnBar([20])
-      )}`
-    );
-
-    const swapWithoutKept = solvePlateLoading({
-      targetWeightKg: 50,
-      currentPlatesPerSideKg: [5, 2.5],
-      mode: 'warmup',
-    });
-    expect(buildDeltaSubline(swapWithoutKept)).toBe(
-      formatSlideOff([2.5, 5])
-    );
-
-    const pureRemovalWithKept = solvePlateLoading({
-      targetWeightKg: 60,
-      currentPlatesPerSideKg: [20, 5],
-    });
-    expect(buildDeltaSubline(pureRemovalWithKept)).toBe(formatKeepOnBar([20]));
-
-    const singleRemovalToEmpty = solvePlateLoading({
-      targetWeightKg: 20,
-      currentPlatesPerSideKg: [20],
-    });
-    expect(buildDeltaSubline(singleRemovalToEmpty)).toBeNull();
-
-    const singleRemovalSwapWithKept = solvePlateLoading({
-      targetWeightKg: 70,
-      currentPlatesPerSideKg: [20, 10],
-    });
-    expect(buildDeltaSubline(singleRemovalSwapWithKept)).toBe(
-      formatKeepOnBar([20])
-    );
-
-    const singleRemovalSwapWithoutKept = solvePlateLoading({
-      targetWeightKg: 60,
-      currentPlatesPerSideKg: [15],
-    });
-    expect(buildDeltaSubline(singleRemovalSwapWithoutKept)).toBeNull();
-
-    const pureRemovalToEmpty = solvePlateLoading({
-      targetWeightKg: 20,
-      currentPlatesPerSideKg: [20, 5],
-    });
-    expect(buildDeltaSubline(pureRemovalToEmpty)).toBe(
-      formatSlideOff([5, 20])
-    );
-
-    const emptyUnchanged = solvePlateLoading({
-      targetWeightKg: 20,
-      currentPlatesPerSideKg: [],
-    });
-    expect(buildDeltaSubline(emptyUnchanged)).toBeNull();
-    const screen = await renderSleeve(emptyUnchanged, 'light', {
-      reduceMotion: true,
-    });
-    expect(screen.queryByTestId('delta-badge-add')).toBeNull();
-    expect(screen.queryByTestId('delta-badge-remove')).toBeNull();
-    expect(screen.queryByTestId('delta-add-span')).toBeNull();
-    expect(screen.queryByTestId('sleeve-instruction')).toBeNull();
-  });
-
-  it('can suppress the helper line while keeping the new-plate span and arrow', async () => {
-    const partialAdd = solvePlateLoading({
-      targetWeightKg: 70,
-      currentPlatesPerSideKg: [20],
-    });
-    const screen = await renderSleeve(partialAdd, 'light', {
-      reduceMotion: true,
-      showSubline: false,
-    });
-    expect(screen.getByTestId('delta-add-span')).toBeTruthy();
-    expect(screen.queryByTestId('delta-badge-add')).toBeNull();
-    expect(screen.getByTestId('delta-add-arrow')).toBeTruthy();
-    expect(screen.queryByTestId('sleeve-instruction')).toBeNull();
+  it('omits the retired keep-on-bar helper line for every delta state', async () => {
+    const plans = [
+      solvePlateLoading({
+        targetWeightKg: 70,
+        currentPlatesPerSideKg: [20],
+      }),
+      solvePlateLoading({
+        targetWeightKg: 75,
+        currentPlatesPerSideKg: [20, 10, 5],
+      }),
+      solvePlateLoading({
+        targetWeightKg: 60,
+        currentPlatesPerSideKg: [20, 5],
+      }),
+      solvePlateLoading({
+        targetWeightKg: 20,
+        currentPlatesPerSideKg: [],
+      }),
+      solvePlateLoading({
+        targetWeightKg: 70,
+        currentPlatesPerSideKg: [20, 5],
+      }),
+    ];
+    for (const plan of plans) {
+      const screen = await renderSleeve(plan, 'light', {
+        reduceMotion: true,
+      });
+      expect(screen.queryByTestId('sleeve-instruction')).toBeNull();
+      expect(screen.queryByText(/Keep the .* on the bar/)).toBeNull();
+      await cleanup();
+    }
   });
 
   it('animates plate slides for 320ms easeOutExpo then an 80ms spring settle', async () => {
