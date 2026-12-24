@@ -83,7 +83,7 @@ function homeEquipmentConfig(
   });
 }
 
-function renderSheet(
+async function renderSheet(
   props: WeightAdjustSheetProps,
   theme: 'light' | 'dark' = 'light',
   width = 390
@@ -114,10 +114,10 @@ interface MultiTestOptions {
   onRequestClose?: () => void;
 }
 
-function renderMultiSheet(options: MultiTestOptions = {}) {
+async function renderMultiSheet(options: MultiTestOptions = {}) {
   const onSave = options.onSave ?? jest.fn();
   const onRequestClose = options.onRequestClose ?? jest.fn();
-  const screen = renderSheet(
+  const screen = await renderSheet(
     {
       visible: options.visible ?? true,
       mode: 'multi',
@@ -146,11 +146,11 @@ interface SingleTestOptions {
   onRequestClose?: () => void;
 }
 
-function renderSingleSheet(options: SingleTestOptions = {}) {
+async function renderSingleSheet(options: SingleTestOptions = {}) {
   const initialWeightKg = options.initialWeightKg ?? 70;
   const onApply = options.onApply ?? jest.fn();
   const onRequestClose = options.onRequestClose ?? jest.fn();
-  const screen = renderSheet(
+  const screen = await renderSheet(
     {
       visible: options.visible ?? true,
       mode: 'single',
@@ -176,7 +176,7 @@ describe('WeightAdjustSheet — shared chrome and multi-lift mode', () => {
   ] as const)(
     'renders the bottom sheet chrome, grouped rows, dividers, and theme styles in %s at %spx',
     async (theme, width) => {
-      const { screen } = renderMultiSheet({ theme, width });
+      const { screen } = await renderMultiSheet({ theme, width });
       const palette = theme === 'light' ? lightPalette : darkPalette;
       const sheetColors = WEIGHT_ADJUST_SHEET_COLORS[theme];
       const sheet = screen.getByTestId('weight-adjust-sheet');
@@ -191,7 +191,11 @@ describe('WeightAdjustSheet — shared chrome and multi-lift mode', () => {
         flattenedStyle(screen.getByTestId('weight-adjust-handle'))
       ).toMatchObject({ backgroundColor: sheetColors.handle });
       expect(
-        flattenedStyle(screen.getByTestId('weight-adjust-backdrop'))
+        flattenedStyle(
+          screen.getByTestId('weight-adjust-backdrop', {
+            includeHiddenElements: true,
+          })
+        )
       ).toMatchObject({ backgroundColor: sheetColors.scrim });
 
       const closeButton = screen.getByTestId('weight-adjust-close-button');
@@ -321,13 +325,13 @@ describe('WeightAdjustSheet — shared chrome and multi-lift mode', () => {
   );
 
   it('renders nothing when hidden', async () => {
-    const { screen } = renderMultiSheet({ visible: false });
+    const { screen } = await renderMultiSheet({ visible: false });
     expect(screen.queryByTestId('weight-adjust-sheet')).toBeNull();
     expect(screen.queryByTestId('weight-adjust-modal')).toBeNull();
   });
 
   it('groups actual Starting Strength lifts with Squat deduped under Workout A', async () => {
-    const { screen } = renderMultiSheet({ programId: 'starting-strength' });
+    const { screen } = await renderMultiSheet({ programId: 'starting-strength' });
     const groupA = within(screen.getByTestId('weight-adjust-group-A'));
     const groupB = within(screen.getByTestId('weight-adjust-group-B'));
     expect(groupA.getByTestId('weight-adjust-row-squat')).toBeTruthy();
@@ -344,7 +348,7 @@ describe('WeightAdjustSheet — shared chrome and multi-lift mode', () => {
   });
 
   it('prepopulates suggestions, shows Was only when dirty, and saves the drafted map', async () => {
-    const { screen, onSave, onRequestClose } = renderMultiSheet();
+    const { screen, onSave, onRequestClose } = await renderMultiSheet();
 
     expect(screen.getByTestId('weight-adjust-value-squat')).toHaveTextContent(
       formatWeightValueKg(60)
@@ -388,7 +392,7 @@ describe('WeightAdjustSheet — shared chrome and multi-lift mode', () => {
   });
 
   it('steps 0.5 kg micro-plates when stocked and saves the micro-plate weight', async () => {
-    const { screen, onSave } = renderMultiSheet({
+    const { screen, onSave } = await renderMultiSheet({
       equipmentConfig: commercialWithPlates([
         ...DEFAULT_COMMERCIAL_PLATES,
         0.5,
@@ -409,7 +413,7 @@ describe('WeightAdjustSheet — shared chrome and multi-lift mode', () => {
   });
 
   it('leaves drafts unsaved on cancel', async () => {
-    const { screen, onSave, onRequestClose } = renderMultiSheet();
+    const { screen, onSave, onRequestClose } = await renderMultiSheet();
     await fireEvent.press(screen.getByTestId('weight-adjust-plus-squat'));
     await fireEvent.press(screen.getByTestId('weight-adjust-cancel-button'));
     expect(onSave).not.toHaveBeenCalled();
@@ -421,7 +425,7 @@ describe('WeightAdjustSheet — single-lift mode', () => {
   it.each(['light', 'dark'] as const)(
     'renders the exercise header, stepper, Was/Reset, sleeve preview, caption, note, and footer in %s theme',
     async (theme) => {
-      const { screen } = renderSingleSheet({ theme });
+      const { screen } = await renderSingleSheet({ theme });
       const palette = theme === 'light' ? lightPalette : darkPalette;
       const sheetColors = WEIGHT_ADJUST_SHEET_COLORS[theme];
 
@@ -508,7 +512,7 @@ describe('WeightAdjustSheet — single-lift mode', () => {
   );
 
   it('shows Reset only when dirty and restores the baseline', async () => {
-    const { screen } = renderSingleSheet({
+    const { screen } = await renderSingleSheet({
       theme: 'light',
       initialWeightKg: 70,
       baselineKg: 70,
@@ -548,7 +552,7 @@ describe('WeightAdjustSheet — single-lift mode', () => {
   it.each(['light', 'dark'] as const)(
     'uses the theme Reset ink in %s',
     async (theme) => {
-      const { screen } = renderSingleSheet({ theme });
+      const { screen } = await renderSingleSheet({ theme });
       await fireEvent.press(screen.getByTestId('weight-adjust-plus'));
       expect(
         flattenedStyle(
@@ -561,7 +565,7 @@ describe('WeightAdjustSheet — single-lift mode', () => {
   );
 
   it('steps through micro-plate weights when 0.5 kg is enabled and disables minus at the bar', async () => {
-    const { screen } = renderSingleSheet({
+    const { screen } = await renderSingleSheet({
       initialWeightKg: 20,
       baselineKg: 20,
       equipmentConfig: commercialWithPlates([
@@ -596,7 +600,7 @@ describe('WeightAdjustSheet — single-lift mode', () => {
   });
 
   it('steps 2.5 kg increments when 0.5 kg is off and disables minus at the bar', async () => {
-    const { screen } = renderSingleSheet({
+    const { screen } = await renderSingleSheet({
       initialWeightKg: 20,
       baselineKg: 20,
     });
@@ -616,7 +620,7 @@ describe('WeightAdjustSheet — single-lift mode', () => {
   it('caps Home Rack steps at maxLoadKg and disables plus at the profile max', async () => {
     const homeConfig = homeEquipmentConfig();
     expect(homeConfig.maxLoadKg).toBe(97.5);
-    const { screen } = renderSingleSheet({
+    const { screen } = await renderSingleSheet({
       initialWeightKg: 95,
       baselineKg: 95,
       equipmentConfig: homeConfig,
@@ -643,7 +647,7 @@ describe('WeightAdjustSheet — single-lift mode', () => {
       currentWeightKg: 260,
     });
     expect(steps[steps.length - 1]).toBe(300);
-    const { screen } = renderSingleSheet({
+    const { screen } = await renderSingleSheet({
       initialWeightKg: 260,
       baselineKg: 260,
       equipmentConfig: config,
@@ -659,7 +663,7 @@ describe('WeightAdjustSheet — single-lift mode', () => {
       screen.getByTestId('weight-adjust-plus').props.accessibilityState
     ).toMatchObject({ disabled: true });
 
-    const heavy = renderSingleSheet({
+    const heavy = await renderSingleSheet({
       initialWeightKg: 320,
       baselineKg: 320,
       equipmentConfig: config,
@@ -675,7 +679,7 @@ describe('WeightAdjustSheet — single-lift mode', () => {
 
   it('reuses the sleeve renderer with no loading arrow or span bracket and shows Each side caption', async () => {
     const config = defaultEquipmentConfig();
-    const { screen } = renderSingleSheet({
+    const { screen } = await renderSingleSheet({
       initialWeightKg: 50,
       baselineKg: 50,
       equipmentConfig: config,
@@ -708,7 +712,7 @@ describe('WeightAdjustSheet — single-lift mode', () => {
   });
 
   it('shows Empty bar and the bare EmptyBarSleeve at bar weight, then updates live', async () => {
-    const { screen } = renderSingleSheet({
+    const { screen } = await renderSingleSheet({
       initialWeightKg: 20,
       baselineKg: 20,
     });
@@ -756,7 +760,7 @@ describe('WeightAdjustSheet — single-lift mode', () => {
   });
 
   it('applies the stepped weight and closes', async () => {
-    const { screen, onApply, onRequestClose } = renderSingleSheet({
+    const { screen, onApply, onRequestClose } = await renderSingleSheet({
       initialWeightKg: 70,
       baselineKg: 70,
     });
@@ -769,7 +773,7 @@ describe('WeightAdjustSheet — single-lift mode', () => {
   it.each(['cancel', 'backdrop', 'close', 'requestClose'] as const)(
     'closes without applying via %s',
     async (path) => {
-      const { screen, onApply, onRequestClose } = renderSingleSheet({
+      const { screen, onApply, onRequestClose } = await renderSingleSheet({
         initialWeightKg: 70,
         baselineKg: 70,
       });
@@ -777,7 +781,11 @@ describe('WeightAdjustSheet — single-lift mode', () => {
       if (path === 'cancel') {
         await fireEvent.press(screen.getByTestId('weight-adjust-cancel-button'));
       } else if (path === 'backdrop') {
-        await fireEvent.press(screen.getByTestId('weight-adjust-backdrop'));
+    await fireEvent.press(
+      screen.getByTestId('weight-adjust-backdrop', {
+        includeHiddenElements: true,
+      })
+    );
       } else if (path === 'close') {
         await fireEvent.press(screen.getByTestId('weight-adjust-close-button'));
       } else {

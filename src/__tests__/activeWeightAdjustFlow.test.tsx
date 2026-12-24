@@ -713,7 +713,11 @@ describe('Active work-set Adjust trigger and single-lift sheet flow', () => {
 
     await openSheet();
     await fireEvent.press(screen.getByTestId('weight-adjust-minus'));
-    await fireEvent.press(screen.getByTestId('weight-adjust-backdrop'));
+    await fireEvent.press(
+      screen.getByTestId('weight-adjust-backdrop', {
+        includeHiddenElements: true,
+      })
+    );
     expectUnchanged();
 
     await openSheet();

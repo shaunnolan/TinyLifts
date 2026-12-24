@@ -809,7 +809,11 @@ describe('Homepage Shame-Free Re-entry Card', () => {
 
     // Backdrop.
     await openSheet();
-    await fireEvent.press(screen.getByTestId('weight-adjust-backdrop'));
+    await fireEvent.press(
+      screen.getByTestId('weight-adjust-backdrop', {
+        includeHiddenElements: true,
+      })
+    );
     expect(screen.queryByTestId('weight-adjust-sheet')).toBeNull();
     expect(screen.getByTestId('reentry-card')).toBeTruthy();
     expect(useSessionStore.getState().liftWeights).toEqual({});

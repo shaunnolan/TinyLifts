@@ -168,7 +168,9 @@ function SheetShell({
 }: SheetShellProps) {
   const { colors, mode } = useTheme();
   const palette = WEIGHT_ADJUST_SHEET_COLORS[mode];
-  const closeButtonRef = useRef<View | null>(null);
+  const closeButtonRef = useRef<React.ComponentRef<typeof Pressable> | null>(
+    null
+  );
 
   useEffect(() => {
     const target = closeButtonRef.current;
