@@ -7,15 +7,15 @@
 
 ### The ADHD Friction Points in Traditional Strength Apps
 1. **Task Initiation Paralysis:** Opening an app to a daunting 60-minute list of heavy compound lifts triggers immediate executive dysfunction, dread, and avoidance.
-2. **The "Prep Runway" Friction:** The unacknowledged mental overhead of getting ready—finding shoes, packing water, untangling headphones, adjusting rack pins—creates an executive bottleneck before the first rep is even reached.
-3. **Cognitive Math & Setup Tax:** Calculating plate arithmetic, warm-up jumps, and equipment pin settings drains finite executive stamina before lifting begins.
+2. **The "Prep Runway" Friction:** The unacknowledged mental overhead of getting ready—finding shoes, packing water, untangling headphones, clearing a lifting spot—creates an executive bottleneck before the first rep is even reached.
+3. **Cognitive Math & Setup Tax:** Calculating plate arithmetic, warm-up jumps, and plate/bar setup drains finite executive stamina before lifting begins.
 4. **Attention Drift & Time Blindness:** 3-to-5 minute rest intervals invite phone doomscrolling, leading to complete session abandonment mid-workout.
 5. **Novelty Decay (The 4-to-6 Week Drop-off):** As initial rapid linear progression slows and lifts feel heavy, repetitive, and grinding, dopamine levels crash, leading to abandonment.
 6. **All-or-Nothing Perfectionism & RSD:** Rigid streaks, point systems, and aggressive "FAILED" or "OVERDUE" labels induce guilt and shame, turning a single missed day into permanent drop-off.
 
 ### The Four Pillars
 1. **Progressive Disclosure:** Show only the very next physical action (one set, one loading step). Hide the horizon. Never display total workout duration, future exercises, or full upcoming set lists during active lifting.
-2. **The "Empty Bar" Contract:** Reduce the initiation threshold to the lowest imaginable effort. Get the user under the bar for 1 set of 20 kg. Give explicit, guilt-free permission to stop and bank the session immediately after that first set.
+2. **The "Empty Bar" Contract:** Reduce the initiation threshold to the lowest imaginable effort. Get the user under their bar for 1 empty-bar set (default 20 kg; follows the configured bar weight). Give explicit, guilt-free permission to stop and bank the session immediately after that first set.
 3. **Zero-Math Delta Loading:** Offload plate arithmetic entirely. State only what to add or remove per side using a Last-In, First-Out (LIFO) stack based on the user's available gym inventory.
 4. **Elastic Consistency:** No rigid streaks, point economies, rolling consistency bars, or overdue penalties. Consistency is treated as a gentle, rolling participation rhythm—always welcoming the user back without friction or shame.
 
@@ -44,32 +44,33 @@
 * **Stopping Early vs. Switching Modes:** Users who run low on energy mid-session do not need to change battery mode—they use the existing Screen 2 escape hatch (`Bank today & head home`). If at least 1 set has been logged (including warm-up-only), route directly to Screen 5 to bank the session and advance the workout rotation. If 0 sets have been logged, return quietly to Screen 1 without opening Screen 5 or advancing the schedule.
 * **Distinction from Effort Logging:** Subjective effort tagging (`Easy` | `Solid` | `Grind`) happens once at session completion (Screen 5), not per set.
 * **Text Framing:** States are strictly described as `Low Battery`, `Half Battery`, and `Full Battery`. Visual rendering of the battery state indicator is governed entirely by the style guide.
+* **Selection Style (Option A):** Single-select segmented control with no checkmarks; selected state uses mint fill, `1px` emerald border, and bold dark-emerald text. The compact detail strip has no leading checkmark (style guide §5.15).
 * **Compact Detail Copy:** Keep the active detail strip copy compact and single-line for all three states so switching energy levels never wraps or shifts the launch layout.
 
 ### C. The Empty Bar Contract
-* **Rule:** The default first move of every session is **Squat — Empty bar (5 reps × 20 kg)**.
+* **Rule:** The default first move of every session is **Squat — Empty bar (5 reps × {fmtKg(barWeightKg)} kg)**. The empty bar weight follows the configured bar weight (default `20 kg`); presets (`15`, `10 kg`) and custom weights replace `20 kg` everywhere in the session.
 * **Psychological Permission:** Prominent, reassuring messaging: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
 
 ### D. Zero-Math Delta Loading (LIFO Stack)
-* **Inventory Registration:** User inputs available plate pairs (e.g., 20, 15, 10, 5, 2.5, 1.25 kg) and bar weight.
+* **Inventory Registration:** Saved locally from Settings (`Equipment & plates`): bar weight preset/custom and environment inventory (Commercial gym ticked sizes with unlimited pairs, or Home rack pair counts with a live max load). There is no setup wall—defaults are ready to lift immediately.
 * **Delta Display:** Shows exact, differential physical actions:
-  - `+ 5 kg per side (keep the 20 kg on the bar)`
+  - `+ 5 kg per side (keep the 20 kg on the bar)` (default-bar illustration; values follow the configured bar weight and active plate inventory)
   - `− 10 kg per side`
-* **Barbell Sleeve Diagram:** Inner-to-outer open-ended plate graphic with distinct weight-color identity, clear outlines, prominent directional add/remove indicators, and physical labels (no collar rendered; visual tokens governed by the style guide).
+* **Barbell Sleeve Diagram:** Inner-to-outer open-ended plate graphic with distinct weight-color identity, clear outlines, prominent directional add/remove indicators, and physical labels, including the optional `0.5 kg` plate when enabled (no collar rendered; visual tokens governed by the style guide).
 * **Hybrid Solver Rules:**
-  - *Warm-up Sets:* Default to four warm-up sets (empty bar plus three loaded sets) whenever enough distinct lighter loads exist, with a light plate-churn bias toward clean, even ramp steps. Prioritize add-only progression so the user rarely strips plates during warm-ups. Rounds automatically to available inventory.
+  - *Warm-up Sets:* Default to four warm-up sets (configured empty bar plus three loaded sets) whenever enough distinct lighter achievable loads exist, with a light plate-churn bias toward clean, even ramp steps. Prioritize add-only progression so the user rarely strips plates during warm-ups. Rounds automatically to the active inventory and respects Home rack pair limits; battery level never changes warm-up volume.
   - *Work Sets:* Anchored clean loading (heaviest plates inside, orderly progression).
-  - *Fallback:* If the exact target weight is mathematically impossible with inventory, recommend the nearest achievable barbell load (e.g., "Load 72.5 kg instead of 73 kg").
+  - *Fallback:* If the exact target weight is mathematically impossible with the active inventory (including above Home rack max load), load the nearest achievable barbell load and show `Loading 72.5 kg instead of 73 kg (nearest available)` without mutating stored lift history or planned weights.
 
 ### E. Pre-Work Set Breather
-* **Timing:** Runs once between the **final warm-up set** and **`Work set 1`** of each lift whenever the lift has at least 1 warm-up set (skip if working weight equals bar weight and no warm-up sets apply). Intermediate warm-up sets (`1` through `N − 1`) skip the rest screen entirely and advance straight to the next warm-up set on Screen 2.
-* **Mechanism:** A short 60-second mental transition pause (45–60s range) before the first working set, styled in Screen 3's calm neutral card family (no amber/yellow theme) with a neutral top context pill, the sound/haptics mute toggle, a zero-padded `MM:SS` countdown in `Primary Ink`, and a quiet linear shrinking progress bar beneath the clock.
+* **Timing:** Runs once between the **final warm-up set** and **`Work set 1`** of each lift whenever the lift has at least 1 warm-up set (skip if the effective working weight equals the configured bar weight and no warm-up sets apply, including below-bar weights clamped to the bar). Intermediate warm-up sets (`1` through `N − 1`) skip the rest screen entirely and advance straight to the next warm-up set on Screen 2.
+* **Mechanism:** A short 60-second mental transition pause (45–60s range) before the first working set, styled in Screen 3's calm neutral card family (no amber/yellow theme) with a neutral top context pill, the global sound/cue toggle, a zero-padded `MM:SS` countdown in `Primary Ink`, and a quiet linear shrinking progress bar beneath the clock.
 * **Copy:** Present-tense instruction: *"Load up now, then catch your breath."* Quiet target context line: `Work set 1 • {reps} reps × {workingWeight} kg` (e.g., `Work set 1 • 5 reps × 70 kg`). Omit the internal `Delta preview` label and `Next change:` prefix.
-* **Live Delta Graphic:** Embed the shared §8 barbell sleeve SVG showing the transition from the final warm-up stack to `Work set 1`'s stack—slide-in animation (`320ms`, `cubic-bezier(0.16, 1, 0.3, 1)`, respecting reduced motion), prominent vector arrow (`←` or `→`), true Unicode minus (`−`), and ordered pills (removal before addition on swaps). Suppress the quiet helper line beneath the pills on the breather because the target context line and live delta already communicate it; Screen 2 retains the helper-line inclusion/exclusion rules. For a 70 kg Squat (final warm-up 60 kg `[20]` → Work set 1 70 kg `[20, 5]`), show the kept 20 kg plus sliding 5 kg, emerald `←`, and `+ 5 kg per side` pill, with no helper line.
+* **Live Delta Graphic:** Embed the shared §8 barbell sleeve SVG showing the transition from the final warm-up stack to `Work set 1`'s stack, solved against the active bar weight and plate inventory—slide-in animation (`320ms`, `cubic-bezier(0.16, 1, 0.3, 1)`, respecting reduced motion), prominent vector arrow (`←` or `→`), true Unicode minus (`−`), and ordered pills (removal before addition on swaps). Suppress the quiet helper line beneath the pills on the breather because the target context line and live delta already communicate it; Screen 2 retains the helper-line inclusion/exclusion rules. For a default 70 kg Squat, the final warm-up is 60 kg (`[10, 5, 5]` in Commercial default inventory) and Work set 1 rebuilds a clean 70 kg stack (`[25]`): show the removal pill before the addition pill and the emerald `←` arrow, with no helper line.
 * **Invariant:** Warm-up sets are always strictly lighter than working sets, so the transition from the final warm-up to `Work set 1` always involves a weight increase.
 * **Cue & Completion:** Suppress the T-minus 30s ramp-up cue, rest snacks, `+30s`, and missed-rep banner on this short breather so it doesn't interrupt plate loading. At `0:00`, follow the silent rule—transition quietly to `Work set 1` on Screen 2 with no audio or haptics.
 * **Control:** Move the action out of the timer card into the standard pinned bottom footer as the primary emerald forward-action button (`#10B981`, `52px` height, `8px` radius, `body-lg` semibold, sentence case): `Loaded — start Work set 1`. Do not render an in-card secondary `Skip to set` button; Screen 3's `Skip rest` remains the quiet neutral secondary control.
-* **Work set 1 Handoff:** Leaving the breather—whether via the CTA or silent `00:00` expiry—commits the tracked bar stack to `Work set 1`'s target plates before rendering Screen 2. `Work set 1` therefore renders as an unchanged loaded bar matching Work set 2+ (settled 20 + 5 kg plates at full opacity, no directional arrow, no slide-in animation replay, no delta pill, and a single quiet helper line such as `Keep the 20 + 5 kg on the bar`). If a lift has 0 warm-up sets (working weight equals bar weight), skip the breather and leave `Work set 1` as an empty unchanged bar (`0 → 0`) with no subline.
+* **Work set 1 Handoff:** Leaving the breather—whether via the CTA or silent `00:00` expiry—commits the tracked bar stack to `Work set 1`'s target plates before rendering Screen 2. `Work set 1` therefore renders as an unchanged loaded bar matching Work set 2+ (settled plates at full opacity, no directional arrow, no slide-in animation replay, no delta pill, and a single quiet helper line such as `Keep the {kept weights} kg on the bar`). If a lift has 0 warm-up sets (effective working weight equals the configured bar weight), skip the breather and leave `Work set 1` as an empty unchanged bar (`0 → 0`) with no subline.
 
 ### F. Multi-Sensory Rest Ramp-Up (The Single-Cue Rule)
 * **Purpose:** Defeat attention drift during rest without interrupting the lifter's physical setup, un-racking, or bracing, and completely remove countdown anticipation.
@@ -87,37 +88,38 @@
   - *"Bar check: Are collars locked?"*
   - *"Focus: Where are your eyes looking on rep 1?"*
 * **Controls:**
-  - Explicit global toggle for sound and haptics.
+  - **Global sound/cue toggle:** Cycles `Sound + haptics` → `Haptics only` → `Silent` → `Sound + haptics` and syncs both ways with the persisted Settings `Feedback` setting (`Sound & haptics` | `Tactile only`). `Tactile only` / `Haptics only` mute audio cues while keeping haptics enabled; the legacy `Silent` state remains reachable through the cycle (Settings stays on `Tactile only`). Omitted on Screen 5.
   - **Rest adjustment (`+30s`):** Adds 30 seconds to the active rest countdown, up to a soft ceiling of `7:00` *(adjust to `5:00` if you prefer tighter sessions)*. At the ceiling, `+30s` disables quietly with no warning, toast, or guilt copy. Do **not** include a `−30s` decrement button.
   - **Skip action (`Skip rest`):** Immediately ends the rest interval and transitions straight to Screen 2 (Active set).
   - **Single-cue edge cases:** Tapping `Skip rest` before `0:30` cancels and suppresses any pending T-minus 30s audio or haptic cue so nothing triggers while un-racking. If `+30s` is tapped after the `0:30` cue has already fired, the cue does **not** repeat for small bumps; it only re-arms if remaining time is pushed strictly past `1:00`.
 
 ### G. Station Shift & Transition Scenarios
 * **Purpose:** Guide physical transition between exercises with zero guess-work or cognitive fatigue, specifically tailored to weight disparities and gym environments.
-* **Environmental Toggle (sticky user preference):**
-  - `[ Same rack / Home gym ]` vs `[ Separate station / Gym floor ]`
-* **Scenario 1: Weight Drop / Strip Down (e.g., Squat → Bench or Overhead Press)**
-  - Context: Target exercise starts much lighter or as an Empty bar.
-  - Directive: "Drop weight down: Strip bar to empty" (or "Remove heavy plates: Take off the 20 kg pairs").
+* **Environmental Toggle (sticky user preference, Option A single-select, no checkmark):**
+  - `[ Same rack ]` vs `[ Separate station ]`
+* **No Rack-Hardware Steps:** Station shift plans intentionally omit rack-pin adjustment steps, pin-position numbers, and rack-hardware setup notes—do NOT add rack-pin, hook, or catch-arm notes to any station-shift scenario or screen. Guidance uses only neutral setup instructions (bench into rack, clear bench/standing space, move to press/station/platform). Setup and target weights follow the configured bar weight and active inventory.
+* **Scenario 1: Weight Drop / Strip Down (e.g., Squat → Bench Press or Overhead Press)**
+  - Context: Target exercise starts much lighter or as an empty bar.
+  - Directive: "Drop weight down: Strip bar to empty" when the next target is empty bar; otherwise "Drop weight down: Remove heavy plates for {lift name}".
   - Action steps:
-    1. Unload plates: "Remove all plates. Return heavy plates to tree."
-    2. Adjust pins: "Lower J-cups to #9, safeties to #5."
-    3. Setup (exercise-specific):
+    1. Unload plates: "Remove all plates: slide off the {plates} per side · return plates to tree" (outer-to-inner, actual loaded plates).
+    2. Setup (exercise-specific):
        - *If moving to Bench Press:* "Roll flat bench into rack" (Same rack) or "Move to bench station" (Separate station).
        - *If moving from Bench Press to another lift:* "Clear flat bench from rack" (Same rack only).
        - *If moving between Squat and Overhead Press:* "Clear standing space inside rack" (Same rack) or "Move to press station" (Separate station) — do not mention a bench.
-    4. (Optional): skip any redundant final "Load" step when the bar stays empty, letting the "Next:" summary card own that confirmation.
+    3. Load/keep (only when the next target is loaded): "Add {plates description} per side · {achieved weight} kg for {lift}" or "Keep the {plates description} per side · {achieved weight} kg for {lift}". Skip any redundant final "Load" step when the bar stays empty, letting the "Next:" summary card own that confirmation.
 * **Scenario 2: Moving to Floor / Platform (e.g., Bench/Squat → Deadlift or Barbell Row)**
   - Directive: "Transition to ground platform."
   - Action steps:
-    1. "Unload rack bar completely (leave station tidy)."
-    2. "Move to floor platform. Set up ground bar."
-    3. Plate check: "Next target: Deadlift empty bar / 60 kg (20 kg big plates on ground bar)".
+    1. Clear unload: "Unload rack bar completely: remove the {plates} per side · leave station tidy" (or "Unload rack bar completely · bar is already empty ({barWeight} kg), leave station tidy" when empty).
+    2. Platform setup: "Move to floor platform by your rack for {lift} · set up ground bar" (Same rack) or "Move to floor platform for {lift} · set up ground bar" (Separate station).
+    3. Plate check: "Next target: Deadlift empty bar (5 reps × {barWeight} kg) · set up ground bar empty" or, for a loaded target, "Next target: Deadlift 60 kg ({plates} on ground bar)".
 * **Scenario 3: Direct Transfer / Re-use (e.g., Warm-up weight or Bench → Row)**
-  - Directive: "Keep plates loaded (weight matches next target)."
-  - Action steps: "Keep current plates on. Adjust J-cups / setup for next lift."
+  - Directive: "Keep plates loaded (weight matches next target)." or, when plates must change, "Adjust plates for {lift} and reuse your station."
+  - Action steps: if the plates differ, "Adjust plates: {solver instruction}"; then neutral setup, "Stay at rack · set up for {lift}" (Same rack) or "Move to {lift} station" (Separate station). No rack-hardware step.
 * **Scenario 4: Moving from Bench to Overhead Press (Rack setup shift)**
-  - Directive: "Raise J-cups to collarbone height (#11). Empty bar setup."
+  - Directive: "Set up at collarbone height. Empty bar setup."
+  - Action steps: strip plates if loaded; then "Clear flat bench from rack" (Same rack) or "Move to press station" (Separate station); load only if the next target is loaded. No rack-hardware step.
 
 ### H. Shame-Free Failure Handling & RSD Reframing
 * **Rule:** Never use judgmental words like `FAILED`, `MISSED`, or `STALLED`.
@@ -127,13 +129,14 @@
   - *Screen 3 (transient rest notice, more work sets remaining):* `"Gravity won that rep — set logged. Rest up for the next one."` / `"{logged} of 5 reps logged. Same weight next time."`
   - *Screen 5 (affirmation banner, no `"Rest up"`):* `"Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover."`
 * **Automated 3-Stall 10% Deload:** If the same working weight falls short across 3 consecutive sessions, seamlessly reduce the target by 10%: *"Building speed: dropping weight 10% to move the bar fast today."*
+* **Deload Floor:** Deloads clamp at the configured bar weight (default `20 kg`), never a hardcoded 20 kg floor.
 
 ### I. "The Governor" (Hyperfocus Safeguard)
 * **Rule:** Block infinite extra exercises on high-energy days to prevent exhaustion crashes.
-* **Mechanism:** Offer a single, strictly capped **"Safe Bonus"** toggle: A 3-minute single exercise (e.g., 1 set of bicep curls or 1-min hang) with gentle boundary messaging: *"You killed it today. Saving that extra 10% of energy is how you protect next session."*
+* **Mechanism:** Offer a single, strictly capped **"Safe Bonus"** toggle: A 3-minute single exercise (e.g., 1 set of bicep curls or 1-min hang) with gentle boundary messaging: *"You killed it today. Saving that extra 10% of energy is how you protect next session."* The toggle uses Option A selected styling (`selectionFill`, `1px` `selectionBorder`, bold `selectionInk`) with no checkbox or checkmark; enabling it shows the quiet active note `1 bonus active • 3 min cap`.
 
 ### J. Object Permanence & Anchor Triggers
-* **Android Widget:** Displays only the very next tiny action: `Next: Squat — empty bar (5 reps × 20 kg)` with a direct tap-to-start trigger.
+* **Android Widget:** Displays only the very next tiny action: `Next: Squat — Empty Bar (5 reps × {fmtKg(barWeightKg)} kg)` (default `20 kg`; weighted next actions use `Next: Squat — 70 kg (5 reps)`) with a direct tap-to-start trigger. Widget snapshots read the active bar weight, plate inventory, and upcoming set.
 * **Transition Anchors:** Prompt reminders tied to real-world routines (*"Heading home?"*, *"Sneakers on?"*) rather than rigid calendar alarms.
 * **Zero-Guilt Notifications:** If untouched for days, avoid "You missed your workout." Instead: *"The bar is right where you left it. Just do 5 empty-bar reps today?"*
 
@@ -141,6 +144,22 @@
 * **Rule:** When returning after an extended absence (>14 days), welcome back warmly:
   - *"Good to see you back. No penalties, no catch-up needed."*
   - Suggest an automatic 15–20% weight tune-up: *"Let's ease back in at 55 kg today to keep things smooth."*
+* **Automatic & Shame-Free:** The re-entry card appears automatically once the return interval exceeds 14 days; there is no toggle or settings control—do not add a re-entry UI toggle. The optional `Gentle check-in` notification in gentle reminders is a separate feature.
+
+### L. Local-Device Settings & Equipment Profile
+* **Persistence & Defaults:** Settings persist locally on the device (AsyncStorage), hydrate before the app renders, and normalize corrupt or older payloads to valid defaults. Defaults are ready to lift immediately—no setup wall or onboarding gate—and Root Settings displays the quiet caption `Progress is saved on this device.`
+* **Schema & Defaults:**
+  - `theme`: `light | dark | system`; default `system`. Applies immediately and persists; `system` follows the device color scheme (dark fallback).
+  - `feedback`: `sound_and_haptics | tactile_only`; default `sound_and_haptics`. `Tactile only` mutes audio cues while keeping haptics enabled; syncs both ways with the existing sound/mute toggle and cue cycle; persists immediately.
+  - `equipment.environment`: `commercial | home`; default `commercial`. Commercial and Home rack inventories persist independently, so switching preserves the other mode.
+  - `equipment.barWeightKg`: Active bar weight used everywhere; default `20`. Derived from the selected preset or the last valid custom value.
+  - `equipment.barWeightPreset`: `20 | 15 | 10 | custom`; default `20`.
+  - `equipment.customBarWeightKg`: Last valid custom weight (valid `> 0` and `≤ 50 kg`); default `20`.
+  - `equipment.commercialPlates`: Default `[25, 20, 15, 10, 5, 2.5, 1.25]` (`0.5` off; unlimited pairs for each active size; an empty list means bar-only).
+  - `equipment.homePlatePairs`: Default `{25: 0, 20: 1, 15: 0, 10: 1, 5: 1, 2.5: 1, 1.25: 1, 0.5: 0}` → `97.5 kg` max with a `20 kg` bar; `maxLoadKg = barWeightKg + Σ(size × 2 × pairs[size])`; each size accepts integer pairs `0–20`.
+* **Settings Entry & Screens:** The Launch header gear (`Open settings`) opens Root Settings; the entry is shown on Launch only. Root Settings contains exactly three cards (Appearance, Feedback, Equipment & plates summary row) plus the centered local-save caption. Equipment & plates contains three cards (Environment, Bar weight, Available plates); Cards 1 and 2 keep identical vertical starting positions when switching environments, and shorter viewports scroll vertically.
+* **Theme & Feedback Behavior:** Theme selection applies immediately across canvas, cards, text, controls, and status bar and persists. Feedback selection writes the persisted setting, active cue mode (`sound-and-haptics` / `haptics-only`), and legacy audio-mute state together; choosing either option unmutes, and the speaker/mute toggle switches between `Sound & haptics` and `Tactile only` both ways. The active-screen 3-state cue cycle (`Sound + haptics` → `Haptics only` → `Silent` → `Sound + haptics`) still works: entering `Haptics only` selects `Tactile only` in Settings, while entering `Silent` keeps `Tactile only` selected and audio muted so the legacy silent state remains reachable through the cycle without adding a third Settings option.
+* **Equipment Behavior:** All equipment changes persist and apply live to warm-ups, solvers, delta previews, labels, station shift, Screen 5 next-up, and the widget. Commercial gym defaults include every standard size except `0.5 kg`; each size can be toggled freely, including enabling `0.5 kg` or unticking every size for bar-only lifting. Home rack defaults allow one pair each of `20`, `10`, `5`, `2.5`, and `1.25 kg` (`97.5 kg` max with a `20 kg` bar); each size supports `0–20` pairs and updates max load live. Custom bar weight keeps the last valid value for calculations while input is invalid and shows the quiet note `Enter 0.5–50 kg` on invalid blur; the draft stays as typed (no snapping), and re-selecting `Custom` restores the last valid value. No setup is required before the first lift.
 
 ---
 
@@ -151,6 +170,7 @@
    - Program context: `StrongLifts 5x5 • Workout A`
    - App branding: `Tiny Lifts`
    - Subtitle: *"Welcome back. Zero pressure today."*
+   - Settings entry: `48×48` gear button (`Open settings`) in the top row beside the global sound toggle; opens Root Settings. Shown on Launch only—never on Active Set, Breather, Rest, Station shift, or Screen 5.
 2. **The 2-Minute Runway (Optional Prep):**
    - Optional and collapsed by default beneath the header; never placed above the app title and never gates the first lift.
    - Expands on demand to four short toggles: `Water` | `Shoes` | `Audio` | `Rack` (showing completion progress from `0/4` to `4/4`).
@@ -166,10 +186,10 @@
    - Visual rendering of the battery state indicator is governed by the style guide.
 4. **The Empty Bar Contract:**
    - Title: `Squat — Empty bar`
-   - Target: `5 reps × 20 kg` (Set 1)
+   - Target: `5 reps × {fmtKg(barWeightKg)} kg` (Set 1; default `20 kg`, follows configured bar weight)
    - Graphic: Empty Olympic barbell reference (no caption beneath the graphic; visual rendering governed by the style guide).
    - Reassurance: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
-   - Equipment: `Rack: J-Cups #12 · safeties #7` | `Edit equipment`
+   - Equipment metadata: none. Rack-pin, hook, and catch-arm setup notes are intentionally omitted from Launch (and everywhere else); do not add them back. Neutral setup guidance appears only in Station shift (§2.G).
 5. **Actions:**
    - Primary: `Start empty bar`
    - Secondary: `View full overview`
@@ -186,9 +206,10 @@
    - Header: `Barbell sleeve (per side): 25 kg`
    - Visual: Horizontal open-ended barbell sleeve showing the target stack. Added plates slide on from the right with a single prominent inward `←` arrow above the bare sleeve stub; swaps never draw ghost outgoing plates over incoming plates; pure removals shift outgoing plates right with a dashed red outline, legible labels, and one outward `→` arrow over the bare stub (no per-plate green/red borders, capsule badges, bottom underlines, or collar; exact dimensions in the style guide).
    - Explicit instruction: Use a true minus sign (`−`, U+2212) and show the red `− X kg per side` pill before the emerald `+ X kg per side` pill on swaps. Add a quiet plain-text line beneath the pills **only** when it adds new information: with one plate removed (swap or pure removal), omit `Slide off` and show only `Keep the {kept} kg on the bar` when kept plates remain, otherwise hide the line; with two or more plates removed, show the LIFO unload order such as `Slide off 2.5 kg, then 5 kg (outermost first)`, appended with ` · keep the ... on the bar` only when kept plates remain; pure additions show only `Keep the ... on the bar` when kept plates remain, otherwise hide—never repeat a pill string verbatim. Hide pills and subline entirely on empty unchanged bars (`0 → 0`). The Pre-Work Set Breather suppresses this helper line entirely (§2.E).
-    - Breather handoff: After the final warm-up's Pre-work set breather (§2.E), `Work set 1` arrives with its target stack already committed—render it as a settled unchanged bar (no delta pill, directional arrow, or slide-in replay; single quiet helper line such as `Keep the 20 + 5 kg on the bar`), matching Work set 2+.
-4. **Equipment Safety Note:**
-   - `Rack setup: J-cups #12 · safeties #7`
+    - Breather handoff: After the final warm-up's Pre-work set breather (§2.E), `Work set 1` arrives with its target stack already committed—render it as a settled unchanged bar (no delta pill, directional arrow, or slide-in replay; single quiet helper line such as `Keep the {kept weights} kg on the bar`), matching Work set 2+.
+    - Dynamic loading: Solver target stacks and deltas use the configured bar weight and active plate inventory. If the exact target is unavailable (including above Home rack max load), the headline keeps the planned target, the sleeve loads the nearest achievable stack, and a quiet caption shows `Loading {achieved} kg instead of {requested} kg (nearest available)`; stored progression and `liftWeights` history are never mutated. If a planned working weight is below the configured bar weight, session display/calculation clamps it to the bar (empty bar, no warm-ups) without overwriting stored lift history.
+4. **Equipment Metadata:**
+   - None. Do not add rack-pin, hook, or hardware setup notes to Active Set; neutral setup guidance lives only in Station shift (§2.G).
 5. **Actions (Pinned Stable Footer):**
    - *Warm-up sets (empty bar & ramp-up):*
      - Primary: `Done`
@@ -211,6 +232,7 @@
 2. **Visual Timer:** Countdown timer ticking down (e.g., `03:00`).
 3. **Delta Preview:**
    - `Keep current weight on bar for Set 2` or `Next change: + 2.5 kg per side`
+   - Solved against the configured bar weight and active plate inventory. If the upcoming target needs rounding, show the quiet caption `Loading {achieved} kg instead of {requested} kg (nearest available)` beneath the instruction.
 4. **Active Rest Snacks (Active before T-minus 30s):**
    - Small, rotating prompts:
      - *"Active rest: 3 deep hip hinges"*
@@ -238,20 +260,19 @@
 2. **Header:**
    - Context pill: `Station shift • Squat → Bench press`
    - Title: `Moving from Squat to Bench press`
-3. **Environment Segment Selector:** `[ Same rack ]` | `[ Separate station ]`
+3. **Environment Segment Selector:** `[ Same rack ]` | `[ Separate station ]` (sticky single-select, Option A with no checkmark).
 4. **Contextual Action Plan (Following §2.G exercise-specific rules):**
-   - *If drop-down (e.g., Squat 70 kg → Bench press Empty bar 20 kg):*
-     - Unload directive: `"Strip Squat bar to empty bar"`
-     - Plate guidance (LIFO outer-to-inner order): `"Remove heavy plates (slide off the 5 kg and 20 kg pairs) · return to tree."`
-     - Physical adjustments:
-       - `"Lower J-cups to #9 · safeties to #5"`
-       - `"Roll flat bench into rack"` *(if Same rack)* or `"Move to flat bench station"` *(if Separate station)* — never mention a flat bench on transitions that do not involve Bench press.
-     - Omit any redundant `Load` step when the bar stays empty; let the `Next:` summary card own that confirmation.
+   - No rack-pin adjustment steps, pin-position numbers, or rack-hardware setup copy appear in any transition.
+   - *If drop-down (e.g., Squat 70 kg → Bench press Empty bar, default 20 kg):*
+     - Unload directive: `"Drop weight down: Strip bar to empty"`
+     - Plate guidance (LIFO outer-to-inner order): `"Remove all plates: slide off the {plates} per side · return plates to tree"` (outer-to-inner, actual loaded plates).
+     - Neutral setup: `"Roll flat bench into rack"` *(if Same rack)* or `"Move to bench station"` *(if Separate station)* — never mention a flat bench on transitions that do not involve Bench press. Moving from Bench press to another lift clears the bench only in Same rack; Squat ↔ Overhead press uses `"Clear standing space inside rack"` or `"Move to press station"` with no bench mention.
+     - Omit any redundant `Load` step when the bar stays empty; let the `Next:` summary card own that confirmation. If the next target is loaded, include the solver's load/keep step (e.g., `"Add 5 kg plate per side · 25 kg for bench press"`).
    - *If floor transition (e.g., Bench/Squat → Deadlift/Row):*
-     - Clear unload: `"Unload rack bar completely · leave station tidy"`
-     - Platform guidance: `"Move to deadlift platform on floor"`
-     - Weight prep: `"Next target: Deadlift empty bar / 60 kg (20 kg big plates on ground bar)"`
-5. **Next-Lift Summary Card:** e.g., `Next: Bench press — Empty bar (5 reps × 20 kg)` (plain gym-floor copy, no internal state jargon).
+     - Clear unload: `"Unload rack bar completely: remove the {plates} per side · leave station tidy"` (or the quiet already-empty variant with the configured bar weight)
+     - Platform guidance: `"Move to floor platform by your rack for {lift} · set up ground bar"` (Same rack) or `"Move to floor platform for {lift} · set up ground bar"` (Separate station)
+     - Weight prep: `"Next target: Deadlift empty bar (5 reps × 20 kg) · set up ground bar empty"` (default bar; `{barWeight}` follows Settings) or loaded `"Next target: Deadlift 60 kg (20 kg big plates on ground bar)"`
+5. **Next-Lift Summary Card:** e.g., `Next: Bench press — Empty bar (5 reps × 20 kg)` with empty-bar subtext `Bar is empty (20 kg) and ready.` (`{fmtKg(barWeightKg)}` follows Settings; loaded targets show achieved weight; plain gym-floor copy, no internal state jargon).
 6. **Primary Action:** `Continue to Bench press`
 
 ### Screen 5: Session Complete & "Banked" Payoff
@@ -292,24 +313,56 @@
    - **50/50 two-column stat split** separated by a vertical divider, with each column's value and label centered within its column—no prose sentences and no concatenated `Lifetime · N sessions` label: left `{lifetimeVolume.toLocaleString()} kg` above `Total volume`; right `{totalSessions.toLocaleString()}` above `Session` / `Sessions` (singular/pluralized).
 6. **The Forward Momentum Bridge:**
    - Always advance the scheduled workout rotation once a session is banked (including warm-up-only and partial Low Battery sessions), e.g., `Workout A` → `Workout B` → `Workout A`.
-   - Separate compact single-line card (small muted bookmark icon vertically centered with the first text line): `Next up: Workout B • Squat — Empty bar (5 × 20 kg)` with subtext `Your spot is saved.` Keep the compact `{reps} × {barWeight} kg` form on one line with no wrap or orphaned `20 kg)` at `360px`. Include the upcoming workout label alongside its first lift so repeating a shared lift (like Squat) clearly signals progression.
+   - Separate compact single-line card (small muted bookmark icon vertically centered with the first text line): `Next up: Workout B • Squat — Empty bar (5 × {fmtKg(barWeightKg)} kg)` with subtext `Your spot is saved.` Default bar `20 kg` renders `(5 × 20 kg)`. Keep the compact `{reps} × {barWeight} kg` form on one line with no wrap or orphaned weight at `360px`. Include the upcoming workout label alongside its first lift so repeating a shared lift (like Squat) clearly signals progression.
 7. **Optional 2-Tap Logging (Reflection):**
-   - Effort question: `How did it feel today?` with three options: `Easy` | `Solid` | `Grind` (unselected chips, no pre-selection).
+   - Effort question: `How did it feel today?` with three options: `Easy` | `Solid` | `Grind` (no pre-selection, no checkmarks).
+   - Single-select chips use Option A styling: unselected = `Card Background`, `1px` `Border / Separator`, `Secondary Ink`; selected = `selectionFill` (`#ECFDF5` / `#0D2820`), `1px` `selectionBorder` (`#10B981`), bold `selectionInk` (`#047857` / `#34D399`), exposed via accessibility selected state.
    - **No Prior-Session Echo:** Do not display previous/carried-forward effort ratings anywhere on Screen 5 (including inside the Forward Momentum Bridge or beside the effort prompt).
    - **Default State:** Unselected (`null`) by default—closing without tapping leaves effort unrecorded.
    - Optional quick note text field (`Quick note (optional)...`).
    - **Auto-Save:** Effort and note selections persist on change and again before closing, with no duplicate session entries.
-8. **Other Retained Elements:** Deload notices (e.g., `Next session` card with the `"Building speed: dropping weight 10% to move the bar fast today."` message and weight change) and the Full Battery-only `"The Governor"` Safe Bonus card (style guide §5.10) render as separate cards with unchanged behavior.
+8. **Other Retained Elements:** Deload notices (e.g., `Next session` card with the `"Building speed: dropping weight 10% to move the bar fast today."` message and weight change; deloads clamp at the configured bar weight) and the Full Battery-only `"The Governor"` Safe Bonus card (style guide §5.10) render as separate cards. The Governor toggle uses Option A selected styling with no checkmark/checkbox.
 9. **Primary CTA:** `Done` (pinned bottom footer; the session is already committed and persisted when Screen 5 opens; saves any entered effort/note and closes cleanly to Launch).
+
+### Screen A: Settings (Root)
+1. **Entry & Navigation:** Opened from the Launch header gear button (`Open settings`); Launch-only entry. Left back chevron (`Go back`) returns to Launch. Headline: `Settings`.
+2. **Cards (three only, matching card tokens in style guide §5.13):**
+   - **Appearance:** segmented `Light | Dark | System`; default `System`. Applies the selected theme immediately across the app and persists; Option A selected styling, no checkmarks.
+   - **Feedback:** segmented `Sound & haptics | Tactile only`; default `Sound & haptics`. `Tactile only` mutes audio cues while keeping haptics enabled; syncs both ways with the sound/mute toggle and 3-state cue cycle; persists immediately; Option A selected styling, no checkmarks.
+   - **Equipment & plates:** tappable navigation row with a right chevron and live muted one-line summary; opens Screen B. Exact summary formats (`fmtKg` strips trailing `.0`):
+     - `Commercial gym · {fmtKg(barWeightKg)} kg bar · down to {smallestActive} kg` — default `Commercial gym · 20 kg bar · down to 1.25 kg`; enabling `0.5 kg` updates it to `down to 0.5 kg`.
+     - `Commercial gym · {fmtKg(barWeightKg)} kg bar · bar only` — when no commercial plate sizes are active.
+     - `Home rack · {fmtKg(barWeightKg)} kg bar · {fmtKg(maxLoadKg)} kg max` — default `Home rack · 20 kg bar · 97.5 kg max`.
+3. **Bottom Caption:** Quiet centered muted caption at the bottom of the canvas: `Progress is saved on this device.`
+4. **Defaults & Persistence:** Theme, feedback, and equipment persist locally on the device; corrupt or older stored payloads normalize to defaults. Defaults are ready to lift immediately with no setup wall. Shadows, colors, and card/tile tokens are governed by style guide §5.13–§5.15.
+
+### Screen B: Equipment & plates
+1. **Header:** Left back chevron (`Go back`) returns to Root Settings; headline `Equipment & plates`.
+2. **Layout:** Three stacked cards in fixed order—Environment, Bar weight, Available plates. Cards 1 and 2 keep identical vertical starting positions across `Commercial gym` and `Home rack` modes (no layout jump); the screen scrolls vertically on shorter viewports.
+3. **Environment:** segmented `Commercial gym | Home rack`; default `Commercial gym`; Option A selected styling, no checkmarks. Commercial and Home rack inventories persist independently and switching preserves both.
+4. **Bar weight:** segmented `20 kg | 15 kg | 10 kg | Custom`; default `20 kg`; compact `13px` labels at viewports `≤360px`; Option A selected styling, no checkmarks.
+   - Selecting `Custom` expands one compact row: muted `Custom weight` left, compact right-aligned decimal input (`inputMode="decimal"`, inline muted `kg` suffix, tabular numerals).
+   - Draft seeds from the last valid custom value (`customBarWeightKg`). Valid entries (`> 0` and `≤ 50 kg`, rounded to two decimals) apply live. Invalid text stays as typed (no snapping) and never overwrites the last valid bar weight used for calculations; on invalid blur, a quiet inline note reads `Enter 0.5–50 kg`. Selecting another preset and returning to `Custom` reseeds the last valid custom value and clears the note.
+5. **Available plates — Commercial gym:** bold title `Available plates` with muted helper `Tap the sizes stocked here.`; 2×4 grid of flat circular mini plate tiles in standard order `[25, 20, 15, 10, 5, 2.5, 1.25, 0.5]`. No checkmarks; active tiles use a solid emerald outer rim + inner ring and Option A fill/ink, inactive tiles use a dashed neutral outer ring with no inner ring. Tiles toggle active/inactive and expose pressed/selected state; unticking every size is allowed (bar-only). Active sizes have unlimited pairs.
+6. **Available plates — Home rack:** header row bold `Available plates` left with muted `Pairs` right; eight slim rows (`25 kg` … `0.5 kg`, tabular-nums) separated by hairlines, each with a compact `− count +` pair stepper (`0–20` pairs; `32×32px` compact buttons; disabled at bounds). Bottom summary strip below the final hairline: `Max bar load` left and bold `{fmtKg(maxLoadKg)} kg` right; `maxLoadKg = barWeightKg + Σ(size × 2 × pairs[size])` (default `97.5 kg` with a `20 kg` bar), updates live with bar weight/pair changes.
+7. **Visual Tokens:** Card, tile, plate-ring, stepper, hairline, and summary-strip treatments are governed by style guide §5.14–§5.15.
 
 ---
 
 ## 4. Functional Plate Solver Rules
 
-### Inventory Boundaries
-* The user registers available inventory: bar weight (default 20 kg) and plate pairs (e.g., [20, 15, 10, 5, 2.5, 1.25]).
-* **Interim default cap (until GymProfile inventory editing is wired up):** one pair each of `15`, `10`, `5`, `2.5`, and `1.25 kg`, with multiple `20 kg` pairs as needed.
-* Solver calculates weights per single side: `(Target Weight - Bar Weight) / 2`.
+### Equipment Profile & Inventory Boundaries
+* **Local settings drive inventory:** The solver reads the active equipment profile derived from local Settings (`barWeightKg`, environment, active plate sizes, and optional pair limits). Defaults are ready to lift immediately: Commercial gym, `20 kg` bar, active sizes `[25, 20, 15, 10, 5, 2.5, 1.25]` kg (`0.5` off).
+* **Commercial gym:** Only sizes in `commercialPlates` are available, each with unlimited pairs per side. Unticking every size is allowed and yields bar-only loading. `maxLoadKg` is unbounded (`null`). `0.5 kg` is a standard optional size (off by default).
+* **Home rack:** Only sizes with `homePlatePairs[size] > 0` are available, and the solver never loads more pairs of a size than `homePlatePairs[size]` per side (each size stores integer pairs `0–20`). `maxLoadKg = barWeightKg + Σ(size × 2 × pairs[size])`; the default Home rack (20 kg bar) has `97.5 kg` max load. Switching environments preserves both inventories independently.
+* **Bar weight:** Configured as preset `20`, `15`, or `10 kg`, or a custom value (`> 0` and `≤ 50 kg`; last valid custom weight retained; draft not snapped; invalid blur shows `Enter 0.5–50 kg`). Every screen and calculation uses this configured bar weight—there is no hardcoded 20 kg floor.
+* **Per-side math:** Solver calculates weights per single side: `(Target Weight - Bar Weight) / 2`.
+* **Fractional precision:** Weights round to grams (`0.001 kg` precision via shared `roundPlateWeight`; custom bar input rounds to `0.01 kg`) and solver search uses integer units, avoiding floating-point drift for `0.5`, `1.25`, and `2.5 kg`.
+* **Below bar weight:** A planned working weight below the configured bar is clamped to `max(workingWeight, barWeight)` for session display and calculation (bar-only, 0 warm-ups). Stored `liftWeights` and lift history are never overwritten.
+* **Above max / unavailable load:** If the exact target cannot be loaded—including above Home rack max load—the solver loads the nearest achievable load (ties prefer lower total, fewer plates, and heaviest plates inside) and displays `Loading {achieved} kg instead of {requested} kg (nearest available)` without mutating stored lift history or planned weights. The active headline keeps the planned target while the sleeve/load instruction uses the achieved load.
+
+### Dynamic Bar Weight Wiring
+* The configured bar weight and derived equipment profile flow through: warm-up generation/counts, plate-loading solver/barbell sleeve, active-set displays, Launch empty-bar card, rest/breather delta previews and rounding notes, station shift plans/next-lift summaries, Screen 5 next-up bookmark (`Empty bar (5 × {fmtKg(barWeightKg)} kg)`), Android widget snapshot (`Next: Squat — Empty Bar (5 reps × {fmtKg(barWeightKg)} kg)` or weighted label), and the deload floor (clamped at configured bar weight). No hardcoded 20 kg bar assumptions remain.
 
 ### Loading Order (LIFO)
 * Plates stack from heaviest inside to lightest outside.
@@ -317,7 +370,7 @@
 * Shared prefix remains untouched: outer plates only slide off (`toRemove`) and new outer plates slide on (`toAdd`).
 
 ### Hybrid Rules
-* **Warm-up Progression:** Default to 4 warm-up sets (empty bar as Set 1 plus 3 loaded sets) whenever enough distinct lighter loads exist between `barWeight` and `workingWeight`. Every warm-up must be strictly increasing and strictly lighter than the working weight; gracefully reduce to fewer sets only when the working weight is too close to the bar to fit 4 distinct steps, and generate 0 warm-ups when `workingWeight === barWeight`. Target the loaded steps at ~50%, 70%, and 85% of the working weight (clamped to an even near-bar floor when needed), then snap each to a plate-friendly achievable finite-inventory clean load strictly inside `(prevWeight, workingWeight)` within `± max(5, 0.10 × workingWeight)` kg. Keep a light plate-churn bias: prefer weights near the target that need fewer plates (avoiding tiny change-plate detours), then break close ties by fewest LIFO plate changes, fewest plates, closest weight, and heavier weight. Use realistic plate-friendly loads (e.g., 70 kg: `20 [] -> 40 [10] -> 50 [15] -> 60 [20] -> work 70 [20, 5]`). If an add-only step would exceed available pairs, fall back to a clean descending load with the real LIFO removal/swap delta. Never pass battery level into the warm-up generator and never filter/truncate warm-ups by battery. Ramp-up optimization will be revisited after real-world testing across varying working weights.
+* **Warm-up Progression:** Default to 4 warm-up sets (configured empty bar as Set 1 plus 3 loaded sets) whenever enough distinct lighter achievable loads exist between the configured `barWeight` and the effective working weight. Every warm-up must be strictly increasing and strictly lighter than the working weight; gracefully reduce to fewer sets only when the working weight is too close to the bar to fit 4 distinct steps, and generate 0 warm-ups when the effective working weight equals the configured bar weight (including below-bar weights clamped to the bar). Candidate loads step from the configured bar weight by twice the smallest available plate (`2.5 kg` default) and must be exactly loadable from the active inventory respecting Home rack pair limits; when working weight exceeds finite home max load, candidates never exceed the finite achievable max. Target the loaded steps at ~50%, 70%, and 85% of the working weight (clamped to an even near-bar floor when needed), then snap each to a plate-friendly achievable load strictly inside `(prevWeight, workingWeight)` within `± max(5, 0.10 × workingWeight)` kg. Keep a light plate-churn bias: prefer weights near the target that need fewer plates (avoiding tiny change-plate detours), then break close ties by fewest LIFO plate changes, fewest plates, closest weight, and heavier weight. Use realistic plate-friendly loads (e.g., default Commercial 70 kg: `20 [] -> 40 [10] -> 50 [10, 5] -> 60 [10, 5, 5] -> work 70 [25]`; in Home rack mode a warm-up add-only step that exceeds the available pair caps falls back to a clean descending load with the real LIFO removal/swap delta). Never pass battery level into the warm-up generator and never filter/truncate warm-ups by battery. Ramp-up optimization will be revisited after real-world testing across varying working weights.
 * **Work Set Progression:** Anchor to standard, clean plate setups.
 * **Rounding Fallback:** If exact target cannot be met by available inventory, round to the closest achievable increment and notify: *"Loading 72.5 kg instead of 73 kg (nearest available)"*.
 
@@ -329,19 +382,21 @@
 * Missing target *work-set* reps never triggers punitive failure banners or Screen 2 banners. Transient feedback appears only on Screen 3 when another work set remains, and end-of-session messaging replaces the rotating quote in the Screen 5 affirmation banner (per §2.H and Screens 3 & 5).
 * Warm-up sets never trigger missed-rep feedback and never count toward the 3-session deload rule.
 * If the same working weight falls short for 3 consecutive sessions, trigger deload: reduce working weight by 10% for the next session.
+* Deloads clamp at the configured bar weight rather than a hardcoded 20 kg floor.
 * Prompt: *"Building speed: dropping weight 10% to move the bar fast today."*
 
 ### B. Long Absences
 * If return interval exceeds 14 days:
   - Offer a 15–20% weight reduction option: *"Ease back in at 55 kg today to keep things smooth."*
   - Suppress dates, gaps, or missed workout counts.
+* Re-entry is automatic and shame-free—do not add a toggle or settings control for it. The optional `Gentle check-in` notification under gentle reminders is separate.
 
 ### C. Hyperfocus Cap
 * On Full Battery days, the session stops at the planned lifts.
 * "Safe Bonus" allows only 1 designated 3-minute assistance movement, preventing a 90-minute exhaustion crash.
 
 ### D. Audio & Haptic Disruption
-* Provide a direct toggle for mute/sound/haptic preference (shown on Launch and active screens; Screen 5 has no active timer, so it omits the speaker/mute toggle).
+* Provide a direct global sound/cue toggle on Launch and active screens (Screen 5 has no active timer, so it omits the toggle). It cycles `Sound + haptics` → `Haptics only` → `Silent` → `Sound + haptics` and syncs both ways with the persisted Settings `Feedback` setting (`Sound & haptics | Tactile only`; `Tactile only` mutes audio while keeping haptics enabled). Theme and feedback persist locally on the device and apply immediately.
 * Audio cues must not disrupt background music or headphone playback.
 
 ### E. Early Exit & Workout Rotation

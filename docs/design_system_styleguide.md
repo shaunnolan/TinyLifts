@@ -49,8 +49,11 @@ High-contrast daylight legibility for bright commercial gyms or outdoor sunlight
 * **Secondary Ink:** `#56606B` (Brushed Slate)
 * **Muted Text / Hint:** `#7E8B98` (Muted Steel)
 * **Primary Accent (Action):** `#10B981` (Emerald)
-* **Selected Tint:** `#ECFDF5` (Light Emerald Tint)
-* **Selected Border:** `#059669` (Active Emerald)
+* **Selected Tint:** `#ECFDF5` (Light Emerald Tint; legacy accent surfaces)
+* **Selected Border:** `#059669` (Active Emerald; legacy accent surfaces)
+* **Selection Fill (`selectionFill`):** `#ECFDF5` (Mint Selection Fill)
+* **Selection Border (`selectionBorder`):** `#10B981` (Emerald Selection Border)
+* **Selection Ink (`selectionInk`):** `#047857` (Dark Emerald Selection Ink)
 * **Warning / Caution:** `#F59E0B` (Amber)
 * **Neutral Accent Blue:** `#2563EB` (Calibrated Blue)
 * **Destructive / Remove Accent:** `#EF4444` (Red)
@@ -65,18 +68,23 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Secondary Ink:** `#94A3B8` (Slate Blue Gray)
 * **Muted Text / Hint:** `#64748B` (Muted Iron)
 * **Primary Accent (Action):** `#10B981` (Active Emerald)
-* **Selected Tint:** `#064E3B` (Dark Emerald Tint)
-* **Selected Border:** `#34D399` (Bright Emerald)
+* **Selected Tint:** `#064E3B` (Dark Emerald Tint; legacy accent surfaces)
+* **Selected Border:** `#34D399` (Bright Emerald; legacy accent surfaces)
+* **Selection Fill (`selectionFill`):** `#0D2820` (Deep Green Selection Fill)
+* **Selection Border (`selectionBorder`):** `#10B981` (Emerald Selection Border)
+* **Selection Ink (`selectionInk`):** `#34D399` (Bright Emerald Selection Ink)
 * **Warning / Caution:** `#F59E0B` (Amber)
 * **Neutral Accent Blue:** `#3B82F6` (Calibrated Blue Dark)
 * **Destructive / Remove Accent:** `#EF4444` (Red)
 
 ### Semantic Color & Contrast Rules
-* **Emerald (`#10B981`):** Reserved for forward actions, additions, and confirmations (primary CTAs, selected states, "+ Add" indicators).
+* **Emerald (`#10B981`):** Reserved for forward actions, additions, and confirmations (primary CTAs, Option A selection borders/fills, "+ Add" indicators).
 * **Red/Amber (`#EF4444` / `#F59E0B`):** Reserved for physical removals and caution in active barbell diagrams (subtracting, unloading)—never associated with punitive or shaming vocabulary. Sequential checklist badges and step numbers (e.g., Station shift in §5.8) stay visually neutral with monochrome labels/symbols instead of splitting across amber and emerald.
 * **Barbell Plate Fills:** On barbell sleeve diagrams (§8), plate fill colors encode **weight identity**; `#10B981` and `#EF4444`/`#F59E0B` apply strictly to delta outlines, arrows, and badges rather than replacing plate fills (§8.6).
 * **Physical Object Outlines:** Always pair light or dark plates and steel hardware with contrasting strokes and subtle shading/shadow so shapes stay legible in both light and dark themes (exact values in §8.4–§8.5).
 * **Redundant Indicators:** Never rely on color alone to communicate state. Always pair color shifts with explicit `+`/`-` badges, border icons, or visual symbols.
+* **Option A Selection Tokens (`selectionFill` / `selectionBorder` / `selectionInk`):** Govern all single-select controls (segmented rails, Battery selector, Station shift environment, Screen 5 effort chips), compact toggle-like buttons, and active mini plate tiles. Selected = mint fill, `1px` emerald border, bold dark-emerald text, and no checkmarks. Existing `selectedTint` / `selectedBorder` remain for legacy accent surfaces such as the Screen 5 affirmation banner, selected cards, and accent status pills. See §5.15.
+* **Non-Color Cues:** Single-select controls rely on fill, border, bold label weight, and accessibility selected state. Multi-select toggles keep a structural cue: solid active ring vs dashed inactive ring on mini plate tiles, and checkmarks only on the existing multi-select checkbox lists (Runway checklist chips and notification preferences checkboxes). See §5.15.
 ---
 
 ## 4. Spacing, Radii & Layout Rules
@@ -100,10 +108,10 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Default State (Collapsed Pill):** A quiet single-line row (~44px height) with soft tint background (`#F8FAFC` / `#161C23`), subtle `1px` border, and trailing chevron (`▾`).
   * Label (sentence case, no lightning icon): `Quick prep (optional) · 0/4`
   * Completed label: `✓ Prep complete · 4/4`
-* **Expanded State (2×2 Chip Grid):** Tapping the pill expands a compact 2×2 grid of toggle chips (`44–48px` height, `8px` radius):
+* **Expanded State (2×2 Chip Grid):** Tapping the pill expands a compact 2×2 grid of toggle chips (`48px` minimum height, `8px` radius):
   * `Water` | `Shoes`
   * `Audio` | `Rack`
-  * Unselected: subtle border, muted label. Selected: `Selected Tint` fill, `Selected Border`, and small checkmark.
+  * Unselected: `Card Background` fill, `1px` `Border / Separator`, muted label. Selected: `selectionFill` fill, `1px` `selectionBorder`, bold `selectionInk` label, and a small `selectionInk` checkmark (multi-select checklist; checkmarks stay).
   * Collapses quietly on tapping the header pill again or automatically once 4/4 are checked (with a gentle `300ms` delay).
 
 ### 5.2. Battery Level Selector (Task Triage)
@@ -111,36 +119,38 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
   * **Low Battery:** Single active bar `[█░░░]` (1 of 4 cells filled)
   * **Half Battery:** Two active bars `[██░░]` (2 of 4 cells filled) / (half charge)
   * **Full Battery:** Four active bars `[████]` (4 of 4 cells filled) / (full charge)
-* **Visual States:**
-  * **Selected:** `Selected Tint` background, `Selected Border` (`1.5px`), bold primary text, and a small green check badge.
-  * **Unselected:** Subtle border (`1px`), muted proportional battery icon, and `caption` metadata (`1 Lift • ~10m`, `3×5 • ~25m`, `5×5 • ~50m`).
-* **Active Detail Strip:** A dedicated full-width helper banner immediately below the row explaining the selection. Keep all three detail strings compact and parallel so each stays on one line at the same strip height (no downward shift when switching options):
-  * `✓ Low Battery: 1 top work set, guilt-free.`
-  * `✓ Half Battery: Reduced volume, half the fatigue.`
-  * `✓ Full Battery: Full program, standard volume.`
+* **Visual States (Option A, §5.15):**
+  * **Selected:** `selectionFill` background, `1px` `selectionBorder`, bold `selectionInk` label, and a `selectionBorder`-colored battery icon. **No check badge.**
+  * **Unselected:** `Card Background`, `1px` `Border / Separator`, muted proportional battery icon, and `caption` metadata (`1 lift • ~10m`, `3×5 • ~25m`, `5×5 • ~50m`).
+* **Active Detail Strip:** A dedicated full-width helper banner immediately below the row explaining the selection (`selectionFill` fill, `1px` `selectionBorder`, `body-sm` primary text, **no leading checkmark**). Keep all three detail strings compact and parallel so each stays on one line at the same strip height (no downward shift when switching options):
+  * `Low Battery: 1 top work set, guilt-free.`
+  * `Half Battery: Reduced volume, half the fatigue.`
+  * `Full Battery: Full program, standard volume.`
 
 ### 5.3. The Empty Bar Contract Card
 * **Layout:** Centered or prominent card in the primary viewport on launch.
+* **Target:** `5 reps × {fmtKg(barWeightKg)} kg` (default `20 kg`); follows the configured bar weight from Settings rather than a hardcoded 20 kg.
 * **Graphic:** Proportional vector illustration of the right half of an empty Olympic barbell—flat left shaft fading out, shoulder flange, and bare open loadable sleeve on the right, with no collar—using the shared geometry and steel shading defined in §8.1–§8.4. Omit any caption beneath the graphic (the card header and target already state `Empty bar` and the bar weight).
 * **Reassurance Box:** Styled inside a warm container with soft border, using `body-md` italic/regular: *"Warm up and hit just this first set. If you choose to stop right after, you bank the workout. No guilt."*
-* **Metadata Badge:** Small pinned icon line: `📍 Rack: J-Cups #12 · Safeties #7 | Home Rack`.
+* **Equipment Metadata:** None. Rack-pin, hook, and catch-arm setup notes are intentionally omitted from the launch screen and the rest of the app; do not add them back. The card shows only the lift title, dynamic bar-weight target, barbell graphic, and reassurance copy.
 
 ### 5.4. Zero-math delta loading & barbell sleeve diagram
 * **LIFO Sleeve Component:**
   * Fixed inner shaft and shoulder flange on the left, extending horizontally to an open loadable sleeve on the right (no collar block).
-  * Loaded plates sit inner-to-outer (heaviest inside) with numeric weight labels (`25`, `20`, `15`, `10`, `5`, `2.5`, `1.25 kg`).
+  * Loaded plates sit inner-to-outer (heaviest inside) with numeric weight labels (`25`, `20`, `15`, `10`, `5`, `2.5`, `1.25`, `0.5 kg`).
   * **Addition State (`+`):** Explicit `+ {weight} kg per side` badge and inward directional arrow (`←`).
   * **Removal State (`−`):** Explicit `− {weight} kg per side` badge (e.g., `− 10 kg per side (take off outer 10 kg)`) and outward directional arrow (`→`).
+* **Active Equipment Profile:** Target stacks and deltas are solved from the active equipment profile (bar weight, ticked Commercial gym sizes with unlimited pairs, or Home rack pair limits). When the requested weight cannot be loaded exactly, show the nearest achievable stack and the quiet caption `Loading {achieved} kg instead of {requested} kg (nearest available)` beneath the sleeve.
 * **Visual Specification:** All coordinate scaling, hardware dimensions, 2-tier plate sizing, shading, identity fill colors, hue-matched strokes, typography, and delta state styling are governed strictly by **§8 (Barbell & weight-plate rendering spec)**.
 
 ### 5.5. Pre-Work Set Breather
 * **Visual Styling:** Match Screen 3's calm neutral family—drop the yellow/amber theme. Card uses `Card Background` (`#FFFFFF` Light / `#171D24` Dark), `1px` `Border / Separator` (`#DDE3E8` / `#26303B`), and `12px` radius. Suppress the T-minus 30s alert and omit rest snacks, `+30s`, and missed-rep banners.
-* **Top Row:** Neutral context pill (`Breather • Next: {liftName}`) on the left and the sound/haptics mute toggle on the right.
+* **Top Row:** Neutral context pill (`Breather • Next: {liftName}`) on the left and the global sound/cue toggle on the right (§6).
 * **Countdown & Progress:** Zero-padded `MM:SS` display timer (60-second countdown, e.g., `01:00` → `00:59`) in `display-timer` (`44px` bold, `tabular-nums`) using `Primary Ink` (`#12161A` / `#F8FAFC`), with a quiet linear shrinking progress bar beneath the clock matching Screen 3 (`8px` track height, `4px` radius, `Border / Separator` track, `Primary Accent` fill).
 * **Copy & Target Context:** Present-tense instruction *"Load up now, then catch your breath."* followed by a quiet target line `Work set 1 • {reps} reps × {workingWeight} kg` (e.g., `Work set 1 • 5 reps × 70 kg`). Omit the internal `Delta preview` label and `Next change:` prefix.
-* **Live Barbell Delta:** Embed the shared §8 barbell sleeve SVG showing the transition from the final warm-up stack to `Work set 1`'s stack: slide-in animation (`320ms`, `cubic-bezier(0.16, 1, 0.3, 1)`, honoring reduced motion), prominent vector arrow (`←` or `→`), true Unicode minus (`−`), and ordered pills (removal before addition on swaps). Suppress the quiet helper line beneath the pills on the breather because the target context line and live delta already communicate it; Screen 2 retains the helper-line inclusion/exclusion rules in §8. Keep compact vertical spacing so the card and pinned footer fit comfortably at `390×844`, with scroll fallback on shorter viewports or enlarged fonts.
+* **Live Barbell Delta:** Embed the shared §8 barbell sleeve SVG showing the transition from the final warm-up stack to `Work set 1`'s stack, solved against the active bar weight and plate inventory: slide-in animation (`320ms`, `cubic-bezier(0.16, 1, 0.3, 1)`, honoring reduced motion), prominent vector arrow (`←` or `→`), true Unicode minus (`−`), and ordered pills (removal before addition on swaps). Suppress the quiet helper line beneath the pills on the breather because the target context line and live delta already communicate it; Screen 2 retains the helper-line inclusion/exclusion rules in §8. Keep compact vertical spacing so the card and pinned footer fit comfortably at `390×844`, with scroll fallback on shorter viewports or enlarged fonts.
 * **Primary CTA (Pinned Bottom Footer):** Place the action outside the timer card in the standard pinned bottom footer (matching Screen 2's footer geometry), styled as the primary emerald forward-action button (`#10B981`, `52px` height, `8px` radius, `body-lg` semibold, sentence case): `Loaded — start Work set 1`. Do not render an in-card secondary `Skip to set` button. Leave Screen 3's `Skip rest` control unchanged as the quiet neutral secondary button.
-* **Timer Completion & Handoff:** At `00:00`, transition silently to `Work set 1` on Screen 2 (no audio or haptics). Leaving via the CTA or silent expiry commits the tracked bar stack to `Work set 1`'s target plates before rendering Screen 2, so `Work set 1` opens as a settled unchanged loaded bar matching later work sets (e.g., `Keep the 20 + 5 kg on the bar`; no directional arrow, slide-in replay, or delta pill). When a lift has 0 warm-up sets (working weight equals bar weight), skip the breather and keep `Work set 1` an empty unchanged bar (`0 → 0`) with no subline.
+* **Timer Completion & Handoff:** At `00:00`, transition silently to `Work set 1` on Screen 2 (no audio or haptics). Leaving via the CTA or silent expiry commits the tracked bar stack to `Work set 1`'s target plates before rendering Screen 2, so `Work set 1` opens as a settled unchanged loaded bar matching later work sets (e.g., `Keep the {kept weights} kg on the bar`; no directional arrow, slide-in replay, or delta pill). When a lift has 0 warm-up sets (working weight equals or falls below the configured bar weight), skip the breather and keep `Work set 1` an empty unchanged bar (`0 → 0`) with no subline.
 
 ### 5.6. Active set view & neutral rep grid
 * **Focal Number:** `display-1` (`5 reps × 70 kg`), sitting directly above `Target: 5 clean reps` (omit redundant `Warm-up •` / `Work set •` prefixes when already shown in the top context pill).
@@ -169,32 +179,34 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
   * **Visual Treatment:** Low-profile secondary controls using `Card Background` (`#FFFFFF` / `#171D24`), `1px` `Border / Separator` (`#DDE3E8` / `#26303B`), `Secondary Ink` (`#56606B` / `#94A3B8`) text, `8px` corner radius, and `48px` minimum touch height. Never style either button in bold emerald (`#10B981`), so they neither compete with the countdown nor nudge users to rush recovery.
   * **Typography & Casing:** Sentence case (`+30s`, `Skip rest`) using `body-md` with `font-variant-numeric: tabular-nums` on `+30s`.
   * **Disabled State (at ceiling):** When `+30s` reaches the soft ceiling (defined in `tiny_lifts_app_plan.md`), mute the label and border to `Muted Text / Hint` (`#7E8B98` / `#64748B`) with reduced opacity—no warning colors, lock icons, or helper banners.
+* **Delta Preview & Rounding Note:** The next-set delta preview is solved against the active bar weight and plate inventory. When the upcoming target needs rounding, show the quiet `caption` note `Loading {achieved} kg instead of {requested} kg (nearest available)` beneath the instruction (same copy as Screen 2's sleeve note).
 * **Missed-Rep Feedback Notice (Transient):**
   * **Visibility:** Render only during rest following a missed *work* set when another work set remains. Never show after warm-up sets, and clear immediately when leaving rest.
   * **Visual Treatment:** Keep visually calm and subordinate to the countdown timer—use `Card Background` (`#FFFFFF` / `#171D24`) with a `1px` `Border / Separator` (`#DDE3E8` / `#26303B`) outline (`8px–12px` radius, `12px` padding). Avoid bright emerald borders or loud warning fills.
   * **Typography & Copy:** Sentence case. Primary line in `body-md` (`Primary Ink`): `Gravity won that rep — set logged. Rest up for the next one.` Supporting line in `body-sm` (`Secondary Ink`, `tabular-nums`): `{logged} of 5 reps logged. Same weight next time.`
 
 ### 5.8. Station shift & environmental selector
-* **Visual hierarchy:** Reserve high-visibility emerald (`#10B981`) strictly for the primary bottom CTA and subtle confirmation state on the selected environment toggle. Keep top context pills, the transition plan banner, and all numbered step badges visually neutral so the screen reads as one calm sequence rather than mixed warnings and completions.
+* **Visual hierarchy:** Reserve high-visibility emerald (`#10B981`) strictly for the primary bottom CTA and the Option A selected environment control. Keep top context pills, the transition plan banner, and all numbered step badges visually neutral so the screen reads as one calm sequence rather than mixed warnings and completions.
 * **Header & context pill:** Sentence case (`Station shift • Squat → Overhead press`). Style the pill with neutral `Border / Separator` (`#DDE3E8` / `#26303B`) and `Secondary Ink` (`#56606B` / `#94A3B8`)—not emerald.
-* **Environment toggle:** Segmented control (`48px` minimum touch height, `8px` radius): `[ Same rack ]` | `[ Separate station ]`.
-  * **Selected:** `Selected Tint` fill (`#ECFDF5` / `#064E3B`), `Selected Border` (`#059669` / `#34D399`), primary ink text, and small checkmark.
-  * **Unselected:** Card background, `1px` `Border / Separator`, `Secondary Ink` text.
+* **Environment toggle:** Segmented control under a quiet `Environment` caption (`48px` minimum touch height, `8px` radius, `8px` gap): `[ Same rack ]` | `[ Separate station ]`.
+  * **Selected (Option A, §5.15):** `selectionFill` fill (`#ECFDF5` / `#0D2820`), `1px` `selectionBorder` (`#10B981`), bold `selectionInk` text (`#047857` / `#34D399`). **No checkmark.**
+  * **Unselected:** `Card Background`, `1px` `Border / Separator`, `Secondary Ink` text.
 * **Transition plan banner:** Quiet card surface with `1px` neutral border (`#DDE3E8` / `#26303B`)—no emerald fill or green outline—displaying the single headline directive (`body-lg` semibold).
 * **Step-by-step cards:**
+  * **No rack-hardware steps:** Station shift plans never include rack-pin adjustment steps, pin-position numbers, or rack-hardware setup copy. Steps are limited to plate unload/load actions, neutral station/bench/platform setup, and a target check. Do not add rack-pin or hardware-position notes anywhere in the app.
   * **Step number badges:** Uniform neutral circles (`28px–32px`) using Canvas Background (`#EEF1F3` / `#0D1115`) with a `1px` `Border / Separator` outline (`#DDE3E8` / `#26303B`) and `Primary Ink` (`#12161A` / `#F8FAFC`) tabular numerals (`tabular-nums`). Never split step numbers across amber and emerald, and avoid white text on `#F59E0B`.
   * **Step type micro-label:** Quiet `body-sm` label with optional monochrome directional symbol so meaning never relies on color alone (e.g., `− Unload`, `↕ Adjust`, `Setup`).
-* **Next-lift summary card:** Quiet neutral card displaying the next target (e.g., `Next: Overhead press — Empty bar (5 reps × 20 kg)`) with plain gym-floor subtext only when helpful (no internal state jargon).
+* **Next-lift summary card:** Quiet neutral card displaying the next target solved from the active bar weight and inventory (e.g., `Next: Overhead press — Empty bar (5 reps × 20 kg)` with the default bar; `{fmtKg(barWeightKg)} kg` follows Settings) with plain gym-floor subtext only when helpful (no internal state jargon). For an empty-bar next target, the subtext reads `Bar is empty ({fmtKg(barWeightKg)} kg) and ready.`
 * **Primary CTA:** Full-width emerald button (`#10B981`, `52px` height), sentence case (e.g., `Continue to Overhead press`).
 
 ### 5.9. Screen 5: Session complete & "Banked" payoff
-* **Layout & Scroll Safety:** Design so the header, affirmation banner, Today's workout card, Lifetime vault card, Forward Momentum Bridge, feedback chips, and primary CTA sit comfortably inside a standard `390×844px` viewport without crowding. Keep vertical scrolling enabled for smaller viewports or enlarged system fonts, and pin the primary CTA inside a safe-area bottom footer (`Canvas Background` surface with subtle top `Border / Separator`) so closing is always reachable. Opening Screen 5 commits and persists the finished session immediately (ledger, session history, rotation, and progression), so force-closing the app never loses a completed workout. Opening is idempotent: re-mounting re-persists without double-counting sessions or advancing the rotation twice.
-* **Visual Hierarchy:** Keep outer card borders neutral (`Border / Separator`: `#DDE3E8` / `#26303B`) to avoid competing green outlines. Reserve `#10B981` fill strictly for the pinned bottom CTA (pressed `#059669` light / `#047857` dark), and limit soft green tint/border treatments (`Selected Tint` `#ECFDF5` / `#064E3B`, `Selected Border` `#059669` / `#34D399`) to the affirmation banner, the selected effort chip, and the emerald accents inside the commemorative medallion and `NEW PR` pill.
+* **Layout & Scroll Fallback:** Design so the header, affirmation banner, Today's workout card, Lifetime vault card, Forward Momentum Bridge, feedback chips, and primary CTA sit comfortably inside a standard `390×844px` viewport without crowding. Keep vertical scrolling enabled for smaller viewports or enlarged system fonts, and pin the primary CTA inside a safe-area bottom footer (`Canvas Background` surface with subtle top `Border / Separator`) so closing is always reachable. Opening Screen 5 commits and persists the finished session immediately (ledger, session history, rotation, and progression), so force-closing the app never loses a completed workout. Opening is idempotent: re-mounting re-persists without double-counting sessions or advancing the rotation twice.
+* **Visual Hierarchy:** Keep outer card borders neutral (`Border / Separator`: `#DDE3E8` / `#26303B`) to avoid competing green outlines. Reserve `#10B981` fill strictly for the pinned bottom CTA (pressed `#059669` light / `#047857` dark), and limit soft green treatments to the affirmation banner (`selectedTint` fill `#ECFDF5` / `#064E3B`, `#A7F3D0` light / `selectedBorder` dark border), the Option A selected effort chip (`selectionFill` `#ECFDF5` / `#0D2820`, `1px` `selectionBorder` `#10B981`, bold `selectionInk` `#047857` / `#34D399`), and the emerald accents inside the commemorative medallion and `NEW PR` pill.
 * **Header & Affirmation (Compact):**
   * Quiet neutral status pill (`Border / Separator` outline, `Secondary Ink` text): e.g., `Low Battery session • Workout A`
   * No speaker/mute toggle in the Screen 5 header (there is no active timer or pending cue on this screen); keep the top row to the status pill alone so header controls never overlap. There is currently no settings gear or other header control on this screen.
   * Title (`h1`, `28px` Figtree ExtraBold, sentence case, single line, `Primary Ink` `#12161A` / `#F8FAFC`): `Workout banked.` **No subtitle.**
-  * Directly below the title: soft green affirmation banner (`Selected Tint` fill `#ECFDF5` light / dark theme variant, `1px` `#A7F3D0` border, `8px` radius, `10px 14px` padding), dark emerald `#065F46` text (`~13px`) with a checkmark prefix, showing one rotating anti-shame affirmation. Never stack a separate missed-rep banner.
+  * Directly below the title: soft green affirmation banner (`Selected Tint` fill `#ECFDF5` light / dark theme variant, `1px` `#A7F3D0` light border, `8px` radius, `10px 14px` padding), dark emerald `#065F46` text (`~13px`) with a checkmark prefix (celebratory, not a selection indicator), showing one rotating anti-shame affirmation. Never stack a separate missed-rep banner.
     * **Default (all work sets hit 5, or warm-up-only session):** Single rotating affirmation quote.
     * **Missed *work* set in session:** Replace the rotating quote inside this banner with calm end-of-session copy omitting `"Rest up"` (e.g., `Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover.`).
 * **Card 1 — "Today's workout" (Current Session Only):** Separate `Card Background` card (`#FFFFFF` / `#171D24`, `12px` radius, `1px` neutral border, `14px` padding, compact `8px` vertical gap). Header `Today's workout` (`14px` semibold, sentence case, `Primary Ink`).
@@ -219,13 +231,13 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
   * **Strict Additive Rule:** Never render streaks, overdue days, missed workouts, or calendar grids.
 * **Subtle Payoff Motion:** Gentle card settle/slide-in (`~320ms`, `easeOutExpo`) echoing a deposit slotting into place; no confetti or particle bursts.
 * **Forward Momentum Bridge (Compact Single-Line):** Separate compact quiet neutral card (`#F8FAFC` light / `#1B232C` dark fill, `1px` `#DDE3E8` / `#26303B` border, `8px` radius, `10px 12px` padding) with a small muted bookmark icon on the left, vertically centered to Line 1—no nested sub-cards or carried-forward effort boxes:
-  * Line 1 (`13px` semibold, `Primary Ink`, single line, no wrap or orphaned `20 kg)` at `360px`; shrink-to-fit allowed): `Next up: Workout B • Squat — Empty bar (5 × 20 kg)` (compact `{reps} × {barWeight} kg` form).
+  * Line 1 (`13px` semibold, `Primary Ink`, single line, no wrap or orphaned weight at `360px`; shrink-to-fit allowed): `Next up: Workout B • Squat — Empty bar (5 × {fmtKg(barWeightKg)} kg)` (compact `{reps} × {barWeight} kg` form; default bar `20 kg` renders `(5 × 20 kg)`).
   * Line 2 (`11px`, `#56606B` / `Secondary Ink`): `Your spot is saved.`
 * **Reflection Section (Optional 2-Tap Logging):**
   * Label (`body-md` semibold, `Primary Ink`, sentence case): `How did it feel today?` *(no "Last time" or prior-session effort reference on this screen)*.
   * Three equal-width chips (`48px` minimum height, `8px` radius, `14px` regular): `[ Easy ]` | `[ Solid ]` | `[ Grind ]`. **None pre-selected by default.**
     * **Unselected:** `Card Background` (`#FFFFFF` / `#171D24`), `1px` `Border / Separator` (`#DDE3E8` / `#26303B`), `Secondary Ink`.
-    * **Selected:** Soft green `#ECFDF5` fill with `#065F46` text (dark theme variant per palette), `1px` `#059669` border, `14px` regular label; selection is conveyed by color and accessibility state (no checkmark).
+    * **Selected (Option A, §5.15):** `selectionFill` fill (`#ECFDF5` / `#0D2820`), `1px` `selectionBorder` (`#10B981`), bold `selectionInk` text (`#047857` / `#34D399`), `14px` label; **no checkmark**—selection is conveyed by fill, border, weight, and accessibility state.
   * Quick note input (`44px` height, `8px` radius, `1px` `Border / Separator`, `12px` padding): `Quick note (optional)...`
   * **Auto-Save:** Effort and note selections persist automatically on change and again before closing; closing never duplicates the session.
 * **Primary CTA (Pinned Bottom):** Full-width solid emerald `#10B981` button (pressed `#059669` light / `#047857` dark, `52px` height, `8px` radius, white ExtraBold `16px` label, sentence case): `Done` (the session is already committed and persisted when Screen 5 opens; tapping saves any effort/note and closes cleanly). Keep the scroll fallback for short viewports or enlarged fonts.
@@ -234,23 +246,87 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 ### 5.10. "The Governor" Safe Bonus Card
 * **Visual Styling:** Soft boundary container with delicate padlock/shield icon.
 * **Elements:** `1 safe bonus exercise (3 min max)`, toggle button `[ Add 1 set of curls / hang ]`.
+* **Toggle State (Option A, §5.15):** Unselected uses `Card Background`, `1px` `Border / Separator`, `Secondary Ink`. Enabled uses `selectionFill`, `1px` `selectionBorder`, and bold `selectionInk` label, with **no checkbox or checkmark**; `accessibilityRole="switch"` exposes the checked state. When enabled, the quiet active note `1 bonus active • 3 min cap` appears below.
 * **Messaging:** *"You killed it today. Saving that extra 10% of energy is how you protect next session."*
 
 ### 5.11. Shame-Free Re-entry Card (>14 Days)
+* **Automatic & Shame-Free:** Shown automatically when the return interval exceeds 14 days—no toggle, no settings control, and no streak or absence counts. Do not add a re-entry UI toggle. The optional `Gentle check-in` notification in gentle reminders is separate.
 * **Visual Styling:** Warm greeting card with welcome icon (e.g. handshake/wave).
 * **Copy:** *"Good to see you back. No penalties, no catch-up needed."*
 * **Option Button:** `[ Ease in at 55 kg (-15%) ]` and secondary `[ Stick to planned 65 kg ]`.
 
 ### 5.12. Android Home Screen Widget (Object Permanence)
 * **Visual Styling:** Compact 2x2 or 4x1 card matching system design.
-* **Content:** App brand `TINY LIFTS`, immediate next physical action: `Next: Squat — Empty bar (5 reps x 20 kg)`, and a single large action button: `Start`.
+* **Content:** App brand `TINY LIFTS`, immediate next physical action: `Next: Squat — Empty Bar (5 reps × {fmtKg(barWeightKg)} kg)` (default `20 kg`; follows the configured bar weight; weighted next actions read `Next: Squat — 70 kg (5 reps)`), and a single large action button: `Start`.
+
+### 5.13. Settings (Root, Screen A)
+* **Entry & Navigation:** A `48×48` gear button (`⚙`, accessibility label `Open settings`) sits in the Launch header top row beside the global sound toggle; it opens Settings. The Settings entry appears on Launch only, never on Active Set, Breather, Rest, or Station shift. The top bar has a flat left-facing back chevron button (`48×48`, accessibility label `Go back`) returning to Launch, with the `Settings` headline (`h1`) directly below it.
+* **Layout & Cards:** Shared vertical scroll container (`16px` outer margins, `12px` section gap) with exactly three stacked cards: Appearance, Feedback, and Equipment & plates. Each card uses `Card Background` (`#FFFFFF` Light / `#171D24` Dark), `1px` `Border / Separator` (`#DDE3E8` / `#26303B`), `12px` radius, and `14px` padding. Card titles use `body-lg` bold sentence case.
+* **Appearance Card:**
+  * Title: `Appearance`.
+  * Segmented control (`48px` minimum height, `8px` radius, `8px` gap): `Light` | `Dark` | `System`.
+  * Selected state uses Option A (§5.15); no checkmarks. Default: `System`.
+  * Selecting a theme applies it immediately across the app and persists locally. `System` follows the device color scheme (falling back to dark when no light scheme is reported).
+* **Feedback Card:**
+  * Title: `Feedback`.
+  * Segmented control: `Sound & haptics` | `Tactile only`. Selected state uses Option A; no checkmarks. Default: `Sound & haptics`.
+  * `Tactile only` mutes audio cues while keeping haptics enabled. The setting syncs in both directions with the existing sound/mute toggle and persists immediately; the legacy `Silent` cue state remains reachable through the active-screen cue cycle (§6).
+* **Equipment & Plates Nav Card:**
+  * Single tappable row (`48px` minimum height, gap `12px`) with title `Equipment & plates` (`body-lg` bold), a live muted one-line summary (`body-sm`, `numberOfLines={1}`), and a right-facing muted chevron (`20px`). Tapping opens Equipment & plates (Screen B).
+  * Summary formats (with `fmtKg` stripping trailing `.0`; e.g., `20`, `7`, `124.5`):
+    * **Commercial gym with at least one active plate size:** `Commercial gym · {fmtKg(barWeightKg)} kg bar · down to {smallestActive} kg`. Default: `Commercial gym · 20 kg bar · down to 1.25 kg` (0.5 kg is off by default; enabling it updates the summary to `down to 0.5 kg`).
+    * **Commercial gym with no active plate sizes:** `Commercial gym · {fmtKg(barWeightKg)} kg bar · bar only`.
+    * **Home rack:** `Home rack · {fmtKg(barWeightKg)} kg bar · {fmtKg(maxLoadKg)} kg max`. Default: `Home rack · 20 kg bar · 97.5 kg max`.
+  * The summary updates live as equipment settings change.
+* **Local-Save Caption:** Quiet centered `caption` muted text at the bottom of the canvas: `Progress is saved on this device.`
+
+### 5.14. Equipment & Plates (Screen B)
+* **Header & Layout:** Flat left-facing back chevron (`Go back`, returning to Root Settings) with the `Equipment & plates` headline (`h1`) directly below it. Three stacked cards in fixed order matching Root Settings: Environment, Bar weight, and Available plates. Cards 1 and 2 keep identical vertical starting positions across `Commercial gym` and `Home rack` modes (no layout jump when switching environments). Shared vertical scroll fallback applies on shorter viewports.
+* **Card 1 — Environment:**
+  * Title: `Environment`.
+  * Segmented control: `Commercial gym` | `Home rack`; Option A selected state, no checkmarks. Default: `Commercial gym`.
+  * Commercial and Home rack inventories persist independently, so switching preserves the other mode's plate configuration.
+* **Card 2 — Bar Weight:**
+  * Title: `Bar weight`.
+  * Segmented control: `20 kg` | `15 kg` | `10 kg` | `Custom`; Option A selected state, no checkmarks. Default: `20 kg`.
+  * At viewports `≤360px`, labels compact to `13px` font / `18px` line height with `4px` horizontal padding and `6px` rail gap; above `360px`, labels use regular `14px` `body-md` sizing.
+  * **Custom Expanded Row:** Selecting `Custom` expands one compact row directly below the rail (`44px` minimum height, `12px` gap): muted `Custom weight` label on the left and a right-aligned compact input wrapper (`40px` height, `8px` radius, `1px` `Border / Separator`, `Surface Tint` fill). The input uses decimal keyboard/input mode, right-aligned tabular numerals, accessibility label `Custom bar weight in kilograms`, and an inline muted `kg` suffix.
+  * **Custom Validation:** Draft starts from the last valid custom bar weight (`customBarWeightKg`, default `20`). Valid entries are `> 0` and `≤ 50 kg`, rounded to two decimals; valid values apply live while typing. Invalid text never overwrites the last valid custom bar weight and the draft stays as typed (no snapping). On blur, an invalid draft shows the quiet right-aligned `caption` note beneath the row: `Enter 0.5–50 kg`. Valid input clears/hides the note. Leaving `Custom` and returning reseeds the draft from the last valid custom value and clears the note.
+* **Card 3 — Available Plates:** Standard descending plate order: `[25, 20, 15, 10, 5, 2.5, 1.25, 0.5]` kg. Content swaps between environments while remaining the third card.
+  * **Commercial Gym:**
+    * Header: bold `Available plates` title with muted helper beneath: `Tap the sizes stocked here.`
+    * **2×4 Mini Plate Tile Grid:** All eight sizes render as flat 2D circular mini plate tiles in a 4-column, 2-row grid (`22.5%` width, `aspectRatio: 1`, fully rounded, `rowGap: 12px`, space-between columns; ~`67.5px` diameter with `10px` gaps at `360px`). Each tile stacks a centered numeral over lowercase `kg` (`tabular-nums`; numeral `18px` bold/medium, or `15px` for four-character values such as `1.25`; `kg` `10px` medium).
+    * **Active / Inactive Mini Plate Tile States (no checkmarks):**
+      * **Active Light:** `selectionFill` `#ECFDF5` fill, `2.5px` solid `selectionBorder` `#10B981` outer rim, inner `1.5px` `#A7F3D0` ring inset `3px`, bold `selectionInk` `#047857` numeral and `kg`.
+      * **Active Dark:** `selectionFill` `#0D2820` fill, `2.5px` solid `#10B981` outer rim, inner `1.5px` `#065F46` ring inset `3px`, bold `selectionInk` `#34D399` numeral and `kg`.
+      * **Inactive Light:** `#F4F7F9` fill, `1.5px` dashed `#94A3B8` outer ring, no inner ring, `#64748B` medium numeral and `kg`.
+      * **Inactive Dark:** `#11161C` fill, `1.5px` dashed `#475569` outer ring, no inner ring, `#64748B` medium numeral and `kg`.
+    * **Behavior & Accessibility:** Tapping a tile toggles that size active/inactive; unchecking every size is allowed and yields bar-only lifting (summary reads `bar only`). Tiles are buttons with `aria-pressed` and `accessibilityState.selected`, label `{fmtKg(size)} kg plate`, and hint `Double tap to remove from available plates.` (active) or `Double tap to add to available plates.` (inactive). Active sizes are unlimited pairs in Commercial gym mode.
+  * **Home Rack:**
+    * Header row: bold `Available plates` on the left and muted `Pairs` on the right.
+    * **8 Pair Rows:** Eight slim horizontal rows in standard plate order, minimum `44px` height with `6px` vertical padding, separated by `1px` hairlines (`#E2E8F0` Light / `#26303B` Dark), with a hairline below the final row above the summary strip. Left label: `{fmtKg(size)} kg` (`25 kg` … `0.5 kg`, `tabular-nums`). Right: compact flat stepper with `−`, bold tabular count, and `+`.
+    * **Stepper Spec:** Count range `0–20` pairs; minus disables at `0` and plus disables at `20` (muted glyph and `35%` opacity). Stepper buttons are compact `32×32px` minimum tap targets (a deliberate settings exception to the global `48px` touch target), fully rounded, `Surface Tint` fill. Count has a `24px` minimum width, centered, bold, tabular. Accessibility labels: `Remove one {size} kg pair`, `Add one {size} kg pair`, and `{size} kg plates, {n} pair(s)`.
+    * **Max Bar Load Strip:** At the bottom inside Card 3 beneath the final hairline, a summary strip with `selectionFill` fill (`#ECFDF5` Light / `#0D2820` Dark), `8px` radius, and `10px 8px` padding: left `Max bar load` (`body-sm`, `Secondary Ink`), right bold `{fmtKg(maxLoadKg)} kg` (`body-md` bold, `selectionInk` — `#047857` Light / `#34D399` Dark — `tabular-nums`). `maxLoadKg = barWeightKg + Σ(size × 2 × pairs[size])`; the default Home rack (20 kg bar) shows `97.5 kg`. Updates live with bar weight or pair count changes.
+
+### 5.15. Selection Controls — Option A & Multi-Select Cues
+* **Single-Select / Mutually Exclusive Controls (Option A):** Applies to all segmented rails (Theme, Feedback, Environment, Bar weight), the Battery selector, Station shift environment, Screen 5 `Easy` / `Solid` / `Grind` effort chips, and compact toggle-like buttons such as the Governor Safe Bonus toggle.
+  * **Selected:** `selectionFill` fill (`#ECFDF5` Light / `#0D2820` Dark), `1px` `selectionBorder` (`#10B981`), bold `selectionInk` text (`#047857` Light / `#34D399` Dark).
+  * **Unselected:** neutral `Card Background` or `Surface Tint` fill, `1px` `Border / Separator`, `Secondary Ink` (or muted) text.
+  * **No checkmarks or ticks:** Do not render checkmarks/tick glyphs on single-select controls, detail strips, or toggle badges. Selection is communicated by the fill/border/bold treatment plus `accessibilityState` (`selected` / `checked`, with `aria-selected` or `aria-pressed` where applicable).
+* **Multi-Select Toggles Keep a Non-Color Structural Cue:**
+  * **Mini plate tiles (Commercial gym):** solid `2.5px` emerald outer rim plus inner ring when active vs `1.5px` dashed neutral ring with no inner ring when inactive; **no checkmarks**.
+  * **Runway checklist chips** (existing multi-select checkboxes): checkmark stays; checked state uses `selectionFill`, `1px` `selectionBorder`, and bold `selectionInk` label/checkmark. Unchecked uses `Card Background`, `1px` `Border / Separator`, muted label.
+  * **Notification preferences checkboxes** (existing multi-select checkboxes): checkmark stays in `selectionInk`; checked state uses `selectionFill`, `1px` `selectionBorder`, and bold `selectionInk` label (unchecked uses `Surface Tint`, `1px` `Border / Separator`, primary label).
+* **Removed Stray Single-Select Ticks:** The Battery selector check badge and detail-strip `✓` are removed; the Station shift selected-state tick is removed; the Governor toggle checkbox/tick is removed. The Screen 5 affirmation banner checkmark is a celebratory prefix, not a selection indicator, and stays.
 
 ---
 
 ## 6. Motion & Sound Guidelines
 
 ### Sound & Haptics Toggle
-* A prominent icon toggle `[ 🔈 / 🔇 ]` accessible on all active screens (omitted on Screen 5, which has no active timer or rest cue).
+* A compact icon toggle `[ 🔈 / 🔇 ]` sits in the top row on Launch (beside the Settings gear), Active Set, Pre-work Set Breather, Rest Timer, and Station shift; it is omitted on Screen 5, which has no active timer or rest cue.
+* **Cue-Mode Cycle:** The outer toggle cycles `Sound + haptics` → `Haptics only` → `Silent` → `Sound + haptics`. `Haptics only` keeps haptics while muting audio; `Silent` is the legacy all-off state.
+* **Settings Feedback Sync:** The Settings `Feedback` segmented control (`Sound & haptics` | `Tactile only`, default `Sound & haptics`) is a two-state view that syncs both ways with the sound/mute toggle and persists immediately. Choosing `Tactile only` applies haptics-only cues and mutes audio; choosing `Sound & haptics` restores full sound. Toggling the speaker/mute control switches between the same two states (`Tactile only` when muting, `Sound & haptics` when unmuting). Entering `Haptics only` via the cue cycle selects `Tactile only` in Settings; stepping into `Silent` keeps `Tactile only` selected and muted, and the next cycle step restores `Sound & haptics`. Multi-sensory cues (rest single cue, vault-lock payoff) honor the active effective cue mode.
 
 ### Rest Timer Audio-Haptic Sequence
 * **03:00 to 00:31:** Silent.
@@ -284,18 +360,18 @@ Single visual specification shared by **Screen 1** (empty bar contract, §5.3) a
 ### 8.1. Coordinate system & fixed scale
 * **Canvas:** Proportional SVG `viewBox="0 0 320 120"`, vertical centerline `cy = 60`, `preserveAspectRatio="xMidYMid meet"`.
 * **Rendered sizing:** `width: 100%`, max height `~112px–120px`. **Do not** shrink the `viewBox` width for lighter loads (otherwise 1–2 plates scale up oversized). Center the drawn bar assembly horizontally inside the `320`-unit canvas.
-* **Capacity check:** Shaft (`86`) + flange (`9`) + inner gap (`1`) + 4 bumpers (`4 × 24`) + 3 change plates (`3 × 24`) + 6 gaps (`6 × 1.5`) + open sleeve stub (`20`) = `293` units, fitting all 7 standard plate sizes without clipping on `360px–390px` viewports.
+* **Capacity check:** Shaft (`86`) + flange (`9`) + inner gap (`1`) + 4 bumpers (`4 × 24`) + 4 change plates (`4 × 24`) + 7 gaps (`7 × 1.5`) + open sleeve stub (`20`) = `318.5` units, fitting all 8 standard plate sizes without clipping inside the `320`-unit viewBox (the legacy seven-plate stack spans `293` units; the 0.5 kg compact plate adds 24 + 1.5 = `25.5` units).
 
 ### 8.2. Bar hardware geometry (no collar)
 * **Left shaft:** Height `12` (`y = 54`), length `86`, sharp corners (`rx = 0`), no left end stroke. Apply a horizontal fade-out mask from `0%` opacity at the far left to `100%` opacity by `35%` along the shaft so it blends into any card background (`Light`, `Dark`, or tinted).
 * **Shoulder flange (fixed inner stop):** Width `9`, height `38` (`y = 41`), corner radius `rx = 2`. Taller than the sleeve (`18`) and shorter than compact change plates (`56`).
 * **Open right sleeve:** Height `18` (`y = 51`), corner radius `rx = 1.5`. Runs behind loaded plates and protrudes exactly **`20` units** bare past the outermost plate's right edge.
-* **Collar:** Omitted entirely (safety checks live in rest-snack copy, not in sleeve hardware).
+* **Collar:** Omitted entirely (no collar block or clamp is rendered).
 * **Render order (bottom to top):** Shaft + sleeve → shoulder flange → plates (shadow group) → plate numeric labels.
 
 ### 8.3. 2-tier plate geometry & spacing
 * **Full-height bumpers (`25`, `20`, `15`, `10 kg`):** `24 × 92` (`y = 14`), `rx = 3`.
-* **Compact change plates (`5`, `2.5`, `1.25 kg`):** `24 × 56` (`y = 32`), `rx = 2.5`.
+* **Compact change plates (`5`, `2.5`, `1.25`, `0.5 kg`):** `24 × 56` (`y = 32`), `rx = 2.5`.
 * **Spacing:** First plate sits `1` unit right of the flange; adjacent plates sit with a `1.5`-unit gap.
 
 ### 8.4. Surface shading, strokes & depth
@@ -318,8 +394,9 @@ Plate fill colors encode **weight identity** across both themes. Strokes are con
 | `5 kg` | White | `#F4F6F8` | `#12161A` | `#94A3B8` / `#CBD5E1` | `13.5px` |
 | `2.5 kg` | Charcoal | `#334155` | `#F8FAFC` | `#1E293B` / `#94A3B8` | `10.5px` |
 | `1.25 kg` | Silver | `#CBD5E1` | `#12161A` | `#64748B` / `#94A3B8` | `9px` |
+| `0.5 kg` | Teal | `#0F766E` | `#FFFFFF` | `#115E59` / `#5EEAD4` | `9px` |
 
-* **Plate labels:** `Figtree`, Bold (`700`), `font-variant-numeric: tabular-nums`, centered horizontally per plate and vertically at `y = 60`. Smaller font sizes keep `2.5` and `1.25` comfortably padded inside the `24`-unit plate width.
+* **Plate labels:** `Figtree`, Bold (`700`), `font-variant-numeric: tabular-nums`, centered horizontally per plate and vertically at `y = 60`. Smaller font sizes keep `2.5`, `1.25`, and `0.5` comfortably padded inside the `24`-unit plate width. The `0.5 kg` plate uses the compact tier (`24 × 56`, `rx = 2.5`) and renders as a teal plate.
 
 ### 8.6. Delta loading states & directional arrow (decoupled from plate fills)
 Never overwrite a plate's identity fill color, wrap plates in thick overlapping green boxes, or draw thick underlines beneath plates. Keep every plate's `1px` hue-matched stroke from §8.5.
@@ -336,6 +413,6 @@ Never overwrite a plate's identity fill color, wrap plates in thick overlapping 
   * **Exact relative coordinates** (where `x_outer` is the right edge of the outermost plate; for removals where a plate shifts right, anchor relative to the shifted outer edge if needed so it never collides):
     * Inward (`←`): shaft `M {x_outer + 17} 40 H {x_outer + 3}`, head `M {x_outer + 8.5} 34.5 L {x_outer + 3} 40 L {x_outer + 8.5} 45.5`.
     * Outward (`→`): shaft `M {x_outer + 3} 40 H {x_outer + 17}`, head `M {x_outer + 11.5} 34.5 L {x_outer + 17} 40 L {x_outer + 11.5} 45.5`.
-  * **Layer order & width:** Render in the top overlay layer alongside/after plates; adds `0` horizontal width to the `293`-unit capacity check (§8.1).
+  * **Layer order & width:** Render in the top overlay layer alongside/after plates; adds `0` horizontal width to the `318.5`-unit capacity check (§8.1).
 * **Delta label (no duplication):** Use a true minus sign (`−`, U+2212), never an ASCII hyphen, in all removal pills, badges, and text. Display **one** `− {weight} kg per side` pill for removals or one `+ {weight} kg per side` pill for additions beneath the bar; on a swap, show the red removal pill before the emerald addition pill in physical execution order. Only show a separate quiet text line beneath the pill when it adds new information: for one removed plate, omit `Slide off {w} kg` (the pill already states it) and show only `Keep the {kept} kg on the bar` when kept plates remain, otherwise hide the line; for two or more removed plates, show `Slide off {w1} kg, then {w2} kg (outermost first)` in LIFO outer-to-inner order, appending ` · keep the {kept} kg on the bar` only when kept plates remain; for pure additions, hide when no plates are kept, otherwise show `Keep the {kept} kg on the bar`—never repeat the pill string verbatim. On the Pre-Work Set Breather, suppress this quiet helper line entirely (§5.5).
 * **Empty unchanged bar (`0 → 0` or launch):** Hide the arrow, pill, and subline entirely (§5.3).
