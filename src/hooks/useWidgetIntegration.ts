@@ -21,6 +21,7 @@ export function applyWidgetDeepLink(
   const state = useSessionStore.getState();
   if (
     state.phase === 'active' ||
+    state.phase === 'breather' ||
     state.phase === 'rest' ||
     state.phase === 'stationShift'
   ) {
