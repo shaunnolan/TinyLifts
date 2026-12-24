@@ -182,12 +182,16 @@ describe('Active set card polish', () => {
     }
 
     const preview = within(screen.getByTestId('breather-delta-preview'));
-    expect(
-      flattenedStyle(preview.getByTestId('plate-change-remove'))
-    ).toMatchObject({
+    const clearBar = preview.getByTestId('plate-change-clear-bar');
+    expect(clearBar).toHaveTextContent(PLATE_CHANGE_COPY.clearBar);
+    expect(flattenedStyle(clearBar)).toMatchObject({
       backgroundColor: PLATE_CHANGE_COLORS.dark.removeStrip,
       borderWidth: 0,
     });
+    expect(
+      preview.getByTestId('plate-change-each-side')
+    ).toHaveTextContent(PLATE_CHANGE_COPY.eachSide);
+    expect(preview.queryByTestId('plate-change-remove')).toBeNull();
     expect(
       flattenedStyle(preview.getByTestId('plate-change-add'))
     ).toMatchObject({
@@ -196,12 +200,7 @@ describe('Active set card polish', () => {
     });
     expect(
       preview.getAllByTestId(/^plate-change-remove-token-/)
-    ).toHaveLength(4);
-    expect(
-      within(preview.getByTestId('plate-change-remove-token-0')).getByText(
-        formatWeightKg(5)
-      )
-    ).toBeTruthy();
+    ).toHaveLength(0);
     expect(
       within(preview.getByTestId('plate-change-add-token-0')).getByText(
         formatWeightKg(25)

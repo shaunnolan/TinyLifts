@@ -32,6 +32,8 @@ import { buildNextUp, DEFAULT_EFFORT_LEVEL } from '../ledger/ledgerMath';
 import {
   CompletedSetRecord,
   expandPlanSets,
+  generateSessionPlan,
+  generateWarmupRamp,
   getCurrentPlannedSet,
   LIFT_NAMES,
 } from '../program/programEngine';
@@ -148,6 +150,7 @@ function currentSessionPlan() {
     workoutId: state.workoutId,
     battery: state.battery,
     equipmentConfig: state.equipmentConfig,
+    liftWeights: state.liftWeights,
   });
 }
 
@@ -234,6 +237,57 @@ describe('Bar weight and plate profile flow', () => {
       }
     }
   );
+
+  it('generates 7 kg bar warm-ups for Lift 2 and Lift 3 from their working weights', () => {
+    const equipmentConfig = applyEquipment({
+      environment: 'commercial',
+      barWeightKg: 7,
+      barWeightPreset: 'custom',
+      customBarWeightKg: 7,
+    });
+    const liftWeights = {
+      squat: 70,
+      'bench-press': 50,
+      'barbell-row': 40,
+    };
+    const plan = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'full',
+      {
+        barWeightKg: equipmentConfig.barWeightKg,
+        availablePlatesKg: equipmentConfig.availablePlatesKg,
+        platePairLimits: equipmentConfig.platePairLimits,
+        maxLoadKg: equipmentConfig.maxLoadKg,
+      },
+      liftWeights
+    );
+    const sets = expandPlanSets(plan, liftWeights);
+    for (const liftId of ['squat', 'bench-press', 'barbell-row'] as const) {
+      const warmups = sets.filter(
+        (set) => set.liftId === liftId && set.role === 'warmup'
+      );
+      const expectedRamp = generateWarmupRamp(liftWeights[liftId], {
+        barWeightKg: equipmentConfig.barWeightKg,
+        availablePlatesKg: equipmentConfig.availablePlatesKg,
+        platePairLimits: equipmentConfig.platePairLimits,
+      });
+      expect(warmups.length).toBeGreaterThan(0);
+      expect(warmups.map((set) => set.weightKg)).toEqual(
+        expectedRamp.map((step) => step.weightKg)
+      );
+      expect(
+        warmups.every(
+          (set) =>
+            set.weightKg >= equipmentConfig.barWeightKg &&
+            set.weightKg < liftWeights[liftId]
+        )
+      ).toBe(true);
+      expect(
+        warmups.every((set) => set.totalInRole === warmups.length)
+      ).toBe(true);
+    }
+  });
 
   it('shows the 7 kg bar on Launch and Active, loads 7 kg bar plates, and banks a 7 kg next-up bookmark', async () => {
     resetStore({ battery: 'low' });
