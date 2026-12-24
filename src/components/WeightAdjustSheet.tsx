@@ -194,6 +194,31 @@ function SheetShell({
     }
   }, []);
 
+  // Web keyboard dismissal; native Escape/hardware back flows through Modal's
+  // onRequestClose prop above.
+  useEffect(() => {
+    const globalTarget = globalThis as unknown as {
+      addEventListener?: (
+        type: string,
+        listener: (event: { key?: string; keyCode?: number }) => void
+      ) => void;
+      removeEventListener?: (
+        type: string,
+        listener: (event: { key?: string; keyCode?: number }) => void
+      ) => void;
+    };
+    if (typeof globalTarget.addEventListener !== 'function') {
+      return;
+    }
+    const handleKeyDown = (event: { key?: string; keyCode?: number }) => {
+      if (event.key === 'Escape' || event.keyCode === 27) {
+        onRequestClose();
+      }
+    };
+    globalTarget.addEventListener('keydown', handleKeyDown);
+    return () => globalTarget.removeEventListener?.('keydown', handleKeyDown);
+  }, [onRequestClose]);
+
   return (
     <Modal
       testID="weight-adjust-modal"
@@ -330,6 +355,7 @@ function StepButton({
           height: dimension,
           minWidth: dimension,
           minHeight: dimension,
+          borderRadius: size === 'hero' ? 14 : 12,
           backgroundColor: palette.stepperFill,
           borderWidth: 0,
           opacity: disabled ? 0.35 : pressed ? 0.85 : 1,
@@ -817,7 +843,6 @@ const styles = StyleSheet.create({
   stepButton: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 9999,
   },
   stepGlyph: {
     fontFamily: fontFamilies.bold,
