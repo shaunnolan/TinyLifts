@@ -4,22 +4,26 @@ import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import { ACTIVE_SET_COPY, FIRST_SET_LABELS } from '../copy/activeSetCopy';
-import { CHECKMARK } from '../copy/launchCopy';
 import {
   BATTERY_SEGMENT_COUNT,
   formatActiveSetPill,
   formatBatteryOptionAccessibilityLabel,
   formatFirstSetCardTitle,
   formatRepsWeight,
+  formatRunwayPillLabel,
 } from '../copy/format';
+import { CHECKMARK, LAUNCH_POLICY } from '../copy/launchCopy';
+import { formatCarryoverSummary } from '../ledger/ledgerMath';
+import type { BankedSessionLog } from '../ledger/ledgerMath';
 import {
   BATTERY_META,
   BATTERY_ORDER,
   LIFT_NAMES,
 } from '../program/programEngine';
-import { useSessionStore } from '../store/sessionStore';
+import { runwaySteps, useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
-import { fontFamilies, lightPalette, typography } from '../theme/tokens';
+import { darkPalette, fontFamilies, lightPalette } from '../theme/tokens';
+import type { ColorPalette } from '../theme/tokens';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -36,6 +40,94 @@ async function renderScreen(theme: 'light' | 'dark' = 'light') {
   );
 }
 
+const removedHomepageCopyPattern = new RegExp(
+  LAUNCH_POLICY.removedHomepageCopy.join('|'),
+  'i'
+);
+
+const helperBoxStyleKeys = [
+  'backgroundColor',
+  'borderColor',
+  'borderWidth',
+  'borderRadius',
+  'borderStyle',
+  'padding',
+  'paddingHorizontal',
+  'paddingVertical',
+  'minHeight',
+] as const;
+
+function flattenedStyle(node: { props: Record<string, any> }) {
+  return StyleSheet.flatten(node.props.style as never) as Record<
+    string,
+    unknown
+  >;
+}
+
+function expectPlainHelperLine(
+  node: { props: Record<string, any> },
+  palette: ColorPalette
+) {
+  const style = flattenedStyle(node);
+  expect(style).toMatchObject({
+    color: palette.inkSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: fontFamilies.medium,
+    textAlign: 'left',
+  });
+  for (const key of helperBoxStyleKeys) {
+    expect(style[key]).toBeUndefined();
+  }
+}
+
+function collectText(node: unknown, texts: string[] = []): string[] {
+  if (typeof node === 'string') {
+    texts.push(node);
+    return texts;
+  }
+  if (Array.isArray(node)) {
+    node.forEach((child) => collectText(child, texts));
+    return texts;
+  }
+  if (!node || typeof node !== 'object') {
+    return texts;
+  }
+  const children = (node as { children?: unknown }).children;
+  if (Array.isArray(children)) {
+    children.forEach((child) => collectText(child, texts));
+  }
+  return texts;
+}
+
+function makeBankedSession(
+  overrides: Partial<BankedSessionLog> = {}
+): BankedSessionLog {
+  return {
+    id: 'prior-session',
+    programId: 'stronglifts-5x5',
+    workoutId: 'A',
+    battery: 'full',
+    completedSets: [
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 1,
+        reps: 5,
+        targetWeightKg: 20,
+      },
+    ],
+    addedKg: 100,
+    effort: 'solid',
+    note: 'Felt steady',
+    safeBonus: false,
+    nextUpWorkoutId: 'B',
+    nextUpLabel: 'Next: Workout B',
+    bankedAt: '2026-01-01T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
 function resetStore(overrides: Record<string, unknown> = {}) {
   useSessionStore.setState({
     phase: 'launch',
@@ -47,6 +139,8 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     completedSets: [],
     restEndsAt: null,
     restCuePlayed: false,
+    lastSession: null,
+    sessionHistory: [],
     ...overrides,
   });
 }
@@ -54,7 +148,7 @@ function resetStore(overrides: Record<string, unknown> = {}) {
 describe('Battery Level triage', () => {
   beforeEach(() => resetStore());
 
-  it('renders the 3-column selector, selected state, detail strip, and first-set card on Launch', async () => {
+  it('renders the 3-column selector, selected state, plain helper line, and first-set card on Launch', async () => {
     const { getByTestId, getByText, queryByTestId } = await renderScreen();
 
     const low = getByTestId('battery-option-low');
@@ -90,9 +184,12 @@ describe('Battery Level triage', () => {
         within(getByTestId(`battery-option-${level}`)).queryByText(CHECKMARK)
       ).toBeNull();
     }
-    expect(
-      within(getByTestId('battery-detail-strip')).queryByText(CHECKMARK)
-    ).toBeNull();
+    const detail = getByTestId('battery-detail-strip');
+    expect(detail).toHaveTextContent(BATTERY_META.full.detail);
+    expect(detail).not.toHaveTextContent(CHECKMARK);
+    expect(detail.props.accessibilityRole).toBeUndefined();
+    expect(detail.props.onPress).toBeUndefined();
+    expectPlainHelperLine(detail, lightPalette);
 
     const fullStyle = StyleSheet.flatten(full.props.style) as Record<
       string,
@@ -112,7 +209,6 @@ describe('Battery Level triage', () => {
       fontFamily: fontFamilies.bold,
     });
 
-    expect(getByTestId('battery-detail-strip')).toBeTruthy();
     expect(getByText(BATTERY_META.full.detail)).toBeTruthy();
 
     // First-set card stays present alongside the battery selector.
@@ -128,8 +224,9 @@ describe('Battery Level triage', () => {
     );
   });
 
-  it('updates selected state and active detail strip when choosing another battery level', async () => {
-    const { getByTestId, getByText, queryByTestId } = await renderScreen();
+  it('updates selected state and the battery helper line when choosing another battery level', async () => {
+    const { getByTestId, getByText, queryByTestId, queryByText } =
+      await renderScreen();
 
     await fireEvent.press(getByTestId('battery-option-low'));
 
@@ -144,13 +241,21 @@ describe('Battery Level triage', () => {
     expect(
       within(getByTestId('battery-option-low')).queryByText(CHECKMARK)
     ).toBeNull();
-    expect(
-      within(getByTestId('battery-detail-strip')).queryByText(CHECKMARK)
-    ).toBeNull();
+    expect(getByTestId('battery-detail-strip')).toHaveTextContent(
+      BATTERY_META.low.detail
+    );
+    expect(getByTestId('battery-detail-strip')).not.toHaveTextContent(
+      CHECKMARK
+    );
+    expect(queryByText(BATTERY_META.full.detail)).toBeNull();
     expect(getByText(BATTERY_META.low.detail)).toBeTruthy();
     expect(useSessionStore.getState().battery).toBe('low');
 
     await fireEvent.press(getByTestId('battery-option-half'));
+    expect(getByTestId('battery-detail-strip')).toHaveTextContent(
+      BATTERY_META.half.detail
+    );
+    expect(queryByText(BATTERY_META.low.detail)).toBeNull();
     expect(getByText(BATTERY_META.half.detail)).toBeTruthy();
     expect(queryByTestId('battery-check-half')).toBeNull();
     expect(
@@ -158,6 +263,25 @@ describe('Battery Level triage', () => {
     ).toBeNull();
     expect(useSessionStore.getState().battery).toBe('half');
   });
+
+  it.each(['light', 'dark'] as const)(
+    'renders the battery helper line directly on the %s canvas with muted 13px text and no box',
+    async (theme) => {
+      const palette = theme === 'light' ? lightPalette : darkPalette;
+      const { getByTestId } = await renderScreen(theme);
+
+      for (const level of BATTERY_ORDER) {
+        await fireEvent.press(getByTestId(`battery-option-${level}`));
+
+        const detail = getByTestId('battery-detail-strip');
+        expect(detail).toHaveTextContent(BATTERY_META[level].detail);
+        expect(detail).not.toHaveTextContent(CHECKMARK);
+        expect(detail.props.accessibilityRole).toBeUndefined();
+        expect(detail.props.onPress).toBeUndefined();
+        expectPlainHelperLine(detail, palette);
+      }
+    }
+  );
 
   it('keeps battery detail copy compact, single-line, and parallel across all three levels', () => {
     const details = BATTERY_ORDER.map((level) => BATTERY_META[level].detail);
@@ -180,19 +304,53 @@ describe('Battery Level triage', () => {
     expect(BATTERY_META.full.detail).toMatch(/full program/i);
   });
 
-  it('keeps the detail strip at a stable one-line height for every level', async () => {
+  it('keeps the battery helper line on consistent 13px/18px typography without a fixed-height box for every level', async () => {
     const { getByTestId, getByText } = await renderScreen();
-    const expectedMinHeight = typography['body-sm'].lineHeight + 20;
+    const styles: Record<string, unknown>[] = [];
 
     for (const level of BATTERY_ORDER) {
       await fireEvent.press(getByTestId(`battery-option-${level}`));
 
       expect(getByText(BATTERY_META[level].detail)).toBeTruthy();
-      const strip = getByTestId('battery-detail-strip');
-      expect(StyleSheet.flatten(strip.props.style).minHeight).toBe(
-        expectedMinHeight
-      );
+      const detail = getByTestId('battery-detail-strip');
+      expectPlainHelperLine(detail, lightPalette);
+      styles.push(flattenedStyle(detail));
     }
+
+    styles.forEach((style) => expect(style).toEqual(styles[0]));
+  });
+
+  it('flows directly from the greeting into Quick prep with no last-session carryover card on Launch', async () => {
+    const priorSession = makeBankedSession();
+    resetStore({
+      lastSession: priorSession,
+      sessionHistory: [priorSession],
+    });
+    const { getByTestId, queryByTestId, queryByText, toJSON } =
+      await renderScreen();
+
+    expect(getByTestId('launch-screen')).toBeTruthy();
+    expect(queryByTestId('last-session-carryover')).toBeNull();
+    expect(queryByText(removedHomepageCopyPattern)).toBeNull();
+    expect(
+      queryByText(formatCarryoverSummary('solid', 'Felt steady'))
+    ).toBeNull();
+
+    const renderedTexts = collectText(toJSON());
+    const greetingIndex = renderedTexts.indexOf(ACTIVE_SET_COPY.launchSubtitle);
+    const runwayIndex = renderedTexts.indexOf(
+      formatRunwayPillLabel(0, runwaySteps.length)
+    );
+    expect(greetingIndex).toBeGreaterThanOrEqual(0);
+    expect(runwayIndex).toBe(greetingIndex + 1);
+
+    // Seeded history and last-session metadata remain in state for Screen 5.
+    expect(useSessionStore.getState().lastSession).toMatchObject({
+      effort: 'solid',
+      note: 'Felt steady',
+      bankedAt: priorSession.bankedAt,
+    });
+    expect(useSessionStore.getState().sessionHistory).toHaveLength(1);
   });
 
   it('keeps the Active Set screen free of energy check-ins and ignores mid-session battery changes', async () => {
