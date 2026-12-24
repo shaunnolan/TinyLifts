@@ -5,6 +5,7 @@ import EmptyBarSmokeScreen from '../../app/index';
 import {
   formatActiveSetPill,
   formatEmptyBarCardTitle,
+  formatOptionalEmptyBarPrimerCue,
   formatProgramWorkoutPill,
   formatRepsWeight,
   formatSetTargetLine,
@@ -48,7 +49,7 @@ describe('Empty Bar smoke path', () => {
     });
   });
 
-  it('starts the empty bar warm-up and banks right after the first set', async () => {
+  it('starts the warm-up ramp and banks right after the first set', async () => {
     const { getByTestId, getByText, queryByText } =
       await renderWithProviders('light');
 
@@ -60,10 +61,13 @@ describe('Empty Bar smoke path', () => {
     await fireEvent.press(getByTestId('start-empty-bar-button'));
 
     expect(getByTestId('active-set-screen')).toBeTruthy();
-    expect(getByText(formatRepsWeight(5, 20))).toBeTruthy();
-    expect(getByText(formatSetTargetLine(5, true))).toBeTruthy();
+    expect(getByText(formatRepsWeight(5, 30))).toBeTruthy();
+    expect(getByText(formatSetTargetLine(5))).toBeTruthy();
+    expect(getByTestId('empty-bar-primer-cue')).toHaveTextContent(
+      formatOptionalEmptyBarPrimerCue(20)
+    );
     expect(queryByText(/Empty bar \(0 plates\)/)).toBeNull();
-    expect(queryByText('Empty bar warm-up • Target: 5 clean reps')).toBeNull();
+    expect(queryByText(/^Empty bar • Target:/)).toBeNull();
     expect(
       getByText(
         formatActiveSetPill(LIFT_NAMES.squat, {
@@ -77,7 +81,7 @@ describe('Empty Bar smoke path', () => {
     await fireEvent.press(getByTestId('done-reps-button'));
 
     // Intermediate warm-ups advance straight to the next warm-up set.
-    // The Empty Bar contract still allows banking immediately after Set 1.
+    // Banking immediately after Set 1 remains available.
     expect(
       getByText(
         formatActiveSetPill(LIFT_NAMES.squat, {

@@ -183,7 +183,7 @@ describe('Bar weight and plate profile flow', () => {
   });
 
   it.each(['commercial', 'home'] as const)(
-    'starts the 7 kg bar warm-up progression at 7 with every set below the work weight in %s mode',
+    'uses the 7 kg bar warm-up ramp with every set below the work weight in %s mode',
     (environment) => {
       const equipmentConfig = applyEquipment({
         environment,
@@ -204,8 +204,7 @@ describe('Bar weight and plate profile flow', () => {
       const warmups = sets.filter((set) => set.role === 'warmup');
       const workSets = sets.filter((set) => set.role === 'work');
 
-      expect(warmups.length).toBeGreaterThan(0);
-      expect(warmups[0].weightKg).toBe(7);
+      expect(warmups.map((set) => set.weightKg)).toEqual([27, 37, 47, 62]);
       expect(warmups.every((set) => set.weightKg < 70)).toBe(true);
       expect(warmups.map((set) => set.weightKg)).toEqual(
         [...warmups.map((set) => set.weightKg)].sort((a, b) => a - b)
@@ -253,7 +252,7 @@ describe('Bar weight and plate profile flow', () => {
     const warmups = sets.filter((set) => set.role === 'warmup');
     const workSet = sets.find((set) => set.role === 'work');
     expect(workSet).toBeDefined();
-    expect(warmups[0].weightKg).toBe(7);
+    expect(warmups.map((set) => set.weightKg)).toEqual([27, 37, 47, 62]);
     expect(warmups.every((set) => set.weightKg < workSet!.weightKg)).toBe(
       true
     );
@@ -287,43 +286,32 @@ describe('Bar weight and plate profile flow', () => {
       expect(
         getByText(formatRepsWeight(warmup.reps, expectedWeightKg))
       ).toBeTruthy();
-
-      if (index === 0) {
-        expect(expectedWeightKg).toBe(7);
+      expect(getByText(formatSetTargetLine(warmup.reps))).toBeTruthy();
+      const loaded = useSessionStore.getState().loadedPlatesPerSideKg;
+      const expectedPlatePlan = solvePlateLoading({
+        targetWeightKg: expectedWeightKg,
+        barWeightKg: 7,
+        availablePlatesKg: equipmentConfig.availablePlatesKg,
+        platePairLimits: equipmentConfig.platePairLimits,
+        currentPlatesPerSideKg: loaded,
+        mode: 'warmup',
+      });
+      const sleeve = within(getByTestId('active-barbell-sleeve'));
+      expectedPlatePlan.targetPlatesPerSideKg.forEach((plateKg, plateIndex) => {
+        const kind =
+          plateIndex < expectedPlatePlan.sharedPrefix.length
+            ? 'keep'
+            : 'add';
         expect(
-          getByText(formatSetTargetLine(warmup.reps, true))
-        ).toBeTruthy();
-        expect(
-          getByTestId('barbell-svg').props.accessibilityLabel
-        ).toBe(formatEmptyBarSleeveAccessibilityLabel(7));
-        expect(queryByTestId('active-barbell-sleeve')).toBeNull();
-      } else {
-        const loaded = useSessionStore.getState().loadedPlatesPerSideKg;
-        const expectedPlatePlan = solvePlateLoading({
-          targetWeightKg: expectedWeightKg,
-          barWeightKg: 7,
-          availablePlatesKg: equipmentConfig.availablePlatesKg,
-          platePairLimits: equipmentConfig.platePairLimits,
-          currentPlatesPerSideKg: loaded,
-          mode: 'warmup',
-        });
-        const sleeve = within(getByTestId('active-barbell-sleeve'));
-        expectedPlatePlan.targetPlatesPerSideKg.forEach((plateKg, plateIndex) => {
-          const kind =
-            plateIndex < expectedPlatePlan.sharedPrefix.length
-              ? 'keep'
-              : 'add';
-          expect(
-            textContent(
-              sleeve.getByTestId(`plate-label-${kind}-${plateIndex}`)
-            )
-          ).toBe(formatWeightKg(plateKg));
-        });
-        if (expectedPlatePlan.addPerSideKg > 0) {
-          expect(sleeve.getByTestId('delta-badge-add')).toHaveTextContent(
-            formatAddPerSide(expectedPlatePlan.addPerSideKg)
-          );
-        }
+          textContent(
+            sleeve.getByTestId(`plate-label-${kind}-${plateIndex}`)
+          )
+        ).toBe(formatWeightKg(plateKg));
+      });
+      if (expectedPlatePlan.addPerSideKg > 0) {
+        expect(sleeve.getByTestId('delta-badge-add')).toHaveTextContent(
+          formatAddPerSide(expectedPlatePlan.addPerSideKg)
+        );
       }
 
       await fireEvent.press(getByTestId('done-reps-button'));

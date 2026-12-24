@@ -405,7 +405,7 @@ describe('Neutral missed-rep logging flow', () => {
       HERO_SUMMARY_COPY.warmupSetSingular
     );
     expect(getByTestId('hero-volume-delta')).toHaveTextContent(
-      formatVolumeDeltaKg(850)
+      formatVolumeDeltaKg(900)
     );
     expect(getByTestId('today-volume-label')).toHaveTextContent(
       SESSION_COMPLETE_COPY.volumeTodayWithWarmups
@@ -421,7 +421,7 @@ describe('Neutral missed-rep logging flow', () => {
     );
     expect(useSessionStore.getState().liftWeights.squat).toBeUndefined();
     expect(useSessionStore.getState().lastSession?.completedSets).toMatchObject([
-      { role: 'warmup', ordinal: 1, reps: 5, targetReps: 5, targetWeightKg: 20 },
+      { role: 'warmup', ordinal: 1, reps: 5, targetReps: 5, targetWeightKg: 30 },
       { role: 'warmup', ordinal: 2, reps: 5, targetReps: 5, targetWeightKg: 40 },
       { role: 'warmup', ordinal: 3, reps: 3, targetReps: 3, targetWeightKg: 50 },
       { role: 'warmup', ordinal: 4, reps: 2, targetReps: 2, targetWeightKg: 60 },

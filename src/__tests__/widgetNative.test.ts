@@ -43,13 +43,18 @@ describe('Widget sync bridge', () => {
       })
     );
 
-    // Starting the same warm-up keeps the widget label unchanged.
+    // Starting the session advances the widget to the first warm-up set.
     useSessionStore.getState().startEmptyBar();
-    expect(mockedSync).toHaveBeenCalledTimes(1);
-
-    // Completing the empty-bar set advances to the next ramp-up set.
-    useSessionStore.getState().completeCurrentSet();
     expect(mockedSync).toHaveBeenCalledTimes(2);
+    expect(mockedSync).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        nextLabel: formatWidgetNextAction('Squat', 5, 30, false),
+      })
+    );
+
+    // Completing the first warm-up advances to the next ramp-up set.
+    useSessionStore.getState().completeCurrentSet();
+    expect(mockedSync).toHaveBeenCalledTimes(3);
     expect(mockedSync).toHaveBeenLastCalledWith(
       expect.objectContaining({
         nextLabel: formatWidgetNextAction('Squat', 5, 40, false),

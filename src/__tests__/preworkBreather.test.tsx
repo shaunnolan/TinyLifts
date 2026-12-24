@@ -230,7 +230,7 @@ describe('Pre-work set breather', () => {
       resetStore({
         phase: 'breather',
         completedSets: completedLowSquatWarmups(),
-        loadedPlatesPerSideKg: [10, 5, 5],
+        loadedPlatesPerSideKg: [5, 5, 5, 5],
         breatherEndsAt: baseTime + BREATHER_DURATION_MS,
       });
 
@@ -313,7 +313,7 @@ describe('Pre-work set breather', () => {
 
     expect(useSessionStore.getState().phase).toBe('breather');
     expect(useSessionStore.getState().loadedPlatesPerSideKg).toEqual([
-      10, 5, 5,
+      5, 5, 5, 5,
     ]);
     expect(getByTestId('breather-screen')).toBeTruthy();
     expect(getByTestId('breather-countdown').props.children).toBe(
@@ -468,7 +468,7 @@ describe('Pre-work set breather', () => {
     resetStore({
       phase: 'breather',
       completedSets: completedLowSquatWarmups(),
-      loadedPlatesPerSideKg: [10, 5, 5],
+      loadedPlatesPerSideKg: [5, 5, 5, 5],
       breatherEndsAt: baseTime + BREATHER_DURATION_MS,
       lastSetFeedback: {
         liftId: 'squat',

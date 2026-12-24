@@ -1,83 +1,195 @@
+import { formatOptionalEmptyBarPrimerCue } from '../copy/format';
 import {
   expandPlanSets,
   generateSessionPlan,
   generateWarmupRamp,
   getCurrentPlannedSet,
+  shouldShowEmptyBarPrimerCue,
 } from '../program/programEngine';
 import { getSetTargetWeightKg } from '../program/liftWeights';
-import { solvePlateLoading } from '../solver/plateSolver';
+import {
+  findNearestLoadableWeightKg,
+  solvePlateLoading,
+} from '../solver/plateSolver';
 
 describe('Warm-up ramp scaling', () => {
-  it('builds a deterministic full ramp from the empty bar to the working weight', () => {
-    expect(generateWarmupRamp(70)).toEqual([
+  it('builds the scaled percentage ramp rounded on added plate weight', () => {
+    expect(generateWarmupRamp(20)).toEqual([]);
+    expect(generateWarmupRamp(30)).toEqual([
       { weightKg: 20, reps: 5 },
+      { weightKg: 25, reps: 2 },
+    ]);
+    expect(generateWarmupRamp(40)).toEqual([
+      { weightKg: 20, reps: 5 },
+      { weightKg: 30, reps: 3 },
+      { weightKg: 35, reps: 2 },
+    ]);
+    expect(generateWarmupRamp(60)).toEqual([
+      { weightKg: 25, reps: 5 },
+      { weightKg: 35, reps: 5 },
+      { weightKg: 40, reps: 3 },
+      { weightKg: 50, reps: 2 },
+    ]);
+    expect(generateWarmupRamp(70)).toEqual([
+      { weightKg: 30, reps: 5 },
       { weightKg: 40, reps: 5 },
       { weightKg: 50, reps: 3 },
       { weightKg: 60, reps: 2 },
     ]);
-    expect(generateWarmupRamp(60)).toEqual([
+    expect(generateWarmupRamp(100)).toEqual([
+      { weightKg: 40, reps: 5 },
+      { weightKg: 55, reps: 5 },
+      { weightKg: 70, reps: 3 },
+      { weightKg: 85, reps: 2 },
+    ]);
+    expect(generateWarmupRamp(70, { barWeightKg: 7 })).toEqual([
+      { weightKg: 27, reps: 5 },
+      { weightKg: 37, reps: 5 },
+      { weightKg: 47, reps: 3 },
+      { weightKg: 62, reps: 2 },
+    ]);
+  });
+
+  it('handles light lifts, below-bar targets, and decimal weights cleanly', () => {
+    expect(generateWarmupRamp(10, { barWeightKg: 20 })).toEqual([]);
+    expect(generateWarmupRamp(21)).toEqual([{ weightKg: 20, reps: 5 }]);
+    expect(generateWarmupRamp(25)).toEqual([{ weightKg: 20, reps: 5 }]);
+    expect(generateWarmupRamp(35)).toEqual([
+      { weightKg: 20, reps: 5 },
+      { weightKg: 25, reps: 3 },
+      { weightKg: 30, reps: 2 },
+    ]);
+    expect(generateWarmupRamp(62.5, { barWeightKg: 7.5 })).toEqual([
+      { weightKg: 27.5, reps: 5 },
+      { weightKg: 32.5, reps: 5 },
+      { weightKg: 42.5, reps: 3 },
+      { weightKg: 52.5, reps: 2 },
+    ]);
+  });
+
+  it('snaps to a capped home rack inventory without exceeding pair limits', () => {
+    const options = {
+      barWeightKg: 20,
+      availablePlatesKg: [20, 10],
+      platePairLimits: { 20: 1, 10: 1 },
+    };
+    const ramp = generateWarmupRamp(60, options);
+    expect(ramp).toEqual([
+      { weightKg: 20, reps: 5 },
+      { weightKg: 40, reps: 5 },
+    ]);
+
+    for (const step of ramp) {
+      const plan = solvePlateLoading({
+        targetWeightKg: step.weightKg,
+        barWeightKg: 20,
+        availablePlatesKg: options.availablePlatesKg,
+        platePairLimits: options.platePairLimits,
+        mode: 'workset',
+      });
+      expect(plan.achievedWeightKg).toBe(step.weightKg);
+      const counts: Record<number, number> = {};
+      for (const plate of plan.targetPlatesPerSideKg) {
+        counts[plate] = (counts[plate] ?? 0) + 1;
+      }
+      for (const [plate, count] of Object.entries(counts)) {
+        expect(count).toBeLessThanOrEqual(
+          options.platePairLimits[Number(plate) as 20 | 10]
+        );
+      }
+    }
+  });
+
+  it('snaps cleanly when 2.5 kg plates are unavailable', () => {
+    const options = {
+      barWeightKg: 20,
+      availablePlatesKg: [25, 20, 15, 10, 5],
+    };
+    const ramp = generateWarmupRamp(60, options);
+    expect(ramp).toEqual([
       { weightKg: 20, reps: 5 },
       { weightKg: 30, reps: 5 },
       { weightKg: 40, reps: 3 },
       { weightKg: 50, reps: 2 },
     ]);
-    expect(generateWarmupRamp(80)).toEqual([
-      { weightKg: 20, reps: 5 },
-      { weightKg: 40, reps: 5 },
-      { weightKg: 60, reps: 3 },
-      { weightKg: 70, reps: 2 },
-    ]);
-    expect(generateWarmupRamp(100)).toEqual([
-      { weightKg: 20, reps: 5 },
-      { weightKg: 50, reps: 5 },
-      { weightKg: 70, reps: 3 },
-      { weightKg: 90, reps: 2 },
-    ]);
-    expect(generateWarmupRamp(20)).toEqual([]);
-  });
-
-  it('prefers plate-friendly warm-up steps without change-plate churn', () => {
-    expect(generateWarmupRamp(70).map((step) => step.weightKg)).toEqual([
-      20, 40, 50, 60,
-    ]);
-    expect(generateWarmupRamp(40).map((step) => step.weightKg)).toEqual([
-      20, 25, 30, 35,
-    ]);
-    expect(generateWarmupRamp(45).map((step) => step.weightKg)).toEqual([
-      20, 25, 30, 40,
-    ]);
-  });
-
-  it('gracefully reduces warm-up sets when the working weight is close to the bar', () => {
-    expect(generateWarmupRamp(20)).toEqual([]);
-    expect(generateWarmupRamp(21)).toEqual([{ weightKg: 20, reps: 5 }]);
-    expect(generateWarmupRamp(25)).toEqual([
-      { weightKg: 20, reps: 5 },
-      { weightKg: 22.5, reps: 2 },
-    ]);
-    expect(generateWarmupRamp(27.5)).toEqual([
-      { weightKg: 20, reps: 5 },
-      { weightKg: 22.5, reps: 2 },
-      { weightKg: 25, reps: 2 },
-    ]);
-    expect(generateWarmupRamp(30)).toEqual([
-      { weightKg: 20, reps: 5 },
-      { weightKg: 22.5, reps: 3 },
-      { weightKg: 25, reps: 2 },
-      { weightKg: 27.5, reps: 2 },
-    ]);
-  });
-
-  it('defaults to four strictly increasing warm-up sets whenever three lighter loads fit', () => {
-    for (const workingWeightKg of [35, 40, 45, 60, 70, 80, 100, 120]) {
-      const ramp = generateWarmupRamp(workingWeightKg);
-      expect(ramp).toHaveLength(4);
-      expect(ramp[0].weightKg).toBe(20);
-      for (let index = 1; index < ramp.length; index += 1) {
-        expect(ramp[index].weightKg).toBeGreaterThan(ramp[index - 1].weightKg);
-      }
-      expect(ramp[ramp.length - 1].weightKg).toBeLessThan(workingWeightKg);
+    for (const step of ramp) {
+      const plan = solvePlateLoading({
+        targetWeightKg: step.weightKg,
+        barWeightKg: options.barWeightKg,
+        availablePlatesKg: options.availablePlatesKg,
+        mode: 'workset',
+      });
+      expect(plan.achievedWeightKg).toBe(step.weightKg);
     }
+  });
+
+  it('prefers non-fractional plates before falling back to micro-plates', () => {
+    const preferred = generateWarmupRamp(100, {
+      barWeightKg: 20,
+      availablePlatesKg: [25, 10, 1.25],
+    });
+    expect(preferred).toEqual([
+      { weightKg: 40, reps: 5 },
+      { weightKg: 60, reps: 5 },
+      { weightKg: 70, reps: 3 },
+      { weightKg: 80, reps: 2 },
+    ]);
+
+    const microOnly = generateWarmupRamp(70, {
+      barWeightKg: 20,
+      availablePlatesKg: [1.25, 0.5],
+    });
+    expect(microOnly).toEqual([
+      { weightKg: 30, reps: 5 },
+      { weightKg: 40, reps: 5 },
+      { weightKg: 50, reps: 3 },
+      { weightKg: 60, reps: 2 },
+    ]);
+
+    const microLimited = generateWarmupRamp(70, {
+      barWeightKg: 20,
+      availablePlatesKg: [1.25, 0.5],
+      platePairLimits: { 1.25: 1, 0.5: 1 },
+    });
+    expect(microLimited).toEqual([{ weightKg: 23.5, reps: 5 }]);
+  });
+
+  it('falls back to the bar when no plate fits below the working weight', () => {
+    expect(
+      generateWarmupRamp(65, {
+        barWeightKg: 20,
+        availablePlatesKg: [25],
+        platePairLimits: { 25: 1 },
+      })
+    ).toEqual([{ weightKg: 20, reps: 5 }]);
+  });
+
+  it('finds the nearest loadable weight within the bounded range with downward ties', () => {
+    expect(
+      findNearestLoadableWeightKg({
+        targetWeightKg: 60,
+        barWeightKg: 20,
+        availablePlatesKg: [25, 10],
+        platePairLimits: { 25: 1, 10: 1 },
+        belowWeightKg: 68,
+      })
+    ).toBe(40);
+    expect(
+      findNearestLoadableWeightKg({
+        targetWeightKg: 60,
+        barWeightKg: 20,
+        availablePlatesKg: [25, 10],
+        platePairLimits: { 25: 1, 10: 1 },
+      })
+    ).toBe(70);
+    expect(
+      findNearestLoadableWeightKg({
+        targetWeightKg: 30,
+        barWeightKg: 20,
+        availablePlatesKg: [10],
+        belowWeightKg: 60,
+      })
+    ).toBe(20);
   });
 
   it('keeps the exact same primary-lift warm-up ramp across Low, Half, and Full Battery', () => {
@@ -119,7 +231,7 @@ describe('Warm-up ramp scaling', () => {
     expect(lowWarmups.map((set) => [set.weightKg, set.reps])).toEqual(
       fullWarmups.map((set) => [set.weightKg, set.reps])
     );
-    expect(lowWarmups.map((set) => set.weightKg)).toEqual([20, 50, 70, 90]);
+    expect(lowWarmups.map((set) => set.weightKg)).toEqual([40, 55, 70, 85]);
   });
 
   it('resolves each warm-up set target weight from its ordinal without battery input', () => {
@@ -155,19 +267,19 @@ describe('Warm-up ramp scaling', () => {
     };
 
     expect(sequence(60)).toEqual({
-      warmupStacks: [[], [5], [10], [15]],
+      warmupStacks: [[2.5], [2.5, 5], [10], [15]],
       workStack: [20],
     });
     expect(sequence(70)).toEqual({
-      warmupStacks: [[], [10], [15], [20]],
+      warmupStacks: [[5], [10], [15], [20]],
       workStack: [20, 5],
     });
     expect(sequence(80)).toEqual({
-      warmupStacks: [[], [10], [20], [20, 5]],
+      warmupStacks: [[5], [10, 2.5], [15, 2.5], [20, 5]],
       workStack: [20, 10],
     });
     expect(sequence(100)).toEqual({
-      warmupStacks: [[], [15], [15, 10], [20, 15]],
+      warmupStacks: [[10], [15, 2.5], [20, 5], [20, 10, 2.5]],
       workStack: [20, 20],
     });
   });
@@ -176,7 +288,7 @@ describe('Warm-up ramp scaling', () => {
     const plan = generateSessionPlan('stronglifts-5x5', 'A', 'low');
     const sets = expandPlanSets(plan);
     expect(sets.map((set) => [set.role, set.ordinal, set.reps, set.weightKg])).toEqual([
-      ['warmup', 1, 5, 20],
+      ['warmup', 1, 5, 30],
       ['warmup', 2, 5, 40],
       ['warmup', 3, 3, 50],
       ['warmup', 4, 2, 60],
@@ -199,5 +311,65 @@ describe('Warm-up ramp scaling', () => {
       });
     }
     expect(getCurrentPlannedSet(plan, completed)).toBeNull();
+  });
+
+  describe('optional empty-bar primer cue', () => {
+    it('shows only when warm-ups exist, start 10 kg above the bar, and are not deadlift', () => {
+      expect(
+        shouldShowEmptyBarPrimerCue({
+          liftId: 'squat',
+          liftName: 'Squat',
+          barWeightKg: 20,
+          warmups: generateWarmupRamp(70),
+        })
+      ).toBe(true);
+      expect(
+        shouldShowEmptyBarPrimerCue({
+          liftId: 'squat',
+          liftName: 'Squat',
+          barWeightKg: 20,
+          warmups: generateWarmupRamp(60),
+        })
+      ).toBe(false);
+      expect(
+        shouldShowEmptyBarPrimerCue({
+          liftId: 'squat',
+          liftName: 'Squat',
+          barWeightKg: 20,
+          warmups: generateWarmupRamp(20),
+        })
+      ).toBe(false);
+      expect(
+        shouldShowEmptyBarPrimerCue({
+          liftId: 'deadlift',
+          liftName: 'Deadlift',
+          barWeightKg: 20,
+          warmups: generateWarmupRamp(100),
+        })
+      ).toBe(false);
+      expect(
+        shouldShowEmptyBarPrimerCue({
+          liftId: 'squat',
+          liftName: 'dEaDlIfT',
+          barWeightKg: 20,
+          warmups: generateWarmupRamp(100),
+        })
+      ).toBe(false);
+      expect(
+        shouldShowEmptyBarPrimerCue({
+          liftId: 'squat',
+          liftName: 'Squat',
+          barWeightKg: 7,
+          warmups: generateWarmupRamp(70, { barWeightKg: 7 }),
+        })
+      ).toBe(true);
+    });
+
+    it('formats the uncounted primer cue with the configured bar weight', () => {
+      expect(formatOptionalEmptyBarPrimerCue(20)).toBe(
+        'Optional: 5–10 reps with the empty bar (20 kg).'
+      );
+      expect(formatOptionalEmptyBarPrimerCue(7)).toContain('(7 kg)');
+    });
   });
 });

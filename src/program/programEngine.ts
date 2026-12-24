@@ -17,8 +17,10 @@ export {
   buildWarmupRamp,
   generateWarmupRamp,
   generateWarmupSets,
+  shouldShowEmptyBarPrimerCue,
   WARMUP_EMPTY_BAR_REPS,
   WARMUP_RAMP_PERCENTAGES,
+  WARMUP_RAMP_REPS,
 } from './warmup';
 export type { WarmupRampSet } from './warmup';
 

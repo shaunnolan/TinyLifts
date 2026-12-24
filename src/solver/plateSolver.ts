@@ -362,7 +362,8 @@ function reconstructStack(
 function findNearestLargeUnlimitedBase(
   targetUnits: number,
   coins: readonly PlateCoin[],
-  gcdUnits: number
+  gcdUnits: number,
+  maxSumUnits: number = Number.POSITIVE_INFINITY
 ): CoinChangeResult {
   const scaledCoins: ScaledPlateCoin[] = coins.map((coin) => ({
     weightKg: coin.weightKg,
@@ -406,6 +407,9 @@ function findNearestLargeUnlimitedBase(
     }
     const sumScaled = remainder + baseCount * baseUnits;
     const sumUnits = sumScaled * gcdUnits;
+    if (sumUnits > maxSumUnits) {
+      return;
+    }
     const distance = Math.abs(sumUnits - targetUnits);
     const count = nonBaseCount + baseCount;
     const currentBest = best;
@@ -426,15 +430,26 @@ function findNearestLargeUnlimitedBase(
     }
   };
 
+  const maxSumScaledUnits = Math.floor(maxSumUnits / gcdUnits);
   for (let remainder = 0; remainder <= maxRemainder; remainder += 1) {
     const nonBaseCount = remainderMinCoins[remainder];
     if (nonBaseCount >= INFINITE_COINS) {
       continue;
     }
+    if (remainder > maxSumScaledUnits) {
+      continue;
+    }
+    const maxBaseCount = Math.floor(
+      (maxSumScaledUnits - remainder) / baseUnits
+    );
     const rawBaseCount = Math.floor((targetScaled - remainder) / baseUnits);
-    const baseCount = Math.max(0, rawBaseCount);
+    const baseCount = Math.min(maxBaseCount, Math.max(0, rawBaseCount));
     consider(remainder, baseCount, nonBaseCount);
-    consider(remainder, baseCount + 1, nonBaseCount);
+    consider(
+      remainder,
+      Math.min(maxBaseCount, baseCount + 1),
+      nonBaseCount
+    );
   }
 
   if (best === null) {
@@ -502,7 +517,8 @@ function findNearestLargeUnlimitedBase(
  */
 function findNearestPlateCombination(
   desiredKg: number,
-  coins: readonly PlateCoin[]
+  coins: readonly PlateCoin[],
+  maxSumExclusiveKg?: number
 ): CoinChangeResult {
   const clampedDesired = Math.max(0, desiredKg);
   if (coins.length === 0) {
@@ -532,6 +548,13 @@ function findNearestPlateCombination(
       ? targetUnits + largestCoinUnits
       : Math.min(finiteTotalUnits, targetUnits + largestCoinUnits);
   }
+  if (maxSumExclusiveKg !== undefined && Number.isFinite(maxSumExclusiveKg)) {
+    const maxAllowedUnits = Math.max(
+      0,
+      Math.ceil(maxSumExclusiveKg * WEIGHT_PRECISION) - 1
+    );
+    maxSumUnits = Math.min(maxSumUnits, maxAllowedUnits);
+  }
 
   let gcdUnits = coins[0].units;
   for (let index = 1; index < coins.length; index += 1) {
@@ -543,7 +566,12 @@ function findNearestPlateCombination(
     coins[0].limit === Number.POSITIVE_INFINITY &&
     maxSumScaled > MAX_GENERAL_SCALED_SUM
   ) {
-    return findNearestLargeUnlimitedBase(targetUnits, coins, gcdUnits);
+    return findNearestLargeUnlimitedBase(
+      targetUnits,
+      coins,
+      gcdUnits,
+      maxSumUnits
+    );
   }
 
   const scaledCoins: ScaledPlateCoin[] = coins.map((coin) => ({
@@ -602,6 +630,56 @@ function findNearestPlateCombination(
     platesKg,
     sumKg: roundPlateWeight((bestSumScaled * gcdUnits) / WEIGHT_PRECISION),
   };
+}
+
+export interface NearestLoadableWeightRequest {
+  targetWeightKg: number;
+  barWeightKg?: number;
+  availablePlatesKg?: readonly number[];
+  platePairLimits?: Readonly<Record<number, number>>;
+  /** Achieved total weight must stay strictly below this value. */
+  belowWeightKg?: number;
+}
+
+/**
+ * Find the loadable total weight nearest to the target using the active plate
+ * inventory. Ties break downward, and an optional exclusive upper bound keeps
+ * the result inside a caller's valid range.
+ */
+export function findNearestLoadableWeightKg(
+  request: NearestLoadableWeightRequest
+): number {
+  const barWeightKg = roundPlateWeight(
+    Number.isFinite(request.barWeightKg)
+      ? (request.barWeightKg as number)
+      : DEFAULT_BAR_WEIGHT_KG
+  );
+  const rawTargetKg = Number.isFinite(request.targetWeightKg)
+    ? request.targetWeightKg
+    : barWeightKg;
+  let maxSideWeightKg: number | undefined;
+  if (
+    request.belowWeightKg !== undefined &&
+    Number.isFinite(request.belowWeightKg)
+  ) {
+    if (request.belowWeightKg <= barWeightKg + EPSILON) {
+      return barWeightKg;
+    }
+    maxSideWeightKg = Math.max(0, (request.belowWeightKg - barWeightKg) / 2);
+  }
+  const targetSideWeightKg = Math.max(0, (rawTargetKg - barWeightKg) / 2);
+  const coins = buildCoins(
+    resolvePlateInventory(
+      request.availablePlatesKg,
+      request.platePairLimits
+    )
+  );
+  const combination = findNearestPlateCombination(
+    targetSideWeightKg,
+    coins,
+    maxSideWeightKg
+  );
+  return roundPlateWeight(barWeightKg + combination.sumKg * 2);
 }
 
 /**

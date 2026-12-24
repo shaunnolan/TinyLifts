@@ -119,7 +119,7 @@ const bannedShamePattern = new RegExp(
   'i'
 );
 const halfBatteryWorkoutBSets: CompletedSetRecord[] = [
-  { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5, targetWeightKg: 20 },
+  { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5, targetWeightKg: 30 },
   { liftId: 'squat', role: 'warmup', ordinal: 2, reps: 5, targetWeightKg: 40 },
   { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 3, targetWeightKg: 50 },
   { liftId: 'squat', role: 'warmup', ordinal: 4, reps: 2, targetWeightKg: 60 },
@@ -150,7 +150,7 @@ const halfBatteryWorkoutBSets: CompletedSetRecord[] = [
 ];
 
 const fullBatteryWorkoutASets: CompletedSetRecord[] = [
-  { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5, targetWeightKg: 20 },
+  { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5, targetWeightKg: 30 },
   { liftId: 'squat', role: 'warmup', ordinal: 2, reps: 5, targetWeightKg: 40 },
   { liftId: 'squat', role: 'warmup', ordinal: 3, reps: 3, targetWeightKg: 50 },
   { liftId: 'squat', role: 'warmup', ordinal: 4, reps: 2, targetWeightKg: 60 },
@@ -562,9 +562,9 @@ describe('Session Complete & Banked payoff', () => {
     expect(screen.queryByTestId('top-lift-medallion-ring')).toBeNull();
     const bankedSets =
       useSessionStore.getState().lastSession?.completedSets ?? [];
-    const squatRow = expectedLiftRow(bankedSets, 20, 'squat');
+    const squatRow = expectedLiftRow(bankedSets, 30, 'squat');
     const medallionWeight = screen.getByTestId('top-lift-medallion-weight');
-    expect(nodeText(medallionWeight)).toBe(formatWeightKg(20));
+    expect(nodeText(medallionWeight)).toBe(formatWeightKg(30));
     expect(Number(medallionWeight.props.font.fontSize)).toBe(18);
     expect(firstNumber(medallionWeight.props.y)).toBe(44);
     const medallionUnit = screen.getByTestId('top-lift-medallion-unit');
@@ -643,7 +643,7 @@ describe('Session Complete & Banked payoff', () => {
       gap: 1,
     });
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
-      formatVolumeDeltaKg(100)
+      formatVolumeDeltaKg(150)
     );
     const volumeLabel = screen.getByTestId('today-volume-label');
     expect(volumeLabel).toHaveTextContent(
@@ -681,7 +681,7 @@ describe('Session Complete & Banked payoff', () => {
     const lifetimeColumn = screen.getByTestId('hero-lifetime-column');
     expect(flattenedStyle(lifetimeColumn).flex).toBe(1);
     expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
-      formatWeightKgLabel(100)
+      formatWeightKgLabel(150)
     );
     const totalVolumeLabel = screen.getByTestId('lifetime-total-label');
     expect(totalVolumeLabel).toHaveTextContent(
@@ -825,9 +825,9 @@ describe('Session Complete & Banked payoff', () => {
     const state = useSessionStore.getState();
     expect(state.phase).toBe('banked');
     expect(state.sessionsBanked).toBe(1);
-    expect(state.lifetimeBankKg).toBe(100);
+    expect(state.lifetimeBankKg).toBe(150);
     expect(state.lastSession).toMatchObject({
-      addedKg: 100,
+      addedKg: 150,
       effort: null,
       note: '',
       safeBonus: false,
@@ -927,7 +927,7 @@ describe('Session Complete & Banked payoff', () => {
     const state = useSessionStore.getState();
     expect(state.phase).toBe('banked');
     expect(state.sessionsBanked).toBe(1);
-    expect(state.lifetimeBankKg).toBe(100);
+    expect(state.lifetimeBankKg).toBe(150);
     expect(state.workoutId).toBe('B');
     expect(state.sessionHistory).toHaveLength(1);
     expect(state.lastSession?.workoutId).toBe('A');
@@ -1022,14 +1022,14 @@ describe('Session Complete & Banked payoff', () => {
 
     const restored = useSessionStore.getState();
     expect(restored.sessionsBanked).toBe(1);
-    expect(restored.lifetimeBankKg).toBe(100);
+    expect(restored.lifetimeBankKg).toBe(150);
     expect(restored.workoutId).toBe('B');
     expect(restored.sessionHistory).toHaveLength(1);
     expect(restored.lastSession).toMatchObject({
       id: firstSessionId,
       workoutId: 'A',
       nextUpWorkoutId: 'B',
-      addedKg: 100,
+      addedKg: 150,
     });
     expect(restored.lastSession?.completedSets).toHaveLength(1);
   });
@@ -1260,7 +1260,7 @@ describe('Session Complete & Banked payoff', () => {
       effort: 'easy',
       note: 'Felt smooth today',
     });
-    expect(useSessionStore.getState().lifetimeBankKg).toBe(100);
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(150);
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
     expect(useSessionStore.getState().sessionHistory).toHaveLength(1);
 
@@ -1344,7 +1344,7 @@ describe('Session Complete & Banked payoff', () => {
     await bankAfterWarmup(screen);
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
     expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
-      formatWeightKgLabel(200)
+      formatWeightKgLabel(300)
     );
     expect(screen.getByTestId('lifetime-sessions-count')).toHaveTextContent(
       formatLocalizedNumber(2)
@@ -1479,14 +1479,14 @@ describe('Session Complete & Banked payoff', () => {
       screen.getByTestId('hero-session-summary')
     ).not.toHaveTextContent(HERO_SUMMARY_COPY.warmupSetSingular);
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
-      formatVolumeDeltaKg(920)
+      formatVolumeDeltaKg(970)
     );
     expect(screen.getByTestId('today-volume-label')).toHaveTextContent(
       SESSION_COMPLETE_COPY.volumeTodayWithWarmups
     );
     expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
     expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
-      formatWeightKgLabel(920)
+      formatWeightKgLabel(970)
     );
     expect(screen.getByTestId('lifetime-sessions-count')).toHaveTextContent(
       formatLocalizedNumber(1)
@@ -1501,8 +1501,8 @@ describe('Session Complete & Banked payoff', () => {
     const state = useSessionStore.getState();
     expect(state.phase).toBe('banked');
     expect(state.sessionsBanked).toBe(1);
-    expect(state.lifetimeBankKg).toBe(920);
-    expect(state.lastSession?.addedKg).toBe(920);
+    expect(state.lifetimeBankKg).toBe(970);
+    expect(state.lastSession?.addedKg).toBe(970);
     expect(state.lastSession?.completedSets).toHaveLength(5);
     expect(state.lastSession?.nextUpWorkoutId).toBe('B');
     expect(state.lastSession?.nextUpLabel).toBe(
@@ -1518,7 +1518,7 @@ describe('Session Complete & Banked payoff', () => {
       targetWeightKg: 20,
       completedSets: halfBatteryWorkoutBSets,
       sessionsBanked: 1,
-      lifetimeBankKg: 1920,
+      lifetimeBankKg: 1970,
     });
 
     const screen = await renderScreen('light');
@@ -1537,14 +1537,14 @@ describe('Session Complete & Banked payoff', () => {
       ).toHaveTextContent(row.summary);
     }
     const volumeDelta = screen.getByTestId('hero-volume-delta');
-    expect(volumeDelta).toHaveTextContent(formatVolumeDeltaKg(1920));
+    expect(volumeDelta).toHaveTextContent(formatVolumeDeltaKg(1970));
     expect(volumeDelta).toHaveTextContent(/,/);
     expect(screen.getByTestId('today-volume-label')).toHaveTextContent(
       SESSION_COMPLETE_COPY.volumeTodayWithWarmups
     );
     expect(screen.queryByTestId('hero-volume-warmup-note')).toBeNull();
     const lifetimeTotal = screen.getByTestId('hero-lifetime-total');
-    expect(lifetimeTotal).toHaveTextContent(formatWeightKgLabel(1920));
+    expect(lifetimeTotal).toHaveTextContent(formatWeightKgLabel(1970));
     expect(lifetimeTotal).toHaveTextContent(/,/);
     expect(screen.getByTestId('lifetime-sessions-count')).toHaveTextContent(
       formatLocalizedNumber(1)
@@ -1736,7 +1736,7 @@ describe('Session Complete & Banked payoff', () => {
     expect(summary).not.toHaveTextContent(HERO_SUMMARY_COPY.atSeparator.trim());
     expect(nodeText(summary)).toContain(HERO_SUMMARY_COPY.setsSeparator);
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
-      formatVolumeDeltaKg(300)
+      formatVolumeDeltaKg(350)
     );
     expect(screen.getByTestId('today-volume-label')).toHaveTextContent(
       SESSION_COMPLETE_COPY.volumeTodayWithWarmups
@@ -1755,8 +1755,8 @@ describe('Session Complete & Banked payoff', () => {
         'hero-lift-name-squat'
       )
     ).toBeTruthy();
-    // 5 × 20 kg + 5 × 40 kg, counted at each set’s logged warm-up load.
-    expect(useSessionStore.getState().lastSession?.addedKg).toBe(300);
+    // 5 × 30 kg + 5 × 40 kg, counted at each set’s logged warm-up load.
+    expect(useSessionStore.getState().lastSession?.addedKg).toBe(350);
   });
 
   it('renders missed-rep work sets as a comma-joined row without slash fractions', async () => {
@@ -1823,7 +1823,7 @@ describe('Session Complete & Banked payoff', () => {
       targetWeightKg: 20,
       completedSets: fullBatteryWorkoutASets,
       sessionsBanked: 1,
-      lifetimeBankKg: 3320,
+      lifetimeBankKg: 3370,
     });
     mockWindowWidth(360);
 
@@ -1899,7 +1899,7 @@ describe('Session Complete & Banked payoff', () => {
       expect(screen.queryByTestId(`hero-lift-weight-${liftId}`)).toBeNull();
     }
     expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
-      formatVolumeDeltaKg(3320)
+      formatVolumeDeltaKg(3370)
     );
     expect(screen.getByTestId('today-volume-label')).toHaveTextContent(
       SESSION_COMPLETE_COPY.volumeTodayWithWarmups

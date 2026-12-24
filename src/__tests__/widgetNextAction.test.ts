@@ -51,7 +51,9 @@ describe('Android widget next-action model', () => {
 
   it('shows the current warm-up set while active', () => {
     const snapshot = buildWidgetSnapshot(source({ phase: 'active' }));
-    expect(snapshot.nextLabel).toBe(DEFAULT_WIDGET_NEXT_LABEL);
+    expect(snapshot.nextLabel).toBe(
+      formatWidgetNextAction('Squat', 5, 30, false)
+    );
   });
 
   it('shows the next ramp-up set with its target weight and reps', () => {

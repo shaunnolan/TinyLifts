@@ -250,14 +250,14 @@ describe('Equipment math', () => {
       availablePlatesKg: commercial.availablePlatesKg,
       platePairLimits: commercial.platePairLimits,
     });
-    expect(ramp.length).toBeGreaterThan(1);
-    expect(ramp[0].weightKg).toBe(7);
+    expect(ramp).toEqual([
+      { weightKg: 27, reps: 5 },
+      { weightKg: 37, reps: 5 },
+      { weightKg: 47, reps: 3 },
+      { weightKg: 62, reps: 2 },
+    ]);
     for (let index = 0; index < ramp.length; index += 1) {
-      if (index === 0) {
-        expect(ramp[index].weightKg).toBe(7);
-      } else {
-        expect(ramp[index].weightKg).toBeGreaterThan(7);
-      }
+      expect(ramp[index].weightKg).toBeGreaterThan(7);
       expect(ramp[index].weightKg).toBeLessThan(70);
       if (index > 0) {
         expect(ramp[index].weightKg).toBeGreaterThan(ramp[index - 1].weightKg);
@@ -270,9 +270,7 @@ describe('Equipment math', () => {
         mode: 'workset',
       });
       expect(plan.achievedWeightKg).toBe(ramp[index].weightKg);
-      if (index > 0) {
-        expect(plan.targetPlatesPerSideKg.length).toBeGreaterThan(0);
-      }
+      expect(plan.targetPlatesPerSideKg.length).toBeGreaterThan(0);
     }
 
     const home = homeConfig({
@@ -285,24 +283,23 @@ describe('Equipment math', () => {
       availablePlatesKg: home.availablePlatesKg,
       platePairLimits: home.platePairLimits,
     });
-    expect(homeRamp[0].weightKg).toBe(7);
+    expect(homeRamp.length).toBeGreaterThan(0);
     for (const step of homeRamp) {
+      expect(step.weightKg).toBeGreaterThan(7);
       expect(step.weightKg).toBeLessThan(70);
-      if (step.weightKg > 7) {
-        const plan = solvePlateLoading({
-          targetWeightKg: step.weightKg,
-          barWeightKg: 7,
-          availablePlatesKg: home.availablePlatesKg,
-          platePairLimits: home.platePairLimits,
-          mode: 'workset',
-        });
-        expect(plan.achievedWeightKg).toBe(step.weightKg);
-        const counts = plateCounts(plan.targetPlatesPerSideKg);
-        for (const [weight, count] of Object.entries(counts)) {
-          expect(count).toBeLessThanOrEqual(
-            home.platePairLimits?.[Number(weight)] ?? 0
-          );
-        }
+      const plan = solvePlateLoading({
+        targetWeightKg: step.weightKg,
+        barWeightKg: 7,
+        availablePlatesKg: home.availablePlatesKg,
+        platePairLimits: home.platePairLimits,
+        mode: 'workset',
+      });
+      expect(plan.achievedWeightKg).toBe(step.weightKg);
+      const counts = plateCounts(plan.targetPlatesPerSideKg);
+      for (const [weight, count] of Object.entries(counts)) {
+        expect(count).toBeLessThanOrEqual(
+          home.platePairLimits?.[Number(weight)] ?? 0
+        );
       }
     }
 
@@ -326,7 +323,7 @@ describe('Equipment math', () => {
         7,
         options
       )
-    ).toBe(7);
+    ).toBe(27);
     expect(
       getSetTargetWeightKg(
         { liftId: 'squat', role: 'work', ordinal: 1 },
@@ -379,7 +376,7 @@ describe('Equipment math', () => {
       sets.find((set) => set.liftId === 'squat' && set.role === 'work')
         ?.weightKg
     ).toBe(70);
-    expect(getCurrentPlannedSet(plan, [])?.weightKg).toBe(25);
+    expect(getCurrentPlannedSet(plan, [])?.weightKg).toBe(30);
     expect(getWorkingWeightKg('bench-press')).toBe(20);
 
     availablePlatesKg.push(999);
@@ -406,7 +403,7 @@ describe('Equipment math', () => {
       expandPlanSets(defaultPlan)
         .filter((set) => set.role === 'warmup')
         .map((set) => set.weightKg)
-    ).toEqual([20, 40, 50, 60]);
+    ).toEqual([30, 40, 50, 60]);
   });
 
   it('clamps below-bar work targets without mutating overrides', () => {
@@ -492,39 +489,30 @@ describe('Equipment math', () => {
       availablePlatesKg: home.availablePlatesKg,
       platePairLimits: home.platePairLimits,
     });
-    expect(ramp[0].weightKg).toBe(20);
-    expect(ramp.length).toBeGreaterThan(1);
+    expect(ramp.length).toBeGreaterThanOrEqual(1);
     for (let index = 0; index < ramp.length; index += 1) {
       const step = ramp[index];
-      if (index > 0) {
-        expect(step.weightKg).toBeGreaterThan(20);
-      }
       expect(step.weightKg).toBeLessThan(500);
-      if (index > 0) {
-        const plan = solvePlateLoading({
-          targetWeightKg: step.weightKg,
-          barWeightKg: home.barWeightKg,
-          availablePlatesKg: home.availablePlatesKg,
-          platePairLimits: home.platePairLimits,
-          mode: 'workset',
-        });
-        expect(plan.achievedWeightKg).toBe(step.weightKg);
-        expect(plan.achievedWeightKg).toBeLessThanOrEqual(97.5);
-      }
+      const plan = solvePlateLoading({
+        targetWeightKg: step.weightKg,
+        barWeightKg: home.barWeightKg,
+        availablePlatesKg: home.availablePlatesKg,
+        platePairLimits: home.platePairLimits,
+        mode: 'workset',
+      });
+      expect(plan.achievedWeightKg).toBe(step.weightKg);
+      expect(plan.achievedWeightKg).toBeLessThanOrEqual(97.5);
     }
   });
 
   it('avoids long loops for extreme working weights', () => {
     const ramp = generateWarmupRamp(100000, { barWeightKg: 20 });
-    expect(ramp.length).toBeLessThanOrEqual(4);
-    expect(ramp.length).toBeGreaterThan(1);
-    expect(ramp[0].weightKg).toBe(20);
-    for (let index = 0; index < ramp.length; index += 1) {
-      expect(ramp[index].weightKg).toBeLessThan(100000);
-      if (index > 0) {
-        expect(ramp[index].weightKg).toBeGreaterThan(ramp[index - 1].weightKg);
-      }
-    }
+    expect(ramp).toEqual([
+      { weightKg: 40000, reps: 5 },
+      { weightKg: 55000, reps: 5 },
+      { weightKg: 70000, reps: 3 },
+      { weightKg: 85000, reps: 2 },
+    ]);
   });
 
   it('solves 20 pairs of every size without exponential blowup', () => {
@@ -674,7 +662,7 @@ describe('Equipment math', () => {
     ).toBe(20);
   });
 
-  it('uses widget equipmentConfig for labels and keeps legacy default 20 kg', () => {
+  it('uses widget equipmentConfig for launch and active labels and keeps legacy default 20 kg', () => {
     const equipmentConfig = commercialConfig({
       barWeightKg: 7,
       barWeightPreset: 'custom',
@@ -694,7 +682,7 @@ describe('Equipment math', () => {
     expect(
       buildWidgetSnapshot({ ...base, phase: 'active', equipmentConfig })
         .nextLabel
-    ).toBe(formatWidgetNextAction('Squat', 5, 7, true));
+    ).toBe(formatWidgetNextAction('Squat', 5, 27));
     expect(buildWidgetSnapshot(base).nextLabel).toBe(
       'Next: Squat — Empty Bar (5 reps × 20 kg)'
     );

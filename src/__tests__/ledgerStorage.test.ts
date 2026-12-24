@@ -136,7 +136,7 @@ describe('Session store ledger + session log persistence', () => {
   it('persists a banked workout and restores it across a simulated restart', async () => {
     const store = useSessionStore.getState();
     store.startEmptyBar();
-    useSessionStore.getState().completeCurrentSet(); // warm-up 5 × 20 = 100 kg
+    useSessionStore.getState().completeCurrentSet(); // warm-up 5 × 30 = 150 kg
     useSessionStore.getState().finishRest();
     useSessionStore.getState().bankSession();
     expect(useSessionStore.getState().lastSession?.effort).toBeNull();
@@ -144,12 +144,12 @@ describe('Session store ledger + session log persistence', () => {
     useSessionStore.getState().setSessionNote('  Last rep was a grind  ');
     await flushLedgerPersistence();
 
-    expect(useSessionStore.getState().lifetimeBankKg).toBe(100);
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(150);
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
     expect(useSessionStore.getState().lastSession).toMatchObject({
       workoutId: 'A',
       battery: 'full',
-      addedKg: 100,
+      addedKg: 150,
       effort: 'grind',
       note: 'Last rep was a grind',
       nextUpWorkoutId: 'B',
@@ -167,7 +167,7 @@ describe('Session store ledger + session log persistence', () => {
     expect(restored).not.toBeNull();
     const hydrated = useSessionStore.getState();
     expect(hydrated.workoutId).toBe('B');
-    expect(hydrated.lifetimeBankKg).toBe(100);
+    expect(hydrated.lifetimeBankKg).toBe(150);
     expect(hydrated.sessionsBanked).toBe(1);
     expect(hydrated.lastSession?.effort).toBe('grind');
     expect(hydrated.lastSession?.note).toBe('Last rep was a grind');
@@ -195,7 +195,7 @@ describe('Session store ledger + session log persistence', () => {
     await flushLedgerPersistence();
 
     const state = useSessionStore.getState();
-    expect(state.lifetimeBankKg).toBe(200);
+    expect(state.lifetimeBankKg).toBe(300);
     expect(state.sessionsBanked).toBe(2);
     expect(state.sessionHistory).toHaveLength(2);
     expect(state.lastSession?.workoutId).toBe('B');
@@ -206,7 +206,7 @@ describe('Session store ledger + session log persistence', () => {
 
     resetStore();
     await hydrateLedgerFromStorage();
-    expect(useSessionStore.getState().lifetimeBankKg).toBe(200);
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(300);
     expect(useSessionStore.getState().sessionsBanked).toBe(2);
     expect(useSessionStore.getState().sessionHistory).toHaveLength(2);
   });
@@ -231,12 +231,12 @@ describe('Session store ledger + session log persistence', () => {
     const state = useSessionStore.getState();
     expect(state.phase).toBe('banked');
     expect(state.sessionsBanked).toBe(1);
-    // Warm-up ramp 20×5 + 40×5 + 50×3 + 60×2 = 570 kg, plus 70 kg × 5 reps.
-    expect(state.lifetimeBankKg).toBe(920);
+    // Warm-up ramp 30×5 + 40×5 + 50×3 + 60×2 = 620 kg, plus 70 kg × 5 reps.
+    expect(state.lifetimeBankKg).toBe(970);
     expect(state.lastSession?.completedSets).toHaveLength(5);
-    expect(state.lastSession?.addedKg).toBe(920);
+    expect(state.lastSession?.addedKg).toBe(970);
     expect(await loadLifetimeLedger()).toMatchObject({
-      lifetimeBankKg: 920,
+      lifetimeBankKg: 970,
       sessionsBanked: 1,
     });
   });

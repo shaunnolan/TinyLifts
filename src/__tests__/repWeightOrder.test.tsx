@@ -66,8 +66,8 @@ describe('Rep × weight ordering', () => {
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
 
-    expect(screen.getByText(formatRepsWeight(5, 20))).toBeTruthy();
-    expect(screen.queryByText(/20 kg × 5/)).toBeNull();
+    expect(screen.getByText(formatRepsWeight(5, 30))).toBeTruthy();
+    expect(screen.queryByText(/30 kg × 5/)).toBeNull();
   });
 
   it('uses reps × weight on the station shift next-target summary', async () => {

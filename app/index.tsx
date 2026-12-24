@@ -27,6 +27,7 @@ import {
   formatDoneButtonLabel,
   formatEmptyBarCardTitle,
   formatHitFewerRepsLabel,
+  formatOptionalEmptyBarPrimerCue,
   formatProgramWorkoutPill,
   formatRepsWeight,
   formatSetTargetLine,
@@ -36,7 +37,9 @@ import { radii } from '../src/theme/tokens';
 import { formatCarryoverSummary } from '../src/ledger/ledgerMath';
 import {
   BATTERY_META,
+  generateWarmupRamp,
   getCurrentPlannedSet,
+  shouldShowEmptyBarPrimerCue,
 } from '../src/program/programEngine';
 import { solvePlateLoading } from '../src/solver/plateSolver';
 import {
@@ -108,6 +111,32 @@ function ActiveSetScreen() {
       currentSet?.role,
     ]
   );
+  const emptyBarPrimerCue = useMemo(() => {
+    if (
+      !currentSet ||
+      currentSet.role !== 'warmup' ||
+      currentSet.ordinal !== 1
+    ) {
+      return null;
+    }
+    const workingWeightKg = selectSetWeightKg(
+      { liftWeights, equipmentConfig },
+      { liftId: currentSet.liftId, role: 'work', ordinal: 1 }
+    );
+    const warmups = generateWarmupRamp(workingWeightKg, {
+      barWeightKg,
+      availablePlatesKg: equipmentConfig.availablePlatesKg,
+      platePairLimits: equipmentConfig.platePairLimits,
+    });
+    return shouldShowEmptyBarPrimerCue({
+      liftId: currentSet.liftId,
+      liftName: currentSet.liftName,
+      barWeightKg,
+      warmups,
+    })
+      ? formatOptionalEmptyBarPrimerCue(barWeightKg)
+      : null;
+  }, [barWeightKg, currentSet, equipmentConfig, liftWeights]);
 
   if (!currentSet) {
     return (
@@ -203,6 +232,16 @@ function ActiveSetScreen() {
         />
         <CueModeToggle />
       </View>
+
+      {emptyBarPrimerCue ? (
+        <AppText
+          testID="empty-bar-primer-cue"
+          variant="body-sm"
+          color="secondary"
+        >
+          {emptyBarPrimerCue}
+        </AppText>
+      ) : null}
 
       <SurfaceCard>
         <View style={styles.cardStack}>

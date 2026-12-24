@@ -137,6 +137,12 @@ export function formatEmptyBarCardTitle(liftName: string): string {
   return `${liftName} — Empty bar`;
 }
 
+export function formatOptionalEmptyBarPrimerCue(barWeightKg: number): string {
+  return `Optional: 5–10 reps with the empty bar (${formatWeightKg(
+    barWeightKg
+  )} kg).`;
+}
+
 export function formatProgramWorkoutPill(
   programName: string,
   workoutId: string
