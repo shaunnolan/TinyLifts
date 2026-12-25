@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { BREATHER_DURATION_MS } from '../breather/breatherTimer';
+import { roundVolumeKg } from '../copy/format';
 import { RUNWAY_STEPS } from '../copy/launchCopy';
 import {
   BankedSessionLog,
@@ -44,7 +45,7 @@ import {
   REST_DURATION_MS,
   shouldKeepRestCuePlayed,
 } from '../rest/restTimer';
-import { roundPlateWeight, solvePlateLoading } from '../solver/plateSolver';
+import { solvePlateLoading } from '../solver/plateSolver';
 import {
   loadLifetimeLedger,
   saveLifetimeLedger,
@@ -409,7 +410,7 @@ function buildBankedPartial(
     // Screen 5 close action must not advance it a second time.
     workoutId: nextWorkoutId(state.workoutId),
     sessionsBanked,
-    lifetimeBankKg: roundPlateWeight(state.lifetimeBankKg + addedKg),
+    lifetimeBankKg: roundVolumeKg(state.lifetimeBankKg + addedKg),
     lastSession: log,
     sessionHistory,
     liftWeights: progression.liftWeights,
@@ -582,6 +583,14 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
 
       const targetWeightKg = selectSetWeightKg(state, currentSet);
       const isWorkSet = currentSet.role === 'work';
+      const loadingPlan = solvePlateLoading({
+        targetWeightKg,
+        barWeightKg: equipmentConfig.barWeightKg,
+        availablePlatesKg: equipmentConfig.availablePlatesKg,
+        platePairLimits: equipmentConfig.platePairLimits,
+        currentPlatesPerSideKg: state.loadedPlatesPerSideKg,
+        mode: isWorkSet ? 'workset' : 'warmup',
+      });
       // Warm-up sets always log their full target reps; the neutral rep grid
       // and missed-rep state only apply to heavy work sets.
       const reps = isWorkSet
@@ -596,6 +605,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           reps,
           targetReps: currentSet.reps,
           targetWeightKg,
+          achievedWeightKg: loadingPlan.achievedWeightKg,
         },
       ];
       const shortWorkFeedback: ShortSetFeedback | null =
@@ -659,12 +669,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       // The completed set's plates remain on the bar; the next active screen
       // compares the upcoming target against this stack so delta guidance
       // stays visible (including each warm-up ramp step and the breather).
-      const completedSetPlates = platesForWeight(
-        currentWeightKg,
-        state.loadedPlatesPerSideKg,
-        currentSet.role,
-        equipmentConfig
-      );
+      const completedSetPlates = loadingPlan.targetPlatesPerSideKg;
 
       if (currentSet.role === 'warmup' && nextSet.role === 'warmup') {
         // Intermediate warm-ups flow straight into the next warm-up set.

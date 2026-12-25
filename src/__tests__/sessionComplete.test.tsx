@@ -1007,15 +1007,32 @@ describe('Session Complete & Banked payoff', () => {
     const firstSessionId = useSessionStore.getState().lastSession?.id;
     expect(firstSessionId).toBeTruthy();
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(150);
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(150)
+    );
+    expect(screen.getByTestId('today-volume-label')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeTodayWithWarmups
+    );
+    expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
+      formatWeightKgLabel(150)
+    );
 
     // Re-mounting Screen 5 re-runs the open commit but must stay idempotent.
     await screen.unmount();
     const remounted = await renderScreen('light');
     expect(remounted.getByTestId('banked-screen')).toBeTruthy();
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(150);
     expect(useSessionStore.getState().sessionHistory).toHaveLength(1);
     expect(useSessionStore.getState().workoutId).toBe('B');
     expect(useSessionStore.getState().lastSession?.id).toBe(firstSessionId);
+    expect(remounted.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(150)
+    );
+    expect(remounted.getByTestId('hero-lifetime-total')).toHaveTextContent(
+      formatWeightKgLabel(150)
+    );
     await remounted.unmount();
 
     // Force-close right after Screen 5 opens: flush disk writes, wipe memory,
