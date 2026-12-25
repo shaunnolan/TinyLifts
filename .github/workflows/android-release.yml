@@ -1,0 +1,239 @@
+name: Android Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Optional versionName override (defaults to <app.json version>-build.<run_number>)'
+        required: false
+        type: string
+      publish_prerelease:
+        description: 'Publish this manual build as a GitHub Pre-release'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Verify release tag is on main
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag ${GITHUB_REF_NAME} (${GITHUB_SHA}) is not reachable from origin/main. Push release tags only from commits on main."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Set up Java (Temurin 17)
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Resolve version metadata
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+          VERSION_CODE_OFFSET: ${{ vars.VERSION_CODE_OFFSET || '0' }}
+        run: |
+          if ! [[ "$VERSION_CODE_OFFSET" =~ ^[0-9]+$ ]]; then
+            echo "::error::VERSION_CODE_OFFSET must be a non-negative integer (got '$VERSION_CODE_OFFSET')."
+            exit 1
+          fi
+          VERSION_CODE=$(( 10#$RUN_NUMBER + 10#$VERSION_CODE_OFFSET ))
+          if (( VERSION_CODE < 1 || VERSION_CODE > 2147483647 )); then
+            echo "::error::Computed VERSION_CODE ($VERSION_CODE) is outside Android's valid range (1..2147483647)."
+            exit 1
+          fi
+
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            VERSION_NAME="${REF_NAME#v}"
+            if ! [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Tag '$REF_NAME' must match semver format (e.g., v0.1.0 or v0.1.0-beta.1)."
+              exit 1
+            fi
+            IS_RELEASE="true"
+          else
+            if [[ -n "$INPUT_VERSION_NAME" ]]; then
+              VERSION_NAME="$INPUT_VERSION_NAME"
+            else
+              BASE_VERSION="$(node -p "const a = require('./app.json'); (a.expo && a.expo.version) || a.version || '0.1.0'")"
+              VERSION_NAME="${BASE_VERSION}-build.${RUN_NUMBER}"
+            fi
+            IS_RELEASE="false"
+          fi
+
+          {
+            echo "VERSION_NAME=${VERSION_NAME}"
+            echo "VERSION_CODE=${VERSION_CODE}"
+            echo "EXPO_APP_VERSION=${VERSION_NAME}"
+            echo "EXPO_ANDROID_VERSION_CODE=${VERSION_CODE}"
+            echo "IS_RELEASE=${IS_RELEASE}"
+          } >> "$GITHUB_ENV"
+
+          echo "Resolved VERSION_NAME=${VERSION_NAME}, VERSION_CODE=${VERSION_CODE}, IS_RELEASE=${IS_RELEASE}"
+
+      - name: Validate signing secrets and decode keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for VAR in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!VAR}" ]]; then
+              echo "::error::Missing required repository secret: ${VAR}"
+              missing=1
+            fi
+          done
+          if [[ "$missing" -ne 0 ]]; then
+            exit 1
+          fi
+
+          KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+
+          if [[ ! -s "$KEYSTORE_PATH" ]]; then
+            echo "::error::Decoded keystore is empty."
+            exit 1
+          fi
+
+          keytool -list \
+            -keystore "$KEYSTORE_PATH" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" > /dev/null
+          echo "Keystore decoded and verified for alias '${ANDROID_KEY_ALIAS}'."
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Generate Android project
+        env:
+          CI: '1'
+        run: |
+          npx expo prebuild --platform android --clean --no-install
+          if ! grep -q "signingConfigs.release" android/app/build.gradle; then
+            echo "::error::android/app/build.gradle is missing signingConfigs.release (withReleaseSigning plugin did not apply)."
+            exit 1
+          fi
+          if ! grep -q "signingConfig signingConfigs.release" android/app/build.gradle; then
+            echo "::error::buildTypes.release in android/app/build.gradle is not configured to use signingConfigs.release."
+            exit 1
+          fi
+          if ! grep -q "storeFile file(tlKeystorePath)" android/app/build.gradle; then
+            echo "::error::android/app/build.gradle is missing the release signing keystore configuration."
+            exit 1
+          fi
+
+      - name: Build signed APK and AAB
+        env:
+          REQUIRE_RELEASE_SIGNING: 'true'
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - name: Verify signatures and collect outputs
+        run: |
+          mkdir -p dist
+          APK_OUT="dist/tiny-lifts-v${VERSION_NAME}-b${VERSION_CODE}.apk"
+          AAB_OUT="dist/tiny-lifts-v${VERSION_NAME}-b${VERSION_CODE}.aab"
+
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK_OUT"
+          cp android/app/build/outputs/bundle/release/app-release.aab "$AAB_OUT"
+
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [[ -z "$SDK_ROOT" ]]; then
+            echo "::error::ANDROID_HOME/ANDROID_SDK_ROOT is not set."
+            exit 1
+          fi
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -n 1)"
+          if [[ -z "$APKSIGNER" ]]; then
+            echo "::error::apksigner not found under ${SDK_ROOT}/build-tools"
+            exit 1
+          fi
+
+          if ! APK_VERIFY="$("$APKSIGNER" verify --print-certs "$APK_OUT" 2>&1)"; then
+            echo "$APK_VERIFY"
+            echo "::error::APK signature verification failed."
+            exit 1
+          fi
+          echo "$APK_VERIFY"
+          if echo "$APK_VERIFY" | grep -qi "CN=Android Debug"; then
+            echo "::error::APK is signed with the Android Debug certificate."
+            exit 1
+          fi
+
+          if ! AAB_VERIFY="$(jarsigner -verify "$AAB_OUT" 2>&1)"; then
+            echo "$AAB_VERIFY"
+            echo "::error::AAB signature verification failed."
+            exit 1
+          fi
+          echo "$AAB_VERIFY"
+          if ! echo "$AAB_VERIFY" | grep -q "jar verified."; then
+            echo "::error::AAB signature verification failed."
+            exit 1
+          fi
+
+          AAB_CERT="$(keytool -printcert -jarfile "$AAB_OUT" 2>&1)"
+          if echo "$AAB_CERT" | grep -qi "CN=Android Debug"; then
+            echo "::error::AAB is signed with the Android Debug certificate."
+            exit 1
+          fi
+
+          (cd dist && sha256sum *.apk *.aab > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: tiny-lifts-android-${{ env.VERSION_NAME }}-b${{ env.VERSION_CODE }}
+          path: dist/*
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.publish_prerelease == true)
+        uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*
+          generate_release_notes: true
+          prerelease: ${{ env.IS_RELEASE != 'true' }}
+          tag_name: ${{ env.IS_RELEASE == 'true' && github.ref_name || format('dev-v{0}-b{1}', env.VERSION_NAME, env.VERSION_CODE) }}
+          target_commitish: ${{ github.sha }}
+
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
