@@ -2,7 +2,7 @@
 
 - Always carry out work in a separate worktree unless told otherwise. Worktrees should be created in a folder off of the project folder
 - Only `git push` changes when told to by the user
-- Changes should be done in a logical manner with each changeset being committed before moving on to the next
+- Changes should be done in a logical manner with each changeset being committed before moving on to the next; include any matching documentation updates in that changeset before starting the next batch
 - Follow `docs/copy_and_testing_guide.md` for all UI copy and tests:
   - All user-facing copy, static labels, and dynamic copy templates live in `src/copy/` modules. Production code and tests must import those shared constants/formatters instead of duplicating copy literals.
   - Keep existing exported helpers/constants compatible via re-exports when moving copy. Add shared cross-domain formatters to `src/copy/format.ts` (or the relevant domain copy module); widget copy shared with Kotlin/XML templates belongs in `src/copy/widgetCopy.json`.
@@ -19,10 +19,29 @@
   ```
 - Do not base new work on a stale local branch or reuse another worktree's `node_modules`. Check `git status --short --branch` and `git log --oneline -5 origin/main` when orienting.
 
-## Before creating a PR
-- Update project context documentation before creating any PR. Review `docs/project_context.md` and update it for changes to the implementation snapshot, screen-to-code map, state/data flow, persistence keys, native/widget/notification setup, or workflow; update `README.md` if the overview/status or setup/development instructions changed.
-- Also update the affected specifications and guides: `docs/tiny_lifts_app_plan.md` for behavior or flow changes, `docs/design_system_styleguide.md` for visual or component changes, and `docs/copy_and_testing_guide.md` for copy or test-policy changes.
-- If no documentation update is required, state that explicitly in the PR description. Do not create a PR while the project context documentation is stale.
+## Documentation sync after every changeset
+- Treat documentation as part of the implementation, not PR cleanup. After each logical batch—feature, bug fix, behavior or copy tweak, visual polish, refactor that changes contracts, or config/native/widget change—update the affected docs before committing the batch or moving on. A bug fix is not done until the docs describe the fixed behavior; do not leave doc debt for the PR gate.
+- Before committing any batch, review `git diff --name-only` against the documentation impact table below. Commit matching doc updates on the same branch/PR as the code, in the same logical changeset (or as the immediately following docs commit before starting the next task). If the implementation already matches the existing docs and no update is needed, state that explicitly in your handoff or commit summary.
+- Bug fixes count as feature changes for documentation purposes: if a fix changes user-visible behavior, layout, copy, thresholds, edge cases, error/empty states, persistence, or tests, update the relevant spec/guide even when the change is small or affects a non-happy path. If a fix restores behavior the specs already describe, verify the docs still match and fix any stale wording.
+- When renaming or retiring copy, identifiers, flows, session keys, or defaults, search the docs for the old term/rule and update every reference (including combined/cross-issue docs), not just the primary spec section. Check nearby code comments if they restate the old contract.
+
+| Change type | Review and update |
+| :--- | :--- |
+| Behavior, flows, calculations, thresholds, edge cases, screen states | `docs/tiny_lifts_app_plan.md` |
+| Layout, components, tokens, spacing, visual states, motion, accessibility, responsive behavior | `docs/design_system_styleguide.md` |
+| Copy constants/formatters, copy policy, test policy/coverage/verification | `docs/copy_and_testing_guide.md` and the owning `src/copy/` module |
+| Implementation snapshot, screen-to-code map, state/data flow, persistence keys/payloads, native/widget/notification setup, workflow | `docs/project_context.md` |
+| Project overview/status, setup/development instructions, documentation links | `README.md` |
+
+Definition of done for a batch:
+- Code and tests match the intended behavior.
+- Every impacted doc row above is updated (or explicitly confirmed unchanged) and committed with the batch.
+- For bug fixes, the old behavior/wording no longer remains in docs (or comments) where it would mislead future work.
+
+## Before creating a PR (final docs gate)
+- Do not rely on this step to catch docs missed after earlier batches: every changeset and bug fix must already have synced docs per the section above. Review the full diff since `origin/main` and confirm `docs/project_context.md` covers changes to the implementation snapshot, screen-to-code map, state/data flow, persistence keys, native/widget/notification setup, or workflow; update `README.md` if the overview/status or setup/development instructions changed.
+- Confirm the affected specifications and guides are current: `docs/tiny_lifts_app_plan.md` for behavior or flow changes, `docs/design_system_styleguide.md` for visual or component changes, and `docs/copy_and_testing_guide.md` for copy or test-policy changes.
+- If no documentation update is required for the PR overall, state that explicitly in the PR description. Do not create a PR while documentation is stale or a docs sync is still pending.
 - When asked to open a PR, describe what changed and link issues in the body with `Closes #<number>` for the resolved issue and `Refs #<number>` for follow-ups.
 
 ## General project conventions

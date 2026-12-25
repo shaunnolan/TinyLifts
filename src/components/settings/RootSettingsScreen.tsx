@@ -15,6 +15,7 @@ import { useSettingsStore } from '../../store/settingsStore';
 import { useTheme } from '../../theme/ThemeProvider';
 import { fontFamilies, spacing } from '../../theme/tokens';
 import { AppText, ScreenContainer, SurfaceCard } from '../ui';
+import { GentleRemindersSection } from './GentleRemindersSection';
 import { SegmentedControl } from './SegmentedControl';
 import { SettingsChevron } from './SettingsChevron';
 import { SettingsTopBar } from './SettingsTopBar';
@@ -95,6 +96,8 @@ export function RootSettingsScreen({
             />
           </Pressable>
         </SurfaceCard>
+
+        <GentleRemindersSection />
 
         <View style={styles.spacer} />
         <AppText

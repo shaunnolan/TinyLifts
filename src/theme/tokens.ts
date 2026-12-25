@@ -21,6 +21,10 @@ export interface ColorPalette {
   warningInk: string;
   accentBlue: string;
   destructive: string;
+  divider: string;
+  switchTrackOn: string;
+  switchTrackOff: string;
+  switchThumb: string;
 }
 
 export const lightPalette: ColorPalette = {
@@ -44,6 +48,10 @@ export const lightPalette: ColorPalette = {
   warningInk: '#8A5A00',
   accentBlue: '#2563EB',
   destructive: '#EF4444',
+  divider: '#EEF2F5',
+  switchTrackOn: '#10B981',
+  switchTrackOff: '#CBD5E1',
+  switchThumb: '#FFFFFF',
 };
 
 export const darkPalette: ColorPalette = {
@@ -67,6 +75,10 @@ export const darkPalette: ColorPalette = {
   warningInk: '#FDE68A',
   accentBlue: '#3B82F6',
   destructive: '#EF4444',
+  divider: '#26303B',
+  switchTrackOn: '#10B981',
+  switchTrackOff: '#334155',
+  switchThumb: '#FFFFFF',
 };
 
 export const spacing = {
