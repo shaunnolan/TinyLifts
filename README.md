@@ -28,6 +28,39 @@ npm run android
 
 The `android` script runs `expo run:android`, which applies the local widget config plugin and installs a development build on the connected emulator/device. After installation, long-press the home screen → Widgets → Tiny Lifts to add the widget.
 
+## Android releases
+
+Release builds run through [`.github/workflows/android-release.yml`](.github/workflows/android-release.yml) using Expo Prebuild and produce both a signed `.apk` (for sideloading) and a signed `.aab` (for Google Play), plus a `SHA256SUMS.txt` checksum file. Tag builds publish a GitHub Release; manual builds upload workflow artifacts and can optionally publish a GitHub Pre-release.
+
+### Required GitHub Secrets
+
+Add these under **Settings → Secrets and variables → Actions**:
+
+- `ANDROID_KEYSTORE_BASE64` — base64-encoded `.jks` upload keystore (for example, `base64 -w 0 upload-key.jks`)
+- `ANDROID_KEYSTORE_PASSWORD` — keystore password
+- `ANDROID_KEY_ALIAS` — key alias (for example, `tiny-lifts-upload`)
+- `ANDROID_KEY_PASSWORD` — key password
+
+Optional repository variable: `VERSION_CODE_OFFSET` — integer added to `github.run_number` to compute the Android `versionCode` (defaults to `0`).
+
+Keystores and signing credentials are never committed; the config plugin reads them from environment variables injected by the workflow and fails release builds if signing is missing.
+
+### Triggering a release
+
+Push a `v*` semver tag that points to a commit on `main`:
+
+```bash
+git checkout main
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The workflow verifies the tagged commit is reachable from `origin/main`, builds `tiny-lifts-v<version>-b<versionCode>.apk` and `.aab`, uploads them as workflow artifacts, and attaches them to a GitHub Release.
+
+### Manual hotfix or test build
+
+In GitHub, open **Actions → Android Release → Run workflow**, pick the branch (typically `main`), optionally set `version_name` to override the default `<app.json version>-build.<run_number>`, and optionally tick `publish_prerelease` to publish the build as a GitHub Pre-release tagged `dev-v<version_name>-b<versionCode>`. Manual builds always upload the `.apk`, `.aab`, and checksums to the workflow run's artifacts.
+
 ## Development
 
 ```powershell

@@ -24,6 +24,7 @@ Implemented flows include:
 - **Session complete (Screen 5):** banked confirmation, today's workout, lifetime vault, deload notices, forward momentum bridge, effort/note logging, Governor safe bonus, affirmations, and workout rotation.
 - **Settings (Screens A/B):** theme, feedback, commercial/home equipment profiles, plate availability/pair counts, custom bar weight validation, and the inline Gentle reminders toggle card (`Heading home?`, `Sneakers on?`, `Gentle check-in`).
 - **Android native features:** home-screen widget next-action snapshot with a `tinylifts://` deep link, plus local transition-anchor and gentle re-engagement notifications.
+- **Android release pipeline:** `.github/workflows/android-release.yml` builds signed `.apk`/`.aab` artifacts on `v*` tags reachable from `main` and on manual `workflow_dispatch` runs, using `app.config.js` version overrides and `plugins/withReleaseSigning.js` with environment-provided keystore secrets.
 
 The product specs describe intended v1 behavior; this list is a snapshot, not a changelog. If code and spec disagree while you are working, treat it as a docs/implementation sync task instead of silently choosing one.
 
@@ -41,6 +42,7 @@ The product specs describe intended v1 behavior; this list is a snapshot, not a 
 | Settings A/B | `app/settings/index.tsx`, `app/settings/equipment.tsx`, `src/components/settings/*`, `src/settings/settings.ts` | Schema/defaults/validation/normalization in `settings.ts`; persisted by `settingsStore.ts`. Root Settings includes the inline Gentle reminders section (`GentleRemindersSection.tsx`, `ToggleSwitch.tsx`). |
 | Android widget | `src/widget/*`, `src/hooks/useWidgetIntegration.ts`, `modules/tiny-lifts-widget/`, `plugins/tiny-lifts-widget/`, `plugins/withTinyLiftsWidget.js`, `plugins/withAndroidCmakeObjectPath.js`, `src/copy/widgetCopy.json`, `src/copy/launchCopy.ts` | Deep link comes from `launchCopy.ts`. Native templates consume `__WIDGET_*__` tokens substituted from JSON. |
 | Notifications | `src/notifications/*`, `src/hooks/useNotificationLifecycle.ts`, `src/components/settings/GentleRemindersSection.tsx`, `src/components/settings/ToggleSwitch.tsx`, `src/copy/notificationsCopy.ts`, `src/storage/notificationPreferenceStorage.ts` | Transition anchors, re-engagement nudges, permission/channel scheduling, and the Root Settings gentle-reminders toggle card. `src/components/NotificationPreferencesCard.tsx` remains a compatibility re-export. |
+| Android release & config | `app.json`, `app.config.js`, `plugins/withReleaseSigning.js`, `.github/workflows/android-release.yml`, `src/__tests__/releaseSigningConfigPlugin.test.ts` | `app.config.js` layers `EXPO_APP_VERSION` / `EXPO_ANDROID_VERSION_CODE` over `app.json` for CI without mutating tracked config. `withReleaseSigning` injects `signingConfigs.release` from `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`, switches `buildTypes.release` to it, and fails loudly under `CI`/`REQUIRE_RELEASE_SIGNING=true` when any are missing. |
 | UI primitives & theme | `src/components/ui.tsx`, `src/theme/ThemeProvider.tsx`, `src/theme/tokens.ts` | Shared primitives and light/dark tokens. |
 | Copy | `src/copy/*` | Single source of truth for user-facing copy and formatters; see `copy_and_testing_guide.md`. |
 
@@ -68,6 +70,13 @@ Storage keys and payload shapes are data contracts; preserve them and keep norma
 | `tiny-lifts/notification-preferences/v1` | `src/storage/notificationPreferenceStorage.ts` | Gentle reminder preference flags (`anchors`, `reengagement`), edited from Root Settings. |
 
 The active session itself is kept in memory; only the state above is persisted across launches.
+
+## Android release pipeline
+
+- `.github/workflows/android-release.yml` runs on `v*` tag pushes and manual `workflow_dispatch`. Tag pushes must be reachable from `origin/main`; manual runs can override `version_name` and optionally publish a GitHub Pre-release (`dev-v<version>-b<versionCode>`). Both paths upload renamed `.apk`/`.aab` artifacts and `SHA256SUMS.txt` with 30-day retention.
+- Version metadata comes from `app.json` locally; in CI the workflow exports `EXPO_APP_VERSION` and `EXPO_ANDROID_VERSION_CODE` (from `github.run_number` + optional `VERSION_CODE_OFFSET` repo variable) and `app.config.js` applies them at config resolution time.
+- Signing uses GitHub Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. The workflow decodes the keystore to `$RUNNER_TEMP/release.jks` (outside the workspace), runs Expo Prebuild, builds `assembleRelease bundleRelease`, verifies APK/AAB signatures are not the Android Debug certificate, and removes the temporary keystore in an `if: always()` cleanup step.
+- `plugins/withReleaseSigning.js` must stay compatible with the generated `android/app/build.gradle` template; it fails loudly if the expected `signingConfigs.debug` or `buildTypes.release` blocks are missing. No keystore files, `keystore.properties`, or generated `android/` output are committed.
 
 ## Getting started
 

@@ -44,7 +44,8 @@
       "expo-audio",
       "expo-notifications",
       "./plugins/withTinyLiftsWidget",
-      "./plugins/withAndroidCmakeObjectPath"
+      "./plugins/withAndroidCmakeObjectPath",
+      "./plugins/withReleaseSigning.js"
     ]
   }
 }
