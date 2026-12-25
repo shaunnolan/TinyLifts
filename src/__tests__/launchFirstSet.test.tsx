@@ -11,6 +11,11 @@ import {
   formatRepsWeight,
 } from '../copy/format';
 import { formatWeightKg } from '../copy/weight';
+import {
+  GENTLE_REMINDERS_HEADING,
+  GENTLE_REMINDERS_SUBTITLE,
+} from '../copy/notificationsCopy';
+import { GENTLE_REMINDER_ROWS } from '../notifications/notificationCopy';
 import { LIFT_NAMES } from '../program/programEngine';
 import {
   DEFAULT_APP_SETTINGS,
@@ -41,6 +46,27 @@ function resolvedColor(value: unknown): unknown {
     return (value as { payload: unknown }).payload;
   }
   return value;
+}
+
+function collectTestIds(node: unknown, ids: string[] = []): string[] {
+  if (!node || typeof node !== 'object') {
+    return ids;
+  }
+  if (Array.isArray(node)) {
+    node.forEach((child) => collectTestIds(child, ids));
+    return ids;
+  }
+  const element = node as {
+    props?: { testID?: string };
+    children?: unknown[];
+  };
+  if (element.props?.testID) {
+    ids.push(String(element.props.testID));
+  }
+  if (Array.isArray(element.children)) {
+    element.children.forEach((child) => collectTestIds(child, ids));
+  }
+  return ids;
 }
 
 async function renderLaunch(
@@ -266,5 +292,27 @@ describe('Launch first-set card', () => {
       )
     ).toBe(formatWeightKg(10));
     expect(queryByTestId('empty-bar-primer-cue')).toBeNull();
+  });
+
+  it('ends beneath Start first set with no gentle reminder controls on Launch', async () => {
+    const screen = await renderLaunch();
+
+    expect(screen.getByTestId('start-empty-bar-button')).toBeTruthy();
+    expect(screen.queryByTestId('settings-gentle-reminders-section')).toBeNull();
+    expect(screen.queryByTestId('settings-gentle-reminders-card')).toBeNull();
+    expect(screen.queryByTestId('notification-preferences-card')).toBeNull();
+    expect(screen.queryByTestId('notification-preferences-toggle')).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByText(GENTLE_REMINDERS_HEADING)).toBeNull();
+    expect(screen.queryByText(GENTLE_REMINDERS_SUBTITLE)).toBeNull();
+    for (const row of GENTLE_REMINDER_ROWS) {
+      expect(screen.queryByTestId(row.testID)).toBeNull();
+      expect(screen.queryByText(row.label)).toBeNull();
+      expect(screen.queryByText(row.description)).toBeNull();
+    }
+
+    const ids = collectTestIds(screen.toJSON());
+    expect(ids[ids.length - 1]).toBe('start-empty-bar-button');
+    await screen.unmount();
   });
 });

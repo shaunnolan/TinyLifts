@@ -83,9 +83,9 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Barbell Plate Fills:** On barbell sleeve diagrams (§8), plate fill colors encode **weight identity**; `#10B981` and `#EF4444`/`#F59E0B` apply strictly to delta outlines, arrows, and badges rather than replacing plate fills (§8.6).
 * **Physical Object Outlines:** Always pair light or dark plates and steel hardware with contrasting strokes and subtle shading/shadow so shapes stay legible in both light and dark themes (exact values in §8.4–§8.5).
 * **Redundant Indicators:** Never rely on color alone to communicate state. Always pair color shifts with explicit `+`/`-` badges, border icons, or visual symbols.
-* **Option A Selection Tokens (`selectionFill` / `selectionBorder` / `selectionInk`):** Govern all single-select controls (segmented rails, Battery selector, Station shift environment, Screen 5 effort chips), compact toggle-like buttons, and active mini plate tiles. Selected = mint fill, `1px` emerald border, bold dark-emerald text, and no checkmarks. Existing `selectedTint` / `selectedBorder` remain for legacy accent surfaces such as the Screen 5 affirmation banner and selected cards—never for passive status pills. See §5.15.
+* **Option A Selection Tokens (`selectionFill` / `selectionBorder` / `selectionInk`):** Govern all single-select controls (segmented rails, Battery selector, Station shift environment, Screen 5 effort chips), compact toggle-like buttons, and active mini plate tiles. Selected = mint fill, `1px` emerald border, bold dark-emerald text, and no checkmarks. Existing `selectedTint` / `selectedBorder` remain for legacy accent surfaces such as the Screen 5 affirmation banner and selected cards—never for passive status pills. See §5.15. Boolean Settings preferences use the pill toggle switch pattern instead (§5.16).
 * **Passive Status & Readout Pills:** Passive info pills are **borderless**—never give them a mint selection fill plus `1px #10B981` (or `selectedBorder`) border, which is reserved strictly for active/selected interactive controls. Top context/status pills (program/workout, active set, rest, breather, station shift, session complete) are borderless: warm-up/neutral passive pills use `#F1F5F9` fill / `#475569` text (Light) and `#1E2630` fill / `#CBD5E1` text (Dark); the active work-set status pill uses borderless soft mint `#ECFDF5` fill / `#047857` text (Light) and `#0D2820` fill / `#34D399` text (Dark). The bottom plate-change readout is the borderless `PlateChangeStrip` (amber Remove strip above mint Add strip with individual mini-plate chips; see §8.6), while the green loading arrow inside the sleeve stays unchanged.
-* **Non-Color Cues:** Single-select controls rely on fill, border, bold label weight, and accessibility selected state. Multi-select toggles keep a structural cue: solid active ring vs dashed inactive ring on mini plate tiles, and checkmarks only on the existing multi-select checkbox lists (Runway checklist chips and notification preferences checkboxes). See §5.15.
+* **Non-Color Cues:** Single-select controls rely on fill, border, bold label weight, and accessibility selected state. Multi-select toggles keep a structural cue: solid active ring vs dashed inactive ring on mini plate tiles, and checkmarks only on the existing Runway checklist multi-select chips. Settings Boolean preferences use pill toggle switches whose ON/OFF track color and thumb position communicate state without checkmarks (§5.16). See §5.15.
 ---
 
 ## 4. Spacing, Radii & Layout Rules
@@ -97,6 +97,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Touch Targets:** Minimum `48px` height (`52px` standard for primary buttons).
 * **Corner Radii:**
   * Primary cards: `12px`
+  * Gentle reminders Settings card: `16px` (§5.16)
   * Pills, chips, and buttons: `8px` (passive status pills: `9999px`)
   * Bottom sheets / modals: `16px`
 
@@ -260,7 +261,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Messaging:** *"You killed it today. Saving that extra 10% of energy is how you protect next session."*
 
 ### 5.11. Shame-Free Re-entry Card (>14 Days)
-* **Automatic & Shame-Free:** Shown automatically when the return interval exceeds 14 days—no toggle, no settings control, and no streak or absence counts. Do not add a re-entry UI toggle. The optional `Gentle check-in` notification in gentle reminders is separate.
+* **Automatic & Shame-Free:** Shown automatically when the return interval exceeds 14 days—no toggle, no settings control, and no streak or absence counts. Do not add a re-entry UI toggle. The optional `Gentle check-in` notification under gentle reminders in Root Settings is separate.
 * **Visual Styling:** Warm greeting card with welcome icon (e.g. handshake/wave).
 * **Copy:** *"Good to see you back. No penalties, no catch-up needed."*
 * **Option Button:** `[ Ease in at 55 kg (-15%) ]` and secondary `[ Stick to planned 65 kg ]`.
@@ -271,7 +272,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 
 ### 5.13. Settings (Root, Screen A)
 * **Entry & Navigation:** A `48×48` gear button (`⚙`, accessibility label `Open settings`) sits in the Launch header top row beside the global sound toggle; it opens Settings. The Settings entry appears on Launch only, never on Active Set, Breather, Rest, or Station shift. The top bar has a flat left-facing back chevron button (`48×48`, accessibility label `Go back`) returning to Launch, with the `Settings` headline (`h1`) directly below it.
-* **Layout & Cards:** Shared vertical scroll container (`16px` outer margins, `12px` section gap) with exactly three stacked cards: Appearance, Feedback, and Equipment & plates. Each card uses `Card Background` (`#FFFFFF` Light / `#171D24` Dark), `1px` `Border / Separator` (`#DDE3E8` / `#26303B`), `12px` radius, and `14px` padding. Card titles use `body-lg` bold sentence case.
+* **Layout & Cards:** Shared vertical scroll container (`16px` outer margins, `12px` section gap) with four stacked sections in fixed order: Appearance, Feedback, Equipment & plates, and Gentle reminders. The first three are cards using `Card Background` (`#FFFFFF` Light / `#171D24` Dark), `1px` `Border / Separator` (`#DDE3E8` / `#26303B`), `12px` radius, and `14px` padding. Card titles use `body-lg` bold sentence case. The Gentle reminders section (§5.16) sits after Equipment & plates and before the local-save caption.
 * **Appearance Card:**
   * Title: `Appearance`.
   * Segmented control (`48px` minimum height, `8px` radius, `8px` gap): `Light` | `Dark` | `System`.
@@ -288,6 +289,12 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
     * **Commercial gym with no active plate sizes:** `Commercial gym · {fmtKg(barWeightKg)} kg bar · bar only`.
     * **Home rack:** `Home rack · {fmtKg(barWeightKg)} kg bar · {fmtKg(maxLoadKg)} kg max`. Default: `Home rack · 20 kg bar · 97.5 kg max`.
   * The summary updates live as equipment settings change.
+* **Gentle Reminders Section:**
+  * Left-aligned section header above the card: heading `Gentle reminders` (`body-lg` bold `Primary Ink`; no `(optional)` suffix, no count) with subtitle `Tied to your routine. Zero pressure, no counts.` directly beneath (`13px`, `Secondary Ink`).
+  * One non-collapsible card (`16px` radius, `Card Background`, `1px` `Border / Separator`, no card padding; no nested borders) containing three horizontal rows separated by `1px` hairline dividers (`#EEF2F5` Light / `#26303B` Dark). Rows use `14px` horizontal padding, `12px` vertical padding, and a `12px` gap; the text column flexes and wraps cleanly at `360px` without squeezing the switch.
+  * Rows: `Heading home?` / `A quiet question on the way home.`; `Sneakers on?` / `A gentle nudge before the day starts.`; `Gentle check-in` / `A friendly hello after a few days off. No catch-up needed.`
+  * Row titles are `body-lg` bold `Primary Ink` (`#12161A` Light / light ink Dark); descriptions are smaller `13px` `Secondary Ink` (`#56606B` Light / `#94A3B8` Dark).
+  * Each row has a right-aligned, vertically centered pill toggle switch (§5.16). No checkmarks, mint row fills, emerald row borders, accordion chrome, chevrons, or nested outlined rows.
 * **Local-Save Caption:** Quiet centered `caption` muted text at the bottom of the canvas: `Progress is saved on this device.`
 
 ### 5.14. Equipment & Plates (Screen B)
@@ -322,12 +329,19 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 * **Single-Select / Mutually Exclusive Controls (Option A):** Applies to all segmented rails (Theme, Feedback, Environment, Bar weight), the Battery selector, Station shift environment, Screen 5 `Easy` / `Solid` / `Grind` effort chips, and compact toggle-like buttons such as the Governor Safe Bonus toggle.
   * **Selected:** `selectionFill` fill (`#ECFDF5` Light / `#0D2820` Dark), `1px` `selectionBorder` (`#10B981`), bold `selectionInk` text (`#047857` Light / `#34D399` Dark).
   * **Unselected:** neutral `Card Background` or `Surface Tint` fill, `1px` `Border / Separator`, `Secondary Ink` (or muted) text.
-  * **No checkmarks or ticks:** Do not render checkmarks/tick glyphs on single-select controls, battery helper lines, or toggle badges. Selection is communicated by the fill/border/bold treatment plus `accessibilityState` (`selected` / `checked`, with `aria-selected` or `aria-pressed` where applicable).
+  * **No checkmarks or ticks:** Do not render checkmarks/tick glyphs on single-select controls, battery helper lines, or toggle badges. Selection is communicated by the fill/border/bold treatment plus `accessibilityState` (`selected` / `checked`, with `aria-selected` or `aria-pressed` where applicable). Boolean Settings preferences use pill toggle switches instead of checkmarks (§5.16).
 * **Multi-Select Toggles Keep a Non-Color Structural Cue:**
   * **Mini plate tiles (Commercial gym):** solid `2.5px` emerald outer rim plus inner ring when active vs `1.5px` dashed neutral ring with no inner ring when inactive; **no checkmarks**.
   * **Runway checklist chips** (existing multi-select checkboxes): checkmark stays; checked state uses `selectionFill`, `1px` `selectionBorder`, and bold `selectionInk` label/checkmark. Unchecked uses `Card Background`, `1px` `Border / Separator`, muted label.
-  * **Notification preferences checkboxes** (existing multi-select checkboxes): checkmark stays in `selectionInk`; checked state uses `selectionFill`, `1px` `selectionBorder`, and bold `selectionInk` label (unchecked uses `Surface Tint`, `1px` `Border / Separator`, primary label).
-* **Removed Stray Single-Select Ticks:** The Battery selector check badge and battery helper-line `✓` are removed (the helper line is plain muted text, not a bordered strip); the Station shift selected-state tick is removed; the Governor toggle checkbox/tick is removed. The Screen 5 affirmation banner checkmark is a celebratory prefix, not a selection indicator, and stays.
+  * **Settings Boolean preferences (Gentle reminders):** use pill toggle switches—emerald ON track, neutral cool-grey OFF track, white sliding thumb, `role="switch"` / `aria-checked`, and no checkmarks, mint fills, emerald row borders, or checkbox chips (§5.16).
+* **Removed Stray Single-Select Ticks:** The Battery selector check badge and battery helper-line `✓` are removed (the helper line is plain muted text, not a bordered strip); the Station shift selected-state tick is removed; the Governor toggle checkbox/tick is removed; the former notification preferences accordion/checkbox chips and their `✓` glyphs are removed from Launch and replaced by Settings switches. The Screen 5 affirmation banner checkmark is a celebratory prefix, not a selection indicator, and stays.
+
+### 5.16. Settings Pill Toggle Switch & Gentle Reminders Card
+* **Usage:** Boolean Settings preferences use a standard pill toggle switch, never checkmarks, checkbox chips, or accordion rows. Currently used for the three Gentle reminders rows in Root Settings (§5.13); no new time pickers or scheduling fields.
+* **Track & Thumb:** `48×28px` pill track with a `24×24px` white circular thumb (`#FFFFFF`) inset `2px`. ON: solid emerald `#10B981` track in both Light and Dark themes with the thumb translated right (`20px` travel). OFF: neutral cool-grey track `#CBD5E1` Light / `#334155` Dark with the thumb at the left. The thumb slides via `Animated.timing` (`160ms`, ease-out, native driver); when reduce motion is enabled (`useReducedMotion`), the thumb snaps to its state with no animation. Component: `src/components/settings/ToggleSwitch.tsx`; theme tokens: `switchTrackOn`, `switchTrackOff`, `switchThumb`, and `divider` in `src/theme/tokens.ts`.
+* **Touch Target & Focus:** Minimum `44×44px` tap target around each switch (`52×44px` in the reminders card), aligned flush right and vertically centered in the row; rows themselves are not pressable. Keyboard focus shows a `2px` `selectionBorder` focus-visible outline around the switch target (transparent at rest).
+* **Accessibility:** `accessibilityRole="switch"` (plus `role="switch"`), `aria-checked={enabled}` / `accessibilityState.checked`, formatter-derived `accessibilityLabel` (`formatGentleReminderToggleAccessibilityLabel`), and title/description association via `aria-labelledby` / `aria-describedby` pointing at the row title/description `nativeID`s.
+* **Gentle Reminders Card:** Section header above a single non-collapsible card (`16px` radius, Light `#FFFFFF` / `1px #DDE3E8`, Dark card/hairline tokens, no nested borders); three rows separated by `1px` `#EEF2F5` Light / `#26303B` Dark hairlines; bold primary row titles and smaller muted secondary descriptions; no checkmarks, mint fills, emerald row borders, chevrons, or accordion chrome. Row copy is owned by `src/copy/notificationsCopy.ts` and `src/notifications/notificationCopy.ts`.
 
 ---
 

@@ -13,10 +13,18 @@ describe('Design system tokens', () => {
     expect(lightPalette.canvas).toBe('#EEF1F3');
     expect(lightPalette.card).toBe('#FFFFFF');
     expect(lightPalette.accentPrimary).toBe('#10B981');
+    expect(lightPalette.divider).toBe('#EEF2F5');
+    expect(lightPalette.switchTrackOn).toBe('#10B981');
+    expect(lightPalette.switchTrackOff).toBe('#CBD5E1');
+    expect(lightPalette.switchThumb).toBe('#FFFFFF');
 
     expect(darkPalette.canvas).toBe('#0D1115');
     expect(darkPalette.card).toBe('#171D24');
     expect(darkPalette.accentPrimary).toBe('#10B981');
+    expect(darkPalette.divider).toBe('#26303B');
+    expect(darkPalette.switchTrackOn).toBe('#10B981');
+    expect(darkPalette.switchTrackOff).toBe('#334155');
+    expect(darkPalette.switchThumb).toBe('#FFFFFF');
   });
 
   it('defines layout spacing, radii, and touch target minimums', () => {

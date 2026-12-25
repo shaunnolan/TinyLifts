@@ -1,13 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  GENTLE_REMINDERS_HEADING,
+  GENTLE_REMINDERS_SUBTITLE,
   NOTIFICATION_CHANNEL_COPY,
   NOTIFICATION_PREFERENCES_COPY,
+  formatGentleReminderToggleAccessibilityLabel,
 } from '../copy/notificationsCopy';
 import {
   allNotificationCopy,
   BANNED_NOTIFICATION_TERMS,
   containsMissedWorkoutCount,
   findBannedNotificationTerms,
+  GENTLE_REMINDER_ROWS,
   INACTIVITY_REENGAGEMENT_DAYS,
   INACTIVITY_REENGAGEMENT_SECONDS,
   MISSED_WORKOUT_COUNT_PATTERN,
@@ -53,18 +57,65 @@ describe('Notification copy catalogue', () => {
     );
   });
 
-  it('includes card and channel copy in the policy catalogue', () => {
+  it('defines the Gentle reminders settings section rows and copy', () => {
+    expect(GENTLE_REMINDER_ROWS.map((row) => row.id)).toEqual([
+      'heading-home',
+      'sneakers-on',
+      'reengagement',
+    ]);
+    expect(GENTLE_REMINDER_ROWS.map((row) => row.testID)).toEqual([
+      'gentle-reminder-heading-home',
+      'gentle-reminder-sneakers-on',
+      'gentle-reminder-gentle-check-in',
+    ]);
+    expect(GENTLE_REMINDER_ROWS[0]).toMatchObject({
+      label: TRANSITION_ANCHORS['heading-home'].label,
+      description: TRANSITION_ANCHORS['heading-home'].description,
+    });
+    expect(GENTLE_REMINDER_ROWS[1]).toMatchObject({
+      label: TRANSITION_ANCHORS['sneakers-on'].label,
+      description: TRANSITION_ANCHORS['sneakers-on'].description,
+    });
+    expect(GENTLE_REMINDER_ROWS[2]).toMatchObject({
+      label: NOTIFICATION_PREFERENCES_COPY.reengagementLabel,
+      description: NOTIFICATION_PREFERENCES_COPY.reengagementDescription,
+    });
+    expect(GENTLE_REMINDERS_HEADING).not.toMatch(/optional/i);
+    expect(GENTLE_REMINDERS_HEADING).not.toMatch(/\d/);
+    expect(NOTIFICATION_PREFERENCES_COPY.reengagementDescription).not.toMatch(
+      /\bquiet\b[^.]*\bquiet\b/i
+    );
+    expect(
+      formatGentleReminderToggleAccessibilityLabel(
+        GENTLE_REMINDER_ROWS[0].label
+      )
+    ).toContain(GENTLE_REMINDERS_HEADING);
+  });
+
+  it('includes settings section and channel copy in the policy catalogue', () => {
     const catalogue = allNotificationCopy();
     expect(catalogue).toEqual(
       expect.arrayContaining([
+        GENTLE_REMINDERS_HEADING,
+        GENTLE_REMINDERS_SUBTITLE,
         NOTIFICATION_PREFERENCES_COPY.header,
+        NOTIFICATION_PREFERENCES_COPY.heading,
         NOTIFICATION_PREFERENCES_COPY.intro,
+        NOTIFICATION_PREFERENCES_COPY.subtitle,
         NOTIFICATION_PREFERENCES_COPY.reengagementLabel,
         NOTIFICATION_PREFERENCES_COPY.reengagementDescription,
+        ...GENTLE_REMINDER_ROWS.flatMap((row) => [
+          row.label,
+          row.description,
+        ]),
+        formatGentleReminderToggleAccessibilityLabel(
+          NOTIFICATION_PREFERENCES_COPY.reengagementLabel
+        ),
         NOTIFICATION_CHANNEL_COPY.name,
         NOTIFICATION_CHANNEL_COPY.description,
       ])
     );
+    expect(NOTIFICATION_CHANNEL_COPY.name).toBe(GENTLE_REMINDERS_HEADING);
   });
 
   it('never uses shame, overdue, or streak language anywhere in copy', () => {

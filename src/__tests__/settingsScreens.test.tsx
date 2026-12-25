@@ -13,6 +13,10 @@ import EquipmentSettingsRoute from '../../app/settings/equipment';
 import SettingsRoute from '../../app/settings/index';
 import { EquipmentSettingsScreen } from '../components/settings/EquipmentSettingsScreen';
 import { RootSettingsScreen } from '../components/settings/RootSettingsScreen';
+import {
+  GENTLE_REMINDERS_CARD_RADIUS,
+  GENTLE_REMINDERS_CARD_TEST_ID,
+} from '../components/settings/GentleRemindersSection';
 import { SettingsEntryButton } from '../components/settings/SettingsEntryButton';
 import {
   APPEARANCE_TITLE,
@@ -41,6 +45,11 @@ import {
 } from '../copy/settingsCopy';
 import { fmtKg } from '../copy/weight';
 import {
+  GENTLE_REMINDERS_HEADING,
+  GENTLE_REMINDERS_SUBTITLE,
+} from '../copy/notificationsCopy';
+import { GENTLE_REMINDER_ROWS } from '../notifications/notificationCopy';
+import {
   DEFAULT_APP_SETTINGS,
   DEFAULT_HOME_PLATE_PAIRS,
   MAX_HOME_PLATE_PAIRS,
@@ -52,6 +61,7 @@ import {
 import { flushLedgerPersistence } from '../storage/ledgerStorage';
 import { loadSettings } from '../storage/settingsStorage';
 import { usePreferencesStore } from '../store/preferencesStore';
+import { useNotificationPreferencesStore } from '../store/notificationPreferencesStore';
 import { useSessionStore } from '../store/sessionStore';
 import {
   flushSettingsPersistence,
@@ -109,6 +119,10 @@ function resetStores() {
     hydrated: true,
   });
   usePreferencesStore.setState({ cueMode: 'sound-and-haptics' });
+  useNotificationPreferencesStore.setState({
+    anchors: { 'heading-home': false, 'sneakers-on': false },
+    reengagement: false,
+  });
   useSessionStore.setState({ feedbackMuted: false });
 }
 
@@ -171,9 +185,11 @@ describe('Settings screens', () => {
   describe('Root Settings screen', () => {
     it.each([
       { theme: 'light' as const, width: 390 },
+      { theme: 'light' as const, width: 360 },
+      { theme: 'dark' as const, width: 390 },
       { theme: 'dark' as const, width: 360 },
     ])(
-      'renders three cards with exact tokens in $theme at $width px',
+      'renders four sections with exact tokens in $theme at $width px',
       async ({ theme, width }) => {
         mockWindowWidth(width);
         const onBack = jest.fn();
@@ -196,6 +212,8 @@ describe('Settings screens', () => {
         expect(screen.getByText(APPEARANCE_TITLE)).toBeTruthy();
         expect(screen.getByText(FEEDBACK_TITLE)).toBeTruthy();
         expect(screen.getByText(EQUIPMENT_ROW_TITLE)).toBeTruthy();
+        expect(screen.getByText(GENTLE_REMINDERS_HEADING)).toBeTruthy();
+        expect(screen.getByText(GENTLE_REMINDERS_SUBTITLE)).toBeTruthy();
 
         for (const cardID of [
           'settings-appearance-card',
@@ -203,6 +221,42 @@ describe('Settings screens', () => {
           'settings-equipment-card',
         ]) {
           expectCardTokens(screen.getByTestId(cardID), palette);
+        }
+        expect(
+          flattenedStyle(screen.getByTestId(GENTLE_REMINDERS_CARD_TEST_ID))
+        ).toMatchObject({
+          backgroundColor: palette.card,
+          borderColor: palette.border,
+          borderWidth: 1,
+          borderRadius: GENTLE_REMINDERS_CARD_RADIUS,
+          padding: 0,
+        });
+
+        const sectionOrder = collectTestIds(screen.toJSON());
+        expect(
+          sectionOrder.indexOf('settings-appearance-card')
+        ).toBeLessThan(sectionOrder.indexOf('settings-feedback-card'));
+        expect(
+          sectionOrder.indexOf('settings-feedback-card')
+        ).toBeLessThan(sectionOrder.indexOf('settings-equipment-card'));
+        expect(
+          sectionOrder.indexOf('settings-equipment-card')
+        ).toBeLessThan(sectionOrder.indexOf(GENTLE_REMINDERS_CARD_TEST_ID));
+        expect(
+          sectionOrder.indexOf(GENTLE_REMINDERS_CARD_TEST_ID)
+        ).toBeLessThan(sectionOrder.indexOf('settings-saved-caption'));
+
+        expect(screen.getAllByRole('switch')).toHaveLength(
+          GENTLE_REMINDER_ROWS.length
+        );
+        for (const row of GENTLE_REMINDER_ROWS) {
+          expect(screen.getByText(row.label)).toBeTruthy();
+          expect(screen.getByText(row.description)).toBeTruthy();
+          const toggle = screen.getByTestId(row.testID);
+          expect(toggle.props.accessibilityRole).toBe('switch');
+          expect(toggle.props.accessibilityState).toMatchObject({
+            checked: false,
+          });
         }
 
         const backButton = screen.getByTestId('settings-back-button');

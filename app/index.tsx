@@ -5,7 +5,6 @@ import { BatterySelector } from '../src/components/BatterySelector';
 import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
-import { NotificationPreferencesCard } from '../src/components/NotificationPreferencesCard';
 import { PlateChangeStrip } from '../src/components/PlateChangeStrip';
 import { PreworkBreatherScreen } from '../src/components/PreworkBreatherScreen';
 import { RestTimerScreen } from '../src/components/RestTimerScreen';
@@ -443,8 +442,6 @@ export default function EmptyBarSmokeScreen() {
           onPress={startEmptyBar}
         />
       </View>
-
-      <NotificationPreferencesCard />
     </ScreenContainer>
   );
 }
