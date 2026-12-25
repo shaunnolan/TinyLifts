@@ -23,6 +23,7 @@ concurrency:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: write
 
@@ -52,6 +53,8 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: package-lock.json
 
       - name: Resolve version metadata
         env:
@@ -164,6 +167,13 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease bundleRelease --no-daemon
+          # Use 'arm64-v8a' alone for modern-device sideloading, or
+          # 'arm64-v8a,armeabi-v7a' to keep older 32-bit phones supported too.
+          if [[ "$IS_RELEASE" == "true" ]]; then
+            ./gradlew assembleRelease bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
+          else
+            ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+          fi
 
       - name: Verify signatures and collect outputs
         run: |
