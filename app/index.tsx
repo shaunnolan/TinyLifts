@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { AdjustWeightTrigger } from '../src/components/AdjustWeightTrigger';
 import { BarbellSleeve } from '../src/components/BarbellSleeve';
 import { BatterySelector } from '../src/components/BatterySelector';
 import { CueModeToggle } from '../src/components/CueModeToggle';
@@ -7,10 +8,12 @@ import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
 import { PlateChangeStrip } from '../src/components/PlateChangeStrip';
 import { PreworkBreatherScreen } from '../src/components/PreworkBreatherScreen';
+import { ReentryCard } from '../src/components/ReentryCard';
 import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
 import { SessionCompleteScreen } from '../src/components/SessionCompleteScreen';
 import { StationShiftScreen } from '../src/components/StationShiftScreen';
+import { WeightAdjustSheet } from '../src/components/WeightAdjustSheet';
 import { SettingsEntryButton } from '../src/components/settings/SettingsEntryButton';
 import {
   AppText,
@@ -34,6 +37,10 @@ import {
 import { useTheme } from '../src/theme/ThemeProvider';
 import { radii } from '../src/theme/tokens';
 import {
+  getWorkingWeightKg,
+  type WorkingWeightsKg,
+} from '../src/program/liftWeights';
+import {
   BATTERY_META,
   generateWarmupRamp,
   getFirstSetPreview,
@@ -42,6 +49,7 @@ import {
 } from '../src/program/programEngine';
 import {
   getPlateChange,
+  roundPlateWeight,
   solvePlateLoading,
 } from '../src/solver/plateSolver';
 import {
@@ -63,8 +71,10 @@ function ActiveSetScreen() {
     bankSession,
     resetToLaunch,
     equipmentConfig,
+    applyWeightAdjustments,
   } = useSessionStore();
   const [showRepGrid, setShowRepGrid] = useState(false);
+  const [adjustSheetOpen, setAdjustSheetOpen] = useState(false);
 
   const plan = useMemo(
     () =>
@@ -84,6 +94,7 @@ function ActiveSetScreen() {
 
   useEffect(() => {
     setShowRepGrid(false);
+    setAdjustSheetOpen(false);
   }, [currentSet?.key]);
 
   const handleCompleteSet = (actualReps?: number) => {
@@ -102,6 +113,23 @@ function ActiveSetScreen() {
   const currentWeightKg = currentSet
     ? selectSetWeightKg({ liftWeights, equipmentConfig }, currentSet)
     : barWeightKg;
+  const currentWorkBaselineKg = currentSet
+    ? roundPlateWeight(
+        Math.max(
+          getWorkingWeightKg(currentSet.liftId, liftWeights),
+          barWeightKg
+        )
+      )
+    : barWeightKg;
+  const handleApplyAdjustedWeight = (weightKg: number) => {
+    if (!currentSet) {
+      return;
+    }
+    const adjustedWeights: WorkingWeightsKg = {};
+    adjustedWeights[currentSet.liftId] = weightKg;
+    applyWeightAdjustments(adjustedWeights);
+    setAdjustSheetOpen(false);
+  };
   const platePlan = useMemo(
     () =>
       solvePlateLoading({
@@ -196,126 +224,150 @@ function ActiveSetScreen() {
   );
 
   return (
-    <ScreenContainer
-      testID="active-set-screen"
-      footer={
-        <View style={styles.actions}>
-          <PrimaryButton
-            testID="done-reps-button"
-            label={formatDoneButtonLabel(currentSet.reps, isWarmupSet)}
-            onPress={() => handleCompleteSet()}
-          />
-          {!isWarmupSet ? (
-            showRepGrid ? (
-              <NeutralRepGrid
-                targetReps={currentSet.reps}
-                onSelect={handleCompleteSet}
-              />
-            ) : currentSet.reps > 1 ? (
-              <Pressable
-                testID="hit-fewer-reps-button"
-                accessibilityRole="button"
-                cancelable={false}
-                onPress={() => setShowRepGrid(true)}
-                style={({ pressed }) => [
-                  styles.secondaryAction,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.border,
-                    opacity: pressed ? 0.85 : 1,
-                  },
-                ]}
-              >
-                <AppText variant="body-md" color="secondary">
-                  {formatHitFewerRepsLabel(currentSet.reps)}
-                </AppText>
-              </Pressable>
-            ) : null
-          ) : null}
-          <Pressable
-            testID="bank-today-button"
-            accessibilityRole="button"
-            cancelable={false}
-            onPress={handleExitToLaunch}
-            style={({ pressed }) => [
-              styles.exitLink,
-              { opacity: pressed ? 0.7 : 1 },
-            ]}
-          >
-            <AppText variant="body-md" color="secondary">
-              {ACTIVE_SET_COPY.bankToday}
-            </AppText>
-          </Pressable>
-        </View>
-      }
-    >
-      <View style={styles.topRow}>
-        <StatusPill
-          label={formatProgramWorkoutPill(plan.programName, workoutId)}
-        />
-        <CueModeToggle />
-      </View>
-
-      {emptyBarPrimerCue ? (
-        <AppText
-          testID="empty-bar-primer-cue"
-          variant="body-sm"
-          color="secondary"
-        >
-          {emptyBarPrimerCue}
-        </AppText>
-      ) : null}
-
-      <SurfaceCard testID="active-set-card">
-        <View style={styles.cardStack}>
+    <>
+      <ScreenContainer
+        testID="active-set-screen"
+        footer={
+          <View style={styles.actions}>
+            <PrimaryButton
+              testID="done-reps-button"
+              label={formatDoneButtonLabel(currentSet.reps, isWarmupSet)}
+              onPress={() => handleCompleteSet()}
+            />
+            {!isWarmupSet ? (
+              showRepGrid ? (
+                <NeutralRepGrid
+                  targetReps={currentSet.reps}
+                  onSelect={handleCompleteSet}
+                />
+              ) : currentSet.reps > 1 ? (
+                <Pressable
+                  testID="hit-fewer-reps-button"
+                  accessibilityRole="button"
+                  cancelable={false}
+                  onPress={() => setShowRepGrid(true)}
+                  style={({ pressed }) => [
+                    styles.secondaryAction,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ]}
+                >
+                  <AppText variant="body-md" color="secondary">
+                    {formatHitFewerRepsLabel(currentSet.reps)}
+                  </AppText>
+                </Pressable>
+              ) : null
+            ) : null}
+            <Pressable
+              testID="bank-today-button"
+              accessibilityRole="button"
+              cancelable={false}
+              onPress={handleExitToLaunch}
+              style={({ pressed }) => [
+                styles.exitLink,
+                { opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <AppText variant="body-md" color="secondary">
+                {ACTIVE_SET_COPY.bankToday}
+              </AppText>
+            </Pressable>
+          </View>
+        }
+      >
+        <View style={styles.topRow}>
           <StatusPill
-            testID="active-set-status-pill"
-            label={formatSetRoleLabel(currentSet)}
-            tone={isWarmupSet ? 'warmup' : 'work'}
+            label={formatProgramWorkoutPill(plan.programName, workoutId)}
           />
-          <AppText variant="h2">{currentSet.liftName}</AppText>
-          <AppText variant="display-1" tabular>
-            {formatRepsWeight(currentSet.reps, currentWeightKg)}
-          </AppText>
-          {isWarmupSet ? (
-            <AppText
-              testID="warmup-set-cue"
-              variant="body-sm"
-              color="secondary"
-              style={styles.warmupCue}
-            >
-              {ACTIVE_SET_COPY.warmupCue}
-            </AppText>
-          ) : null}
-          {!renderEmptyBarSleeve &&
-          (loadedPlatesPerSideKg.length > 0 ||
-            platePlan.targetPlatesPerSideKg.length > 0 ||
-            currentWeightKg > barWeightKg) ? (
-            <BarbellSleeve
-              testID="active-barbell-sleeve"
-              plan={platePlan}
-              unchangedCount={activePlateChange.unchangedCount}
-            >
-              {activePlateChangeStrip}
-            </BarbellSleeve>
-          ) : (
-            <EmptyBarSleeve weightKg={equipmentConfig.barWeightKg}>
-              {activePlateChangeStrip}
-            </EmptyBarSleeve>
-          )}
-          {platePlan.note ? (
-            <AppText
-              testID="active-set-rounded-note"
-              variant="caption"
-              color="secondary"
-              tabular
-            >
-              {platePlan.note}
-            </AppText>
-          ) : null}
+          <CueModeToggle />
         </View>
-      </SurfaceCard>
-    </ScreenContainer>
+
+        {emptyBarPrimerCue ? (
+          <AppText
+            testID="empty-bar-primer-cue"
+            variant="body-sm"
+            color="secondary"
+          >
+            {emptyBarPrimerCue}
+          </AppText>
+        ) : null}
+
+        <SurfaceCard testID="active-set-card">
+          <View style={styles.cardStack}>
+            <StatusPill
+              testID="active-set-status-pill"
+              label={formatSetRoleLabel(currentSet)}
+              tone={isWarmupSet ? 'warmup' : 'work'}
+            />
+            <View style={styles.headingRow}>
+              <AppText variant="h2" style={styles.heading}>
+                {currentSet.liftName}
+              </AppText>
+              {!isWarmupSet ? (
+                <AdjustWeightTrigger
+                  onPress={() => setAdjustSheetOpen(true)}
+                />
+              ) : null}
+            </View>
+            <AppText variant="display-1" tabular>
+              {formatRepsWeight(currentSet.reps, currentWeightKg)}
+            </AppText>
+            {isWarmupSet ? (
+              <AppText
+                testID="warmup-set-cue"
+                variant="body-sm"
+                color="secondary"
+                style={styles.warmupCue}
+              >
+                {ACTIVE_SET_COPY.warmupCue}
+              </AppText>
+            ) : null}
+            {!renderEmptyBarSleeve &&
+            (loadedPlatesPerSideKg.length > 0 ||
+              platePlan.targetPlatesPerSideKg.length > 0 ||
+              currentWeightKg > barWeightKg) ? (
+              <BarbellSleeve
+                testID="active-barbell-sleeve"
+                plan={platePlan}
+                unchangedCount={activePlateChange.unchangedCount}
+              >
+                {activePlateChangeStrip}
+              </BarbellSleeve>
+            ) : (
+              <EmptyBarSleeve weightKg={equipmentConfig.barWeightKg}>
+                {activePlateChangeStrip}
+              </EmptyBarSleeve>
+            )}
+            {platePlan.note ? (
+              <AppText
+                testID="active-set-rounded-note"
+                variant="caption"
+                color="secondary"
+                tabular
+              >
+                {platePlan.note}
+              </AppText>
+            ) : null}
+          </View>
+        </SurfaceCard>
+      </ScreenContainer>
+
+      {!isWarmupSet ? (
+        <WeightAdjustSheet
+          visible={adjustSheetOpen}
+          mode="single"
+          liftId={currentSet.liftId}
+          initialWeightKg={currentWeightKg}
+          baselineKg={currentWorkBaselineKg}
+          equipmentConfig={equipmentConfig}
+          onApply={handleApplyAdjustedWeight}
+          onRequestClose={() => setAdjustSheetOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -409,6 +461,8 @@ export default function EmptyBarSmokeScreen() {
         </AppText>
       </View>
 
+      <ReentryCard />
+
       <RunwayChecklist />
 
       <BatterySelector value={battery} onChange={setBattery} />
@@ -460,6 +514,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  headingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  heading: {
+    flex: 1,
   },
   cardStack: {
     gap: 10,
