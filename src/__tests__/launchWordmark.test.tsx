@@ -62,6 +62,11 @@ describe('Launch brand wordmark', () => {
     expect(APP_BRAND_COPY.name).toBe(
       `${APP_BRAND_COPY.firstWord} ${APP_BRAND_COPY.secondWord}`
     );
+    expect(APP_BRAND_COPY.name).toBe(APP_BRAND_COPY.name.toLowerCase());
+    expect(APP_BRAND_COPY.firstWord).toBe(APP_BRAND_COPY.firstWord.toLowerCase());
+    expect(APP_BRAND_COPY.secondWord).toBe(
+      APP_BRAND_COPY.secondWord.toLowerCase()
+    );
     expect(ACTIVE_SET_COPY.appName).toBe(APP_BRAND_COPY.name);
     expect(wordmark.props.accessibilityRole).toBe('header');
     expect(wordmark.props.accessibilityLabel).toBe(APP_BRAND_COPY.name);
@@ -71,7 +76,7 @@ describe('Launch brand wordmark', () => {
     expect(accent.props.children).toBe(APP_BRAND_COPY.secondWord);
   });
 
-  it('styles Tiny in primary ink medium and Lifts in bold emerald in light theme', async () => {
+  it('styles tiny in primary ink medium and lifts in bold emerald in light theme', async () => {
     const { getByTestId } = await renderLaunch('light');
     const primaryStyle = flattenedStyle(
       getByTestId(BRAND_WORDMARK_TEST_IDS.primary)

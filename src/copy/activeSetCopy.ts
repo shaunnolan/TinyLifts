@@ -17,9 +17,9 @@ const FIRST_SET_CONTRACT_COPY =
 const START_FIRST_SET_COPY = 'Start first set';
 
 export const APP_BRAND_COPY = {
-  name: 'Tiny Lifts',
-  firstWord: 'Tiny',
-  secondWord: 'Lifts',
+  name: 'tiny lifts',
+  firstWord: 'tiny',
+  secondWord: 'lifts',
 } as const;
 
 export const ACTIVE_SET_COPY = {

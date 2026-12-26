@@ -28,14 +28,14 @@ Chosen for its warm, humanist-geometric curves, approachable posture, and high r
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `display-1` | 44px | 800 (ExtraBold) | 1.1 | -0.02em | Primary oversized numeric or target displays (`5 reps × 70 kg`) |
 | `display-timer` | 44px | 700 (Bold) | 1.1 | 0.00em | Rest timer countdown display (`02:14`) |
-| `h1` | 28px | 800 (ExtraBold) | 1.2 | -0.01em | Screen titles; Launch header wordmark (`Tiny` / `Lifts`, see below) |
+| `h1` | 28px | 800 (ExtraBold) | 1.2 | -0.01em | Screen titles; Launch header wordmark (`tiny` / `lifts`, see below) |
 | `h2` | 20px | 700 (Bold) | 1.3 | -0.01em | Section headers, primary card titles (`Squat — First warm-up`) |
 | `body-lg` | 16px | 600 (Semibold) | 1.4 | normal | Primary CTA labels, prominent card text |
 | `body-md` | 14px | 400 (Regular) | 1.4 | normal | Standard copy, descriptions, secondary notes |
 | `body-sm` | 12px | 500 (Medium) | 1.4 | +0.01em | Status pills, metadata, secondary labels |
 | `caption` | 11px | 500 (Medium) | 1.3 | +0.02em | Micro labels, diagram annotations, plate weights |
 
-* **Launch App Wordmark (`Tiny Lifts`):** Render the Launch header branding as a text-only wordmark matching the splash logo lettering minus the weight-bar/leaf icon: `Tiny` in `h1` size (28px) Figtree Medium (500) `Primary Ink` (`#12161A` Light / `#F8FAFC` Dark), followed by `Lifts` in `h1` size Figtree Bold (700) emerald matching the logo (`#059669` Light / `#34D399` Dark; exported as `BRAND_WORDMARK_COLORS`). Keep the combined `h1` line height/tracking, expose an accessible header labeled `Tiny Lifts` (`testID="launch-wordmark"`), and render no icon beside the text. Split copy lives in `APP_BRAND_COPY` (`Tiny` / `Lifts` / combined `Tiny Lifts`).
+* **Launch App Wordmark (`tiny lifts`):** Render the Launch header branding as a lowercase, text-only wordmark matching the splash logo lettering minus the weight-bar/leaf icon: `tiny` in `h1` size (28px) Figtree Medium (500) `Primary Ink` (`#12161A` Light / `#F8FAFC` Dark), followed by `lifts` in `h1` size Figtree Bold (700) emerald matching the logo (`#059669` Light / `#34D399` Dark; exported as `BRAND_WORDMARK_COLORS`). Keep the combined `h1` line height/tracking, expose an accessible header labeled `tiny lifts` (`testID="launch-wordmark"`), and render no icon beside the text. Split copy lives in `APP_BRAND_COPY` (`tiny` / `lifts` / combined `tiny lifts`); all wordmark letters stay lowercase.
 
 ---
 
@@ -108,7 +108,7 @@ Low-glare, non-fatiguing palette for dim garages, early mornings, and low-stimul
 ## 5. UI Component Specifications
 
 ### 5.1. The "2-Minute Runway" Pill (Optional Prep)
-* **Placement:** Positioned directly **below** the two-tone `Tiny Lifts` wordmark header and greeting, and **above** the Battery Level Selector, using the standard `12px` section gap. Never placed above the app title.
+* **Placement:** Positioned directly **below** the lowercase two-tone `tiny lifts` wordmark header and greeting, and **above** the Battery Level Selector, using the standard `12px` section gap. Never placed above the app title.
 * **No Homepage Carryover Card:** Screen 1 renders no `Last session banked` card, text line, banner, or reserved placeholder above Quick prep. Two conditional cards slot between the greeting and Quick prep in fixed order: the automatic Shame-Free Re-entry Card (§5.11), then the `Unfinished workout` card (§5.20) for a stale persisted session or after `Save & leave`. Each card sits directly below the greeting/previous visible card and directly above the next visible slot/`Quick prep (optional) · 0/4`; when hidden a card renders nothing and reserves zero gap. Persisted session history, last-session effort/note, and timestamps stay in storage for Screen 5 and re-entry tier evaluation.
 * **Default State (Collapsed Pill):** A quiet single-line row (~44px height) with soft tint background (`#F8FAFC` / `#161C23`), subtle `1px` border, and trailing chevron (`▾`).
   * Label (sentence case, no lightning icon): `Quick prep (optional) · 0/4`

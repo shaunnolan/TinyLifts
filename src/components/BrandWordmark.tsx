@@ -24,7 +24,8 @@ export const BRAND_WORDMARK_TEST_IDS = {
 
 /**
  * Launch-only text wordmark matching the logo lettering minus the weight-bar
- * icon: "Tiny" in primary ink medium weight and "Lifts" in bold emerald.
+ * icon: lowercase "tiny" in primary ink medium weight and "lifts" in bold
+ * emerald.
  */
 export function BrandWordmark() {
   const { mode, colors } = useTheme();
