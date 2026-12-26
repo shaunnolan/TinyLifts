@@ -120,7 +120,6 @@ function makeBankedSession(
     addedKg: 100,
     effort: 'solid',
     note: 'Felt steady',
-    safeBonus: false,
     nextUpWorkoutId: 'B',
     nextUpLabel: 'Next: Workout B',
     bankedAt: '2026-01-01T10:00:00.000Z',

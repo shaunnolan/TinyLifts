@@ -30,7 +30,6 @@ import {
 } from '../copy/ledgerCopy';
 import { formatWeightKg } from '../copy/weight';
 import {
-  GOVERNOR_COPY,
   SESSION_COMPLETE_COPY,
   SESSION_COMPLETE_POLICY,
 } from '../copy/sessionCompleteCopy';
@@ -39,6 +38,7 @@ import { DOPAMINE_SNACKS } from '../ledger/dopamineSnacks';
 import {
   buildHeroLiftRows,
   buildNextUp,
+  computeBankedKg,
   DEFAULT_EFFORT_LEVEL,
   formatCarryoverSummary,
 } from '../ledger/ledgerMath';
@@ -54,6 +54,7 @@ import {
 import {
   clearLifetimeLedgerStorage,
   flushLedgerPersistence,
+  LIFETIME_LEDGER_STORAGE_KEY,
   loadLifetimeLedger,
 } from '../storage/ledgerStorage';
 import {
@@ -61,6 +62,10 @@ import {
   flushProgressionPersistence,
   loadProgressionState,
 } from '../storage/progressionStorage';
+import {
+  DEFAULT_APP_SETTINGS,
+  deriveEquipmentConfig,
+} from '../settings/settings';
 import {
   hydrateLedgerFromStorage,
   useSessionStore,
@@ -271,7 +276,6 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     runwayExpanded: false,
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
-    safeBonusEnabled: false,
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
@@ -321,7 +325,6 @@ function makePreviousSession(
     addedKg: 0,
     effort: null,
     note: '',
-    safeBonus: false,
     nextUpWorkoutId: workoutId === 'A' ? 'B' : 'A',
     nextUpLabel: buildNextUp('stronglifts-5x5', workoutId).label,
     bankedAt: '2026-01-01T10:00:00.000Z',
@@ -782,9 +785,15 @@ describe('Session Complete & Banked payoff', () => {
       color: lightPalette.inkPrimary,
     });
 
-    // Governor only on Full Battery.
-    expect(screen.getByTestId('governor-card')).toBeTruthy();
-    expect(screen.getByText(GOVERNOR_COPY.title)).toBeTruthy();
+    // Governor / Safe Bonus is deferred to v2: no card, toggle, or slot.
+    expect(screen.queryByTestId('governor-card')).toBeNull();
+    expect(screen.queryByTestId('governor-toggle')).toBeNull();
+    expect(
+      screen.queryByText(SESSION_COMPLETE_COPY.legacy.governorTitle)
+    ).toBeNull();
+    expect(
+      screen.queryByText(SESSION_COMPLETE_COPY.legacy.governorExplanation)
+    ).toBeNull();
 
     // Pinned safe-area footer CTA with concise label.
     const returnHomeButton = screen.getByTestId('return-home-button');
@@ -835,7 +844,6 @@ describe('Session Complete & Banked payoff', () => {
       addedKg: 150,
       effort: null,
       note: '',
-      safeBonus: false,
       nextUpWorkoutId: 'B',
       nextUpLabel: nextUpAfterWorkoutA,
       completedSets: [
@@ -936,12 +944,59 @@ describe('Session Complete & Banked payoff', () => {
     expect(state.workoutId).toBe('B');
     expect(state.sessionHistory).toHaveLength(1);
     expect(state.lastSession?.workoutId).toBe('A');
+    expect(state.lastSession?.affirmationIndex).toBe(0);
 
     await flushLedgerPersistence();
     const stored = await loadLifetimeLedger();
     expect(stored?.sessionsBanked).toBe(1);
     expect(stored?.sessionHistory).toHaveLength(1);
     expect(stored?.lastSession?.workoutId).toBe('A');
+    expect(stored?.lastSession?.affirmationIndex).toBe(0);
+  });
+
+  it('selects a no-repeat quote when ensureSessionCommitted commits an active session', async () => {
+    const previous = {
+      ...makePreviousSession('session-prev-quote', [
+        {
+          liftId: 'squat',
+          role: 'work',
+          ordinal: 1,
+          reps: 5,
+          targetWeightKg: 70,
+        },
+      ]),
+      affirmationIndex: 0,
+    };
+    resetStore({
+      phase: 'active',
+      battery: 'low',
+      workoutId: 'A',
+      targetWeightKg: 70,
+      completedSets: [
+        {
+          liftId: 'squat',
+          role: 'work',
+          ordinal: 1,
+          reps: 5,
+          targetWeightKg: 70,
+        },
+      ],
+      sessionsBanked: 1,
+      lifetimeBankKg: 350,
+      lastSession: previous,
+      sessionHistory: [previous],
+    });
+
+    await act(async () => {
+      useSessionStore.getState().ensureSessionCommitted();
+    });
+    const state = useSessionStore.getState();
+    expect(state.phase).toBe('banked');
+    expect(state.lastSession?.affirmationIndex).toBe(1);
+
+    await flushLedgerPersistence();
+    const stored = await loadLifetimeLedger();
+    expect(stored?.lastSession?.affirmationIndex).toBe(1);
   });
 
   it('re-persists an already-banked session as soon as Screen 5 opens', async () => {
@@ -957,7 +1012,6 @@ describe('Session Complete & Banked payoff', () => {
       addedKg: 100,
       effort: null,
       note: '',
-      safeBonus: false,
       nextUpWorkoutId: 'B' as const,
       nextUpLabel: nextUpAfterWorkoutA,
       bankedAt: '2026-01-01T10:00:00.000Z',
@@ -1035,24 +1089,93 @@ describe('Session Complete & Banked payoff', () => {
       workoutId: 'A',
       nextUpWorkoutId: 'B',
       addedKg: 150,
+      affirmationIndex: 0,
     });
     expect(restored.lastSession?.completedSets).toHaveLength(1);
   });
 
-  it('randomizes the embedded affirmation per mount using the rotating pool', async () => {
+  it('persists the committed affirmation quote and avoids repeating it on the next banked session', async () => {
     const first = await renderScreen('light');
     await bankAfterWarmup(first);
     expect(first.getByTestId('affirmation-text')).toHaveTextContent(
       DOPAMINE_SNACKS[0]
     );
+    expect(useSessionStore.getState().lastSession?.affirmationIndex).toBe(0);
+    await flushLedgerPersistence();
+    expect((await loadLifetimeLedger())?.lastSession?.affirmationIndex).toBe(0);
     await first.unmount();
 
+    // Re-mounting with a different RNG keeps the committed quote (no swap).
     (Math.random as jest.Mock).mockReturnValue(0.9999);
-    const second = await renderScreen('light');
-    expect(second.getByTestId('banked-screen')).toBeTruthy();
+    const remounted = await renderScreen('light');
+    expect(remounted.getByTestId('banked-screen')).toBeTruthy();
     expect(
-      second.getByTestId('affirmation-text')
-    ).toHaveTextContent(DOPAMINE_SNACKS[DOPAMINE_SNACKS.length - 1]);
+      remounted.getByTestId('affirmation-text')
+    ).toHaveTextContent(DOPAMINE_SNACKS[0]);
+    expect(useSessionStore.getState().sessionsBanked).toBe(1);
+    await fireEvent.press(remounted.getByTestId('return-home-button'));
+
+    // Next session would randomly pick index 0 again, but avoids the previous quote.
+    (Math.random as jest.Mock).mockReturnValue(0);
+    await bankAfterWarmup(remounted);
+    expect(
+      remounted.getByTestId('affirmation-text')
+    ).toHaveTextContent(DOPAMINE_SNACKS[1]);
+    expect(useSessionStore.getState().lastSession?.affirmationIndex).toBe(1);
+    expect(
+      useSessionStore
+        .getState()
+        .sessionHistory.map((session) => session.affirmationIndex)
+    ).toEqual([0, 1]);
+  });
+
+  it('hydrates legacy banked sessions missing affirmationIndex and keeps a stable quote on remount', async () => {
+    const legacySets: CompletedSetRecord[] = [
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 1,
+        reps: 5,
+        targetWeightKg: 70,
+      },
+    ];
+    const legacySession = makePreviousSession(
+      'session-legacy-quote',
+      legacySets
+    );
+    expect(legacySession).not.toHaveProperty('affirmationIndex');
+    resetStore({
+      phase: 'banked',
+      battery: 'low',
+      workoutId: 'A',
+      targetWeightKg: 70,
+      completedSets: legacySets,
+      sessionsBanked: 1,
+      lifetimeBankKg: 350,
+      lastSession: legacySession,
+      sessionHistory: [legacySession],
+    });
+
+    const screen = await renderScreen('light');
+    const shown = nodeText(screen.getByTestId('affirmation-text'));
+    const shownIndex = DOPAMINE_SNACKS.findIndex((quote) => quote === shown);
+    expect(shownIndex).toBeGreaterThanOrEqual(0);
+
+    await flushLedgerPersistence();
+    const stored = await loadLifetimeLedger();
+    expect(stored?.lastSession?.affirmationIndex).toBe(shownIndex);
+    expect(useSessionStore.getState().lastSession?.affirmationIndex).toBe(
+      shownIndex
+    );
+
+    // Re-rendering (e.g. selecting effort) never swaps the banner quote.
+    await fireEvent.press(screen.getByTestId('effort-chip-easy'));
+    expect(screen.getByTestId('affirmation-text')).toHaveTextContent(shown);
+    await screen.unmount();
+
+    (Math.random as jest.Mock).mockReturnValue(0.9999);
+    const remounted = await renderScreen('light');
+    expect(remounted.getByTestId('affirmation-text')).toHaveTextContent(shown);
   });
 
   it('renders work-set hero details, NEW PR medallion, singular/plural counts, and advances Low Battery Squat to Bench press', async () => {
@@ -1380,83 +1503,105 @@ describe('Session Complete & Banked payoff', () => {
     );
   });
 
-  it('offers at most one capped Safe Bonus toggle on Full Battery and can remove it', async () => {
-    const screen = await renderScreen('light');
-    await bankAfterWarmup(screen);
-
-    expect(screen.getAllByTestId('governor-toggle')).toHaveLength(1);
-    const governorToggle = screen.getByTestId('governor-toggle');
-    expect(governorToggle.props.accessibilityState).toMatchObject({
-      checked: false,
-    });
-    expect(
-      within(governorToggle).queryByText(SESSION_COMPLETE_COPY.checkmark)
-    ).toBeNull();
-    expect(
-      screen.getByText(GOVERNOR_COPY.explanation)
-    ).toBeTruthy();
-
-    const completedBefore = useSessionStore.getState().completedSets.length;
-    await fireEvent.press(screen.getByTestId('governor-toggle'));
-
-    const enabledGovernorToggle = screen.getByTestId('governor-toggle');
-    expect(enabledGovernorToggle.props.accessibilityState).toMatchObject({
-      checked: true,
-    });
-    expect(
-      within(enabledGovernorToggle).queryByText(SESSION_COMPLETE_COPY.checkmark)
-    ).toBeNull();
-    expect(flattenedStyle(enabledGovernorToggle)).toMatchObject({
-      backgroundColor: lightPalette.selectionFill,
-      borderColor: lightPalette.selectionBorder,
-      borderWidth: 1,
-    });
-    const enabledGovernorLabel = within(enabledGovernorToggle).getByText(
-      GOVERNOR_COPY.toggleLabel
-    );
-    expect(flattenedStyle(enabledGovernorLabel)).toMatchObject({
-      color: lightPalette.selectionInk,
-      fontFamily: fontFamilies.bold,
-    });
-    expect(useSessionStore.getState().safeBonusEnabled).toBe(true);
-    expect(useSessionStore.getState().lastSession?.safeBonus).toBe(true);
-    expect(screen.getByTestId('governor-active-note')).toBeTruthy();
-    expect(useSessionStore.getState().completedSets).toHaveLength(
-      completedBefore
-    );
-    expect(screen.getAllByTestId('governor-toggle')).toHaveLength(1);
-
-    await fireEvent.press(screen.getByTestId('governor-toggle'));
-    const disabledGovernorToggle = screen.getByTestId('governor-toggle');
-    expect(disabledGovernorToggle.props.accessibilityState).toMatchObject({
-      checked: false,
-    });
-    expect(
-      within(disabledGovernorToggle).queryByText(
-        SESSION_COMPLETE_COPY.checkmark
-      )
-    ).toBeNull();
-    expect(useSessionStore.getState().safeBonusEnabled).toBe(false);
-    expect(useSessionStore.getState().lastSession?.safeBonus).toBe(false);
-  });
-
-  it.each(['low', 'half'] as const)(
-    'never shows The Governor on %s battery sessions',
+  it.each(['full', 'half', 'low'] as const)(
+    'does not render The Governor / Safe Bonus card or slot on %s battery sessions',
     async (battery) => {
       resetStore({ battery });
       const screen = await renderScreen('light');
       await bankAfterWarmup(screen);
 
       expect(screen.getByTestId('banked-screen')).toBeTruthy();
-      expect(screen.queryByTestId('governor-card')).toBeNull();
-      expect(screen.queryByTestId('governor-toggle')).toBeNull();
-
-      await act(async () => {
-        useSessionStore.getState().toggleSafeBonus();
-      });
-      expect(useSessionStore.getState().safeBonusEnabled).toBe(false);
+      expect(screen.getByTestId('effort-logger')).toBeTruthy();
+      for (const removedTestId of [
+        'governor-card',
+        'governor-toggle',
+        'governor-active-note',
+      ]) {
+        expect(screen.queryByTestId(removedTestId)).toBeNull();
+      }
+      for (const removedCopy of [
+        SESSION_COMPLETE_COPY.legacy.governorTitle,
+        SESSION_COMPLETE_COPY.legacy.governorToggleLabel,
+        SESSION_COMPLETE_COPY.legacy.governorActiveNote,
+        SESSION_COMPLETE_COPY.legacy.governorExplanation,
+      ]) {
+        expect(screen.queryByText(removedCopy)).toBeNull();
+      }
+      expect(screen.queryByText(/safe bonus/i)).toBeNull();
     }
   );
+
+  it('hydrates a legacy persisted session carrying the old safeBonus field and renders Screen 5 cleanly', async () => {
+    const completedSets: CompletedSetRecord[] = [
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 1,
+        reps: 5,
+        targetReps: 5,
+        targetWeightKg: 70,
+      },
+    ];
+    const legacySession = {
+      id: 'session-legacy-bonus',
+      programId: 'stronglifts-5x5',
+      workoutId: 'A',
+      battery: 'full',
+      completedSets,
+      addedKg: 350,
+      effort: 'solid',
+      note: 'Legacy row',
+      safeBonus: true,
+      nextUpWorkoutId: 'B',
+      nextUpLabel: nextUpAfterWorkoutA,
+      bankedAt: '2026-01-01T10:00:00.000Z',
+    };
+    await AsyncStorage.setItem(
+      LIFETIME_LEDGER_STORAGE_KEY,
+      JSON.stringify({
+        lifetimeBankKg: 350,
+        sessionsBanked: 1,
+        feedbackMuted: false,
+        lastSession: legacySession,
+        sessionHistory: [legacySession],
+      })
+    );
+    await hydrateLedgerFromStorage();
+    const hydrated = useSessionStore.getState();
+    expect(hydrated.lastSession).toMatchObject({
+      id: 'session-legacy-bonus',
+      addedKg: 350,
+      effort: 'solid',
+      note: 'Legacy row',
+    });
+    expect(hydrated.lastSession).not.toHaveProperty('safeBonus');
+    expect(hydrated.lastSession).not.toHaveProperty('safeBonusEnabled');
+
+    useSessionStore.setState({
+      phase: 'banked',
+      workoutId: 'B',
+      completedSets,
+    });
+    const screen = await renderScreen('light');
+    expect(screen.getByTestId('banked-screen')).toBeTruthy();
+    expect(screen.queryByTestId('governor-card')).toBeNull();
+    expect(screen.queryByTestId('governor-toggle')).toBeNull();
+    expect(screen.queryByText(/safe bonus/i)).toBeNull();
+    expect(
+      screen.queryByText(SESSION_COMPLETE_COPY.legacy.governorTitle)
+    ).toBeNull();
+    const quoted = nodeText(screen.getByTestId('affirmation-text'));
+    expect(DOPAMINE_SNACKS.some((quote) => quote === quoted)).toBe(true);
+
+    await flushLedgerPersistence();
+    const stored = await loadLifetimeLedger();
+    expect(stored?.lastSession?.id).toBe('session-legacy-bonus');
+    expect(stored?.lastSession).not.toHaveProperty('safeBonus');
+    expect(stored?.lastSession?.affirmationIndex).toBeGreaterThanOrEqual(0);
+    expect(stored?.lastSession?.affirmationIndex).toBeLessThan(
+      DOPAMINE_SNACKS.length
+    );
+  });
 
   it('opens Session Complete and persists the ledger when all scheduled lifts finish', async () => {
     resetStore({ battery: 'low' });
@@ -1521,6 +1666,7 @@ describe('Session Complete & Banked payoff', () => {
     expect(state.lifetimeBankKg).toBe(970);
     expect(state.lastSession?.addedKg).toBe(970);
     expect(state.lastSession?.completedSets).toHaveLength(5);
+    expect(state.lastSession?.affirmationIndex).toBe(0);
     expect(state.lastSession?.nextUpWorkoutId).toBe('B');
     expect(state.lastSession?.nextUpLabel).toBe(
       nextUpAfterWorkoutA
@@ -1774,6 +1920,110 @@ describe('Session Complete & Banked payoff', () => {
     ).toBeTruthy();
     // 5 × 30 kg + 5 × 40 kg, counted at each set’s logged warm-up load.
     expect(useSessionStore.getState().lastSession?.addedKg).toBe(350);
+  });
+
+  it('logs solved achieved weights and uses them in rows, PR, medallion, and volume when nearest-available rounding applies', async () => {
+    resetStore({
+      battery: 'low',
+      liftWeights: { squat: 73 },
+      equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
+    });
+    const screen = await renderScreen('light');
+
+    await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
+    await completeRemainingWarmups(screen);
+    await fireEvent.press(screen.getByTestId('done-reps-button'));
+
+    expect(screen.getByTestId('banked-screen')).toBeTruthy();
+    const bankedSets =
+      useSessionStore.getState().lastSession?.completedSets ?? [];
+    const workSet = bankedSets.find((set) => set.role === 'work');
+    expect(workSet).toMatchObject({
+      liftId: 'squat',
+      reps: 5,
+      targetWeightKg: 73,
+      achievedWeightKg: 72.5,
+    });
+    for (const warmup of bankedSets.filter((set) => set.role === 'warmup')) {
+      expect(warmup.achievedWeightKg).toBe(warmup.targetWeightKg);
+    }
+
+    const expectedVolume = computeBankedKg(
+      bankedSets,
+      useSessionStore.getState().targetWeightKg
+    );
+    expect(expectedVolume).toBe(982.5);
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(expectedVolume)
+    );
+    expect(screen.getByTestId('hero-lift-summary-squat')).toHaveTextContent(
+      `1${HERO_SUMMARY_COPY.timesSeparator}5${
+        HERO_SUMMARY_COPY.atSeparator
+      }${formatWeightKg(72.5)} ${HERO_SUMMARY_COPY.weightUnit}`
+    );
+    expect(screen.getByTestId('hero-lift-summary-squat')).not.toHaveTextContent(
+      formatWeightKg(73)
+    );
+    expect(nodeText(screen.getByTestId('top-lift-medallion-weight'))).toBe(
+      formatWeightKg(72.5)
+    );
+    expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.newPrLabel
+    );
+    expect(screen.getByTestId('hero-lift-pr-pill-squat')).toBeTruthy();
+  });
+
+  it('compares PRs against previous achieved loads so a rounded tie is TOP LIFT', async () => {
+    const previous = makePreviousSession('session-rounded-prev', [
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 1,
+        reps: 5,
+        targetReps: 5,
+        targetWeightKg: 73,
+        achievedWeightKg: 72.5,
+      },
+    ]);
+    const completedSets: CompletedSetRecord[] = [
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 1,
+        reps: 5,
+        targetReps: 5,
+        targetWeightKg: 73,
+        achievedWeightKg: 72.5,
+      },
+    ];
+    resetStore({
+      phase: 'banked',
+      battery: 'low',
+      workoutId: 'A',
+      targetWeightKg: 73,
+      completedSets,
+      sessionHistory: [previous],
+      sessionsBanked: 2,
+      lifetimeBankKg: 725,
+    });
+
+    const screen = await renderScreen('light');
+    expect(nodeText(screen.getByTestId('top-lift-medallion-weight'))).toBe(
+      formatWeightKg(72.5)
+    );
+    expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.topLiftLabel
+    );
+    expect(screen.queryByTestId('hero-lift-pr-pill-squat')).toBeNull();
+    expect(screen.getByTestId('hero-lift-summary-squat')).toHaveTextContent(
+      `${formatWeightKg(72.5)} ${HERO_SUMMARY_COPY.weightUnit}`
+    );
+    expect(screen.getByTestId('hero-lift-weight-squat')).toHaveTextContent(
+      `${formatWeightKg(72.5)} ${HERO_SUMMARY_COPY.weightUnit}`
+    );
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(362.5)
+    );
   });
 
   it('renders missed-rep work sets as a comma-joined row without slash fractions', async () => {

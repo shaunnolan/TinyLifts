@@ -11,6 +11,11 @@ import {
   MAX_SESSION_HISTORY,
 } from '../ledger/ledgerMath';
 import {
+  normalizeAffirmationIndex,
+  previousAffirmationIndex,
+  selectSessionAffirmationIndex,
+} from '../ledger/dopamineSnacks';
+import {
   BatteryLevel,
   CompletedSetRecord,
   generateSessionPlan,
@@ -203,7 +208,6 @@ export interface SessionStoreState {
   loadedPlatesPerSideKg: number[];
   sessionEffort: EffortLevel | null;
   sessionNote: string;
-  safeBonusEnabled: boolean;
   feedbackMuted: boolean;
   lastSession: BankedSessionLog | null;
   sessionHistory: BankedSessionLog[];
@@ -228,11 +232,12 @@ export interface SessionStoreState {
    * Idempotently commits and persists the session for Screen 5: re-persists an
    * already-banked session, or banks an active session with completed sets
    * once. Never double-counts sessions or advances the rotation twice.
+   * Optional `affirmationIndex` lets the Screen 5 open path use its preselected
+   * quote (or backfill a legacy banked record missing one) without swapping.
    */
-  ensureSessionCommitted: () => void;
+  ensureSessionCommitted: (options?: { affirmationIndex?: number }) => void;
   setEffort: (effort: EffortLevel | null) => void;
   setSessionNote: (note: string) => void;
-  toggleSafeBonus: () => void;
   toggleFeedbackMuted: () => void;
   setFeedbackMuted: (muted: boolean) => void;
   /**
@@ -333,13 +338,40 @@ type BankableState = Pick<
   | 'lifetimeBankKg'
   | 'sessionEffort'
   | 'sessionNote'
-  | 'safeBonusEnabled'
   | 'sessionHistory'
+  | 'lastSession'
 >;
+
+function resolvePreviousBankedAffirmationIndex(
+  state: Pick<SessionStoreState, 'sessionHistory' | 'lastSession'>
+): number | null {
+  if (state.sessionHistory.length > 0) {
+    return previousAffirmationIndex(state.sessionHistory);
+  }
+  return normalizeAffirmationIndex(state.lastSession?.affirmationIndex);
+}
+
+function replaceLastSessionInHistory(
+  history: BankedSessionLog[],
+  previousSession: BankedSessionLog,
+  updatedSession: BankedSessionLog
+): BankedSessionLog[] {
+  for (let index = history.length - 1; index >= 0; index -= 1) {
+    if (history[index].id === previousSession.id) {
+      return [
+        ...history.slice(0, index),
+        updatedSession,
+        ...history.slice(index + 1),
+      ];
+    }
+  }
+  return history;
+}
 
 function buildBankedPartial(
   state: BankableState,
-  completedSets: CompletedSetRecord[]
+  completedSets: CompletedSetRecord[],
+  preferredAffirmationIndex?: number | null
 ): Pick<
   SessionStoreState,
   | 'completedSets'
@@ -355,6 +387,10 @@ function buildBankedPartial(
   const sessionsBanked = state.sessionsBanked + 1;
   const equipmentConfig = resolveEquipmentConfig(state);
   const addedKg = computeBankedKg(completedSets, state.targetWeightKg);
+  const affirmationIndex = selectSessionAffirmationIndex({
+    previousIndex: resolvePreviousBankedAffirmationIndex(state),
+    preferredIndex: preferredAffirmationIndex,
+  });
   const draftNextUp = buildNextUp(
     state.programId,
     state.workoutId,
@@ -375,7 +411,7 @@ function buildBankedPartial(
     addedKg,
     effort: state.sessionEffort,
     note: state.sessionNote.trim(),
-    safeBonus: state.safeBonusEnabled,
+    affirmationIndex,
     nextUpWorkoutId: draftNextUp.workoutId,
     nextUpLabel: draftNextUp.label,
     bankedAt: new Date().toISOString(),
@@ -545,7 +581,6 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   loadedPlatesPerSideKg: [],
   sessionEffort: DEFAULT_EFFORT_LEVEL,
   sessionNote: '',
-  safeBonusEnabled: false,
   feedbackMuted: false,
   lastSession: null,
   sessionHistory: [],
@@ -565,7 +600,6 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       loadedPlatesPerSideKg: [],
       sessionEffort: DEFAULT_EFFORT_LEVEL,
       sessionNote: '',
-      safeBonusEnabled: false,
     }),
 
   completeCurrentSet: (actualReps?: number) => {
@@ -589,6 +623,17 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
 
       const targetWeightKg = selectSetWeightKg(state, currentSet);
       const isWorkSet = currentSet.role === 'work';
+      // Capture the load actually solved onto the bar (nearest-available
+      // rounding may differ from the planned target, e.g. 73 -> 72.5 kg) so
+      // Screen 5 rows, PRs, medallion, and volume agree with the active card.
+      const achievedWeightKg = solvePlateLoading({
+        targetWeightKg,
+        barWeightKg: equipmentConfig.barWeightKg,
+        availablePlatesKg: equipmentConfig.availablePlatesKg,
+        platePairLimits: equipmentConfig.platePairLimits,
+        currentPlatesPerSideKg: state.loadedPlatesPerSideKg,
+        mode: currentSet.role === 'warmup' ? 'warmup' : 'workset',
+      }).achievedWeightKg;
       // Warm-up sets always log their full target reps; the neutral rep grid
       // and missed-rep state only apply to heavy work sets.
       const reps = isWorkSet
@@ -603,6 +648,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           reps,
           targetReps: currentSet.reps,
           targetWeightKg,
+          achievedWeightKg,
         },
       ];
       const shortWorkFeedback: ShortSetFeedback | null =
@@ -850,20 +896,55 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
     }
   },
 
-  ensureSessionCommitted: () => {
+  ensureSessionCommitted: (options) => {
+    const requestedAffirmationIndex = normalizeAffirmationIndex(
+      options?.affirmationIndex
+    );
     let shouldPersist = false;
 
     set((state) => {
       if (state.phase === 'banked') {
         // Already banked: never re-bank or advance rotation again. Re-persisting
         // protects a finished session if the app is force-closed on Screen 5.
-        shouldPersist = state.lastSession !== null;
-        return state;
+        if (state.lastSession === null) {
+          return state;
+        }
+        shouldPersist = true;
+        if (
+          normalizeAffirmationIndex(state.lastSession.affirmationIndex) !== null
+        ) {
+          return state;
+        }
+        // Legacy persisted session without an affirmation index: backfill the
+        // same quote the view preselected so re-renders/reopens never swap.
+        const affirmationIndex = selectSessionAffirmationIndex({
+          previousIndex: previousAffirmationIndex(
+            state.sessionHistory,
+            state.lastSession.id
+          ),
+          preferredIndex: requestedAffirmationIndex,
+        });
+        const updated: BankedSessionLog = {
+          ...state.lastSession,
+          affirmationIndex,
+        };
+        return {
+          lastSession: updated,
+          sessionHistory: replaceLastSessionInHistory(
+            state.sessionHistory,
+            state.lastSession,
+            updated
+          ),
+        };
       }
       if (state.phase === 'active' && state.completedSets.length > 0) {
         shouldPersist = true;
         return {
-          ...buildBankedPartial(state, state.completedSets),
+          ...buildBankedPartial(
+            state,
+            state.completedSets,
+            requestedAffirmationIndex
+          ),
           lastSetFeedback: null,
           breatherEndsAt: null,
           restEndsAt: null,
@@ -916,32 +997,6 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         };
       }
       return { sessionNote: note };
-    });
-    if (useSessionStore.getState().phase === 'banked') {
-      void persistCurrentLedger();
-    }
-  },
-
-  toggleSafeBonus: () => {
-    set((state) => {
-      if (state.battery !== 'full') {
-        return state;
-      }
-      const nextEnabled = !state.safeBonusEnabled;
-      if (state.phase === 'banked' && state.lastSession) {
-        const updated: BankedSessionLog = {
-          ...state.lastSession,
-          safeBonus: nextEnabled,
-        };
-        return {
-          safeBonusEnabled: nextEnabled,
-          lastSession: updated,
-          sessionHistory: state.sessionHistory.map((session, index) =>
-            index === state.sessionHistory.length - 1 ? updated : session
-          ),
-        };
-      }
-      return { safeBonusEnabled: nextEnabled };
     });
     if (useSessionStore.getState().phase === 'banked') {
       void persistCurrentLedger();
@@ -1007,7 +1062,6 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       equipmentConfig: resolveEquipmentConfig(state),
       sessionEffort: DEFAULT_EFFORT_LEVEL,
       sessionNote: '',
-      safeBonusEnabled: false,
     }));
     void persistCurrentLedger();
     void persistProgression();

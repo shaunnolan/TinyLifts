@@ -6,6 +6,7 @@ import {
   LifetimeBankLedger,
   MAX_SESSION_HISTORY,
 } from '../ledger/ledgerMath';
+import { normalizeAffirmationIndex } from '../ledger/dopamineSnacks';
 import {
   BatteryLevel,
   CompletedSetRecord,
@@ -64,6 +65,13 @@ function sanitizeCompletedSet(value: unknown): CompletedSetRecord | null {
   ) {
     record.targetWeightKg = value.targetWeightKg;
   }
+  if (
+    typeof value.achievedWeightKg === 'number' &&
+    Number.isFinite(value.achievedWeightKg) &&
+    value.achievedWeightKg >= 0
+  ) {
+    record.achievedWeightKg = value.achievedWeightKg;
+  }
   return record;
 }
 
@@ -74,6 +82,10 @@ function sanitizeEffort(value: unknown): EffortLevel | null {
     : null;
 }
 
+/**
+ * Defensive session parse. Legacy optional fields such as the retired
+ * `safeBonus` flag are ignored silently rather than rejecting the payload.
+ */
 function sanitizeSession(value: unknown): BankedSessionLog | null {
   if (!isRecord(value)) {
     return null;
@@ -84,6 +96,8 @@ function sanitizeSession(value: unknown): BankedSessionLog | null {
         .filter((set): set is CompletedSetRecord => set !== null)
     : [];
 
+  const affirmationIndex = normalizeAffirmationIndex(value.affirmationIndex);
+
   return {
     id: typeof value.id === 'string' ? value.id : 'session',
     programId: oneOf(value.programId, PROGRAM_IDS, 'stronglifts-5x5'),
@@ -93,7 +107,7 @@ function sanitizeSession(value: unknown): BankedSessionLog | null {
     addedKg: Math.max(0, finiteNumber(value.addedKg)),
     effort: sanitizeEffort(value.effort),
     note: typeof value.note === 'string' ? value.note : '',
-    safeBonus: value.safeBonus === true,
+    ...(affirmationIndex !== null ? { affirmationIndex } : {}),
     nextUpWorkoutId: oneOf(value.nextUpWorkoutId, WORKOUT_IDS, 'B'),
     nextUpLabel: typeof value.nextUpLabel === 'string' ? value.nextUpLabel : '',
     bankedAt: typeof value.bankedAt === 'string' ? value.bankedAt : '',

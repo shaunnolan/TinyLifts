@@ -80,7 +80,12 @@ export interface BankedSessionLog {
   addedKg: number;
   effort: EffortLevel | null;
   note: string;
-  safeBonus: boolean;
+  /**
+   * Selected Screen 5 affirmation index, persisted when the session commits so
+   * re-mounting or reopening Screen 5 never swaps the banner. Optional for
+   * legacy records, which resolve stably without crashing.
+   */
+  affirmationIndex?: number;
   nextUpWorkoutId: WorkoutId;
   nextUpLabel: string;
   bankedAt: string;
@@ -105,16 +110,26 @@ export const EMPTY_LIFETIME_LEDGER: LifetimeBankLedger = {
 export const MAX_SESSION_HISTORY = 50;
 
 /**
- * Effective load for a completed set. Prefer the actual weight logged for the
- * set (including each warm-up ramp step). Legacy records without a per-set
- * weight fall back to bar weight for warm-ups and the session target weight
- * for work sets.
+ * Effective load for a completed set. Prefer the actual achieved weight solved
+ * onto the bar when present (nearest-available rounding may differ from the
+ * planned target), then the set's captured target weight (legacy records).
+ * Records without a per-set weight fall back to bar weight for warm-ups and
+ * the session target weight for work sets.
  */
 export function effectiveSetWeightKg(
-  set: Pick<CompletedSetRecord, 'role'> & { targetWeightKg?: number },
+  set: Pick<CompletedSetRecord, 'role'> & {
+    targetWeightKg?: number;
+    achievedWeightKg?: number;
+  },
   targetWeightKg: number,
   barWeightKg: number = DEFAULT_BAR_WEIGHT_KG
 ): number {
+  if (
+    typeof set.achievedWeightKg === 'number' &&
+    Number.isFinite(set.achievedWeightKg)
+  ) {
+    return set.achievedWeightKg;
+  }
   if (
     typeof set.targetWeightKg === 'number' &&
     Number.isFinite(set.targetWeightKg)
@@ -269,17 +284,27 @@ export function formatVaultDetails(
   const parts: string[] = [];
 
   if (workSets > 0) {
+    const topWorkWeightKg = Math.max(
+      ...completedSets
+        .filter((set) => set.role === 'work')
+        .map((set) => effectiveSetWeightKg(set, targetWeightKg, barWeightKg))
+    );
     parts.push(
       `${workSets} ${
         workSets === 1 ? VAULT_COPY.topSetSingular : VAULT_COPY.topSetPlural
       } ${VAULT_COPY.topSetOf} ${formatWeightKg(
-        targetWeightKg
+        topWorkWeightKg
       )} ${VAULT_COPY.weightUnit}`
     );
   }
   if (warmupSets > 0) {
+    const topWarmupWeightKg = Math.max(
+      ...completedSets
+        .filter((set) => set.role === 'warmup')
+        .map((set) => effectiveSetWeightKg(set, targetWeightKg, barWeightKg))
+    );
     parts.push(
-      `${formatWeightKg(barWeightKg)} ${VAULT_COPY.weightUnit} ${
+      `${formatWeightKg(topWarmupWeightKg)} ${VAULT_COPY.weightUnit} ${
         VAULT_COPY.warmupLabel
       }`
     );

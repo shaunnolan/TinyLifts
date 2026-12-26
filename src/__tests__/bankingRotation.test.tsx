@@ -73,7 +73,6 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     loadedPlatesPerSideKg: [],
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
-    safeBonusEnabled: false,
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
@@ -186,9 +185,13 @@ describe('Bank today routing and workout rotation', () => {
     );
     expect(screen.queryByTestId('hero-lift-pr-pill-squat')).toBeNull();
     expect(screen.queryByTestId('hero-lift-weight-squat')).toBeNull();
-    expect(
-      DOPAMINE_SNACKS.some((quote) => screen.queryByText(quote) !== null)
-    ).toBe(true);
+    const displayedIndex =
+      useSessionStore.getState().lastSession?.affirmationIndex;
+    expect(displayedIndex).toBeGreaterThanOrEqual(0);
+    expect(displayedIndex).toBeLessThan(DOPAMINE_SNACKS.length);
+    expect(screen.getByTestId('affirmation-text')).toHaveTextContent(
+      DOPAMINE_SNACKS[displayedIndex ?? 0]
+    );
     expect(screen.queryByText(/Gravity won|Same weight next time/i)).toBeNull();
     for (const effort of ['easy', 'solid', 'grind'] as const) {
       expect(
@@ -209,6 +212,7 @@ describe('Bank today routing and workout rotation', () => {
       workoutId: 'A',
       nextUpWorkoutId: 'B',
       nextUpLabel: expectedNextUpLabel,
+      affirmationIndex: displayedIndex,
       completedSets: [
         {
           liftId: 'squat',
