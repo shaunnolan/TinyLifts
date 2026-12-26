@@ -42,9 +42,25 @@ export const DATE_SUPPRESSION_POLICY = {
     /\b\d+\+?\s+(?:(?:workouts?|sessions?|days?|weeks?)\s+)?(?:missed|skipped|overdue|failed)\b|\b(?:missed|skipped|overdue|failed)\s+\d+\b/i,
 } as const;
 
-/** R5A stale Unfinished workout UI is retired; Launch renders no such card. */
+/**
+ * Stale (>= 24h) unfinished sessions show the quiet Launch Unfinished workout
+ * card. It may say the session is unfinished, but must never expose how many
+ * days/hours ago it was saved or any calendar date/time.
+ */
 export const STALE_WORKOUT_CARD_POLICY = {
-  removedCardTerms: ['Unfinished workout'],
+  title: 'Unfinished workout',
+  bannedElapsedTerms: [
+    'day ago',
+    'days ago',
+    'week ago',
+    'weeks ago',
+    'month ago',
+    'months ago',
+    'hour ago',
+    'hours ago',
+    'last trained',
+    'last lifted',
+  ],
 } as const;
 
 export interface DateSuppressionViolation {

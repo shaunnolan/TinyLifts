@@ -33,6 +33,7 @@ import {
 import {
   BREATHER_COPY,
   BREATHER_SKIP_LABEL,
+  CUE_MODE_META,
   DELTA_PREVIEW_CAPTION,
   REST_EXTEND_LABEL,
   REST_SKIP_LABEL,
@@ -42,6 +43,7 @@ import {
   expandPlanSets,
   generateSessionPlan,
 } from '../program/programEngine';
+import type { WorkingWeightsKg } from '../program/liftWeights';
 import { REST_MISSED_REP_HEADLINE } from '../program/progression';
 import { buildBreatherDeltaPreview } from '../rest/deltaPreview';
 import {
@@ -70,9 +72,17 @@ const initialMetrics = {
 const baseTime = Date.parse('2026-01-01T00:00:00.000Z');
 const createAudioPlayerMock = ExpoAudio.createAudioPlayer as jest.Mock;
 
-async function renderScreen(theme: 'light' | 'dark' = 'light') {
+async function renderScreen(
+  theme: 'light' | 'dark' = 'light',
+  width = 390
+) {
   return render(
-    <SafeAreaProvider initialMetrics={initialMetrics}>
+    <SafeAreaProvider
+      initialMetrics={{
+        ...initialMetrics,
+        frame: { ...initialMetrics.frame, width },
+      }}
+    >
       <ThemeProvider initialPreference={theme}>
         <EmptyBarSmokeScreen />
       </ThemeProvider>
@@ -87,7 +97,10 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'low',
     targetWeightKg: 20,
-    liftWeights: {},
+    // Explicit 70 kg Squat fixture for the 60→70 kg breather ramp scenario.
+    liftWeights: { squat: 70 },
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     completedSets: [],
     lastSetFeedback: null,
@@ -97,14 +110,25 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     restCuePlayed: false,
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
     equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     ...overrides,
   });
 }
 
-function completedLowSquatWarmups() {
-  const plan = generateSessionPlan('stronglifts-5x5', 'A', 'low');
-  return expandPlanSets(plan)
+function completedLowSquatWarmups(
+  liftWeights: WorkingWeightsKg = { squat: 70 }
+) {
+  const plan = generateSessionPlan(
+    'stronglifts-5x5',
+    'A',
+    'low',
+    undefined,
+    liftWeights
+  );
+  return expandPlanSets(plan, liftWeights)
     .filter((set) => set.role === 'warmup')
     .map((set) => ({
       liftId: set.liftId,
@@ -243,7 +267,7 @@ describe('Pre-work set breather', () => {
 
       const palette = theme === 'light' ? lightPalette : darkPalette;
       const screen = await renderScreen(theme);
-      const { getByTestId, getByText } = screen;
+      const { getByTestId, getByText, queryByTestId } = screen;
 
       const cardStyle = flattenedStyle(getByTestId('breather-card'));
       expect(cardStyle.backgroundColor).toBe(palette.card);
@@ -292,8 +316,51 @@ describe('Pre-work set breather', () => {
       );
       expect(pillStyle.borderWidth).toBe(0);
       expect(getByText(formatBreatherStatusLabel('Squat'))).toBeTruthy();
-      expect(getByTestId('cue-mode-toggle')).toBeTruthy();
+      const topRow = getByTestId('breather-top-row');
+      expect(flattenedStyle(topRow)).toMatchObject({
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+      });
+      expect(topRow.children).toHaveLength(1);
+      expect(queryByTestId('cue-mode-toggle')).toBeNull();
+      expect(queryByTestId('feedback-mute-toggle')).toBeNull();
 
+      screen.unmount();
+    }
+  );
+
+  it.each([
+    ['light', 360],
+    ['light', 390],
+    ['dark', 360],
+    ['dark', 390],
+  ] as const)(
+    'keeps the breather status pill flush-left with no inline audio/mute toggle in %s at %spx',
+    async (theme, width) => {
+      jest.useFakeTimers();
+      jest.setSystemTime(baseTime);
+      resetStore({
+        phase: 'breather',
+        completedSets: completedLowSquatWarmups(),
+        loadedPlatesPerSideKg: [5, 5, 5, 5],
+        breatherEndsAt: baseTime + BREATHER_DURATION_MS,
+      });
+
+      const screen = await renderScreen(theme, width);
+      const row = screen.getByTestId('breather-top-row');
+      expect(flattenedStyle(row)).toMatchObject({
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+      });
+      expect(row.children).toHaveLength(1);
+      expect(within(row).getByTestId('breather-context-pill')).toBeTruthy();
+      expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+      expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
+      for (const meta of Object.values(CUE_MODE_META)) {
+        expect(screen.queryByLabelText(meta.accessibilityLabel)).toBeNull();
+      }
       screen.unmount();
     }
   );
@@ -309,9 +376,16 @@ describe('Pre-work set breather', () => {
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
 
-    const plan = generateSessionPlan('stronglifts-5x5', 'A', 'low');
-    const warmupCount = expandPlanSets(plan).filter(
-      (set) => set.role === 'warmup'
+    const fixtureWeights = { squat: 70 };
+    const plan = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'low',
+      undefined,
+      fixtureWeights
+    );
+    const warmupCount = expandPlanSets(plan, fixtureWeights).filter(
+      (set) => set.liftId === 'squat' && set.role === 'warmup'
     ).length;
     for (let index = 0; index < warmupCount; index += 1) {
       await fireEvent.press(getByTestId('done-reps-button'));
@@ -399,6 +473,8 @@ describe('Pre-work set breather', () => {
     expectSettledWorkSetSleeve(screen, [25]);
 
     await fireEvent.press(getByTestId('done-reps-button'));
+    expect(getByTestId('battery-choice-screen')).toBeTruthy();
+    await fireEvent.press(getByTestId('battery-choice-finish-button'));
     expect(getByTestId('banked-screen')).toBeTruthy();
   });
 
@@ -408,9 +484,16 @@ describe('Pre-work set breather', () => {
     const { getByTestId, getByText } = screen;
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
-    const plan = generateSessionPlan('stronglifts-5x5', 'A', 'half');
-    const warmupCount = expandPlanSets(plan).filter(
-      (set) => set.role === 'warmup'
+    const fixtureWeights = { squat: 70 };
+    const plan = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'half',
+      undefined,
+      fixtureWeights
+    );
+    const warmupCount = expandPlanSets(plan, fixtureWeights).filter(
+      (set) => set.liftId === 'squat' && set.role === 'warmup'
     ).length;
     for (let index = 0; index < warmupCount; index += 1) {
       await fireEvent.press(getByTestId('done-reps-button'));
@@ -564,6 +647,8 @@ describe('Pre-work set breather', () => {
     expect(queryByTestId('delta-add-span')).toBeNull();
 
     await fireEvent.press(getByTestId('done-reps-button'));
+    expect(getByTestId('battery-choice-screen')).toBeTruthy();
+    await fireEvent.press(getByTestId('battery-choice-finish-button'));
     expect(getByTestId('banked-screen')).toBeTruthy();
   });
 
@@ -576,8 +661,15 @@ describe('Pre-work set breather', () => {
     expect(usePreferencesStore.getState().preworkBreatherEnabled).toBe(true);
     usePreferencesStore.setState({ preworkBreatherEnabled: false });
     const screen = await renderScreen();
-    const plan = generateSessionPlan('stronglifts-5x5', 'A', 'low');
-    const warmupCount = expandPlanSets(plan).filter(
+    const fixtureWeights = { squat: 70 };
+    const plan = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'low',
+      undefined,
+      fixtureWeights
+    );
+    const warmupCount = expandPlanSets(plan, fixtureWeights).filter(
       (set) => set.role === 'warmup'
     ).length;
 

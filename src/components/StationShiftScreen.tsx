@@ -12,15 +12,17 @@ import {
   formatEmptyBarReadySubtext,
   formatStationContextPill,
 } from '../copy/format';
+import { formatUndoLinkForSet } from '../copy/recoveryCopy';
 import { STATION_SHIFT_COPY } from '../copy/stationShiftCopy';
 import {
   selectSessionPlan,
   selectSetWeightKg,
+  selectUndoableSet,
   useSessionStore,
 } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { fontFamilies, radii, spacing, touchTargets } from '../theme/tokens';
-import { CueModeToggle } from './CueModeToggle';
+import { InlineUndoLink } from './InlineUndoLink';
 import {
   AppText,
   PrimaryButton,
@@ -52,6 +54,8 @@ export function StationShiftScreen() {
   const continueStationShift = useSessionStore(
     (state) => state.continueStationShift
   );
+  const undoLastSet = useSessionStore((state) => state.undoLastSet);
+  const undoableSet = useSessionStore(selectUndoableSet);
 
   const sessionPlan = useMemo(
     () =>
@@ -135,10 +139,17 @@ export function StationShiftScreen() {
             label={plan.ctaLabel}
             onPress={continueStationShift}
           />
+          {undoableSet ? (
+            <InlineUndoLink
+              testID="station-shift-undo-button"
+              label={formatUndoLinkForSet(undoableSet.set)}
+              onPress={undoLastSet}
+            />
+          ) : null}
         </View>
       }
     >
-      <View style={styles.topRow}>
+      <View testID="station-top-row" style={styles.topRow}>
         <StatusPill
           testID="station-context-pill"
           label={formatStationContextPill(
@@ -146,7 +157,6 @@ export function StationShiftScreen() {
             plan.toLiftName
           )}
         />
-        <CueModeToggle />
       </View>
       <AppText variant="h1">{plan.header}</AppText>
 
@@ -290,7 +300,7 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     gap: 8,
   },
   envBlock: {

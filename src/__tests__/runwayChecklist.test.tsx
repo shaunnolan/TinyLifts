@@ -48,6 +48,9 @@ function resetStore() {
     runwayExpanded: false,
     restEndsAt: null,
     restCuePlayed: false,
+    restCueScheduledFor: null,
+    lastSetUndo: null,
+    savedActiveSession: null,
   });
 }
 
@@ -188,6 +191,7 @@ describe('2-Minute Runway prep pill', () => {
   });
 
   it('resets the pill for a new session after banking', async () => {
+    useSessionStore.setState({ liftWeights: { squat: 70 } });
     const { getByTestId, getByText, queryByTestId } =
       await renderWithProviders('light');
 

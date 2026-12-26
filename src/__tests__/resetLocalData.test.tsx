@@ -35,6 +35,7 @@ import {
 import {
   NOTIFICATION_IDENTIFIERS,
 } from '../notifications/notificationScheduler';
+import { REST_CUE_NOTIFICATION_IDENTIFIER } from '../notifications/restCueNotification';
 import { createDefaultNotificationPreferences } from '../notifications/notificationPreferences';
 import { REST_DURATION_MS } from '../rest/restTimer';
 import {
@@ -53,6 +54,7 @@ import {
 import {
   APP_OWNED_STORAGE_KEYS,
 } from '../storage/storageKeys';
+import { buildActiveSessionSnapshot } from '../session/activeSession';
 import { useNotificationPreferencesStore } from '../store/notificationPreferencesStore';
 import { usePreferencesStore } from '../store/preferencesStore';
 import { resetLocalData } from '../store/resetLocalData';
@@ -294,6 +296,7 @@ async function seedDirtyStateAndStorage(): Promise<void> {
     restEndsAt: Date.now() + 180_000,
     restDurationMs: 240_000,
     restCuePlayed: true,
+    restCueScheduledFor: Date.now() + 90_000,
     stationEnvironment: 'separate-station',
     pendingStationShift: {
       fromLiftId: 'squat',
@@ -303,6 +306,41 @@ async function seedDirtyStateAndStorage(): Promise<void> {
       nextReps: 5,
     },
     loadedPlatesPerSideKg: [25],
+    stallCounts: { squat: 2 },
+    sessionExtended: true,
+    lastSetUndo: null,
+    savedActiveSession: buildActiveSessionSnapshot(
+      {
+        phase: 'active',
+        programId: 'starting-strength',
+        workoutId: 'B',
+        battery: 'low',
+        targetWeightKg: 40,
+        liftWeights: { squat: 100 },
+        completedSets: [
+          {
+            liftId: 'squat',
+            role: 'work',
+            ordinal: 1,
+            reps: 5,
+            targetReps: 5,
+            targetWeightKg: 100,
+          },
+        ],
+        loadedPlatesPerSideKg: [25],
+        restEndsAt: null,
+        breatherEndsAt: null,
+        restDurationMs: 180_000,
+        restCuePlayed: false,
+        restCueScheduledFor: null,
+        pendingStationShift: null,
+        lastSetFeedback: null,
+        lastSetUndo: null,
+        sessionEffort: 'grind',
+        sessionNote: 'stale note',
+      },
+      Date.now() - 90_000_000
+    ),
     sessionEffort: 'grind',
     sessionNote: 'stale note',
     feedbackMuted: true,
@@ -595,6 +633,7 @@ describe('Reset local data confirmation sheet', () => {
     for (const identifier of Object.values(NOTIFICATION_IDENTIFIERS)) {
       expect(cancelMock).toHaveBeenCalledWith(identifier);
     }
+    expect(cancelMock).toHaveBeenCalledWith(REST_CUE_NOTIFICATION_IDENTIFIER);
 
     const session = useSessionStore.getState();
     expect(session.phase).toBe('launch');
@@ -603,6 +642,8 @@ describe('Reset local data confirmation sheet', () => {
     expect(session.battery).toBe('full');
     expect(session.targetWeightKg).toBe(20);
     expect(session.liftWeights).toEqual({});
+    expect(session.stallCounts).toEqual({});
+    expect(session.sessionExtended).toBe(false);
     expect(session.sessionsBanked).toBe(0);
     expect(session.lifetimeBankKg).toBe(0);
     expect(session.completedSets).toEqual([]);
@@ -613,10 +654,13 @@ describe('Reset local data confirmation sheet', () => {
     expect(session.breatherEndsAt).toBeNull();
     expect(session.restEndsAt).toBeNull();
     expect(session.restCuePlayed).toBe(false);
+    expect(session.restCueScheduledFor).toBeNull();
     expect(session.restDurationMs).toBe(REST_DURATION_MS);
     expect(session.stationEnvironment).toBe('same-rack');
     expect(session.pendingStationShift).toBeNull();
     expect(session.loadedPlatesPerSideKg).toEqual([]);
+    expect(session.lastSetUndo).toBeNull();
+    expect(session.savedActiveSession).toBeNull();
     expect(session.sessionEffort).toBe(DEFAULT_EFFORT_LEVEL);
     expect(session.sessionNote).toBe('');
     expect(session.feedbackMuted).toBe(false);

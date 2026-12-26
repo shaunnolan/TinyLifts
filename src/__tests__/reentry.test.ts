@@ -259,7 +259,7 @@ describe('Re-entry weight calculation', () => {
     const equipment = deriveEquipmentConfig(cloneDefaultSettings().equipment);
     expect(
       getReentryWeightKg(70, equipment.barWeightKg, 0.1, equipment)
-    ).toBe(60);
+    ).toBe(62.5);
   });
 
   it('snaps downward to loadable Home Rack weights', () => {
@@ -268,28 +268,29 @@ describe('Re-entry weight calculation', () => {
       platePairLimits: { 20: 1, 10: 1 },
       maxLoadKg: 80,
     };
-    // 80 kg - 10%: raw 72 -> floored target 70 -> nearest Home Rack load 60.
+    // 80 kg - 10% = 72 kg (26 kg/side); stocked 20/10 pairs cap the load at 60 kg.
     expect(getReentryWeightKg(80, 20, 0.1, homeRack)).toBe(60);
-    // 60 kg - 10%: raw 54 -> floored target 50 -> nearest Home Rack load 40.
+    // 60 kg - 10% = 54 kg (17 kg/side); the heaviest Home Rack load <= target is 40 kg.
     expect(getReentryWeightKg(60, 20, 0.1, homeRack)).toBe(40);
-    // 30 kg - 10%: raw 27 -> floored target 25 -> only the bar fits.
+    // 30 kg - 10% = 27 kg (3.5 kg/side); available 20/10 kg plates are too
+    // heavy, so the result floors at the bar.
     expect(getReentryWeightKg(30, 20, 0.1, homeRack)).toBe(20);
   });
 
-  it('falls back to 1.25/0.5 kg micro-plates only when no >= 2.5 kg load fits above the bar', () => {
+  it('rounds down with 1.25/0.5 kg micro-plates when they are the only stocked plates', () => {
     const microOnly: ReentryPlateProfile = {
       availablePlatesKg: [1.25, 0.5],
       maxLoadKg: null,
     };
-    // 30 kg - 10% -> target 25 kg; micro-plates can load 25 kg.
-    expect(getReentryWeightKg(30, 20, 0.1, microOnly)).toBe(25);
+    // 30 kg - 10% = 27 kg, which is exactly loadable with micro-plates.
+    expect(getReentryWeightKg(30, 20, 0.1, microOnly)).toBe(27);
 
     const limitedMicro: ReentryPlateProfile = {
       availablePlatesKg: [1.25],
       platePairLimits: { 1.25: 1 },
       maxLoadKg: null,
     };
-    // Target 25 kg; one 1.25 kg pair per side loads 22.5 kg.
+    // Target 27 kg; one 1.25 kg pair per side loads 22.5 kg.
     expect(getReentryWeightKg(30, 20, 0.1, limitedMicro)).toBe(22.5);
 
     expect(
@@ -300,22 +301,21 @@ describe('Re-entry weight calculation', () => {
     ).toBe(20);
   });
 
-  it('prefers >= 2.5 kg loads over a closer micro-plate combination', () => {
+  it('rounds down using all stocked plates when only 10 kg and 1.25 kg plates are available', () => {
     const profileWithMicro = commercialProfile({
       availablePlatesKg: [10, 1.25],
     });
-    // 60 kg - 10% -> target 50 kg (15 kg/side). 10 kg plates load 40 kg,
-    // which wins over the exact 50 kg that micro-plates could make.
-    expect(getReentryWeightKg(60, 20, 0.1, profileWithMicro)).toBe(40);
+    // 60 kg - 10% = 54 kg (17 kg/side); the closest loadable side weight is
+    // 16.25 kg (10 + 5×1.25) -> 52.5 kg total.
+    expect(getReentryWeightKg(60, 20, 0.1, profileWithMicro)).toBe(52.5);
   });
 
-  it('uses the fallback when no >= 2.5 kg plate load fits above the bar', () => {
+  it('rounds down with micro-plates when they are the only plates that fit', () => {
     const profileWithMicro = commercialProfile({
       availablePlatesKg: [10, 1.25],
     });
-    // 38 kg - 10%: raw 34.2 -> target 30 kg (5 kg/side). A single 10 kg
-    // plate per side is too heavy, so micro-plates fill the 5 kg per side.
-    expect(getReentryWeightKg(38, 20, 0.1, profileWithMicro)).toBe(30);
+    // 38 kg - 10% = 34.2 kg (7.1 kg/side); 5 × 1.25 = 6.25 kg/side -> 32.5 kg.
+    expect(getReentryWeightKg(38, 20, 0.1, profileWithMicro)).toBe(32.5);
   });
 });
 

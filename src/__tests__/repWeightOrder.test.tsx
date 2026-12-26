@@ -51,6 +51,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     loadedPlatesPerSideKg: [],
     restEndsAt: null,
     restCuePlayed: false,
+    restCueScheduledFor: null,
+    lastSetUndo: null,
+    savedActiveSession: null,
     equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     ...overrides,
   });
@@ -63,6 +66,7 @@ describe('Rep × weight ordering', () => {
   });
 
   it('uses reps × weight on the launch card and active set display', async () => {
+    resetStore({ liftWeights: { squat: 70 } });
     const screen = await renderScreen();
 
     expect(screen.getByText(formatRepsWeight(5, 30))).toBeTruthy();
@@ -142,20 +146,20 @@ describe('Rep × weight ordering', () => {
 
     expect(deadliftFirstSet.role).toBe('warmup');
     expect(deadliftFirstSet.ordinal).toBe(1);
-    expect(deadliftFirstSet.weightKg).toBe(25);
+    expect(deadliftFirstSet.weightKg).toBe(20);
     expect(
       screen.getByText(
         formatStationStatusLine({
           liftName: sentenceCaseLiftName('deadlift'),
           reps: deadliftFirstSet.reps,
           weightKg: deadliftFirstSet.weightKg,
-          isEmptyBar: false,
+          isEmptyBar: true,
           role: deadliftFirstSet.role,
           ordinal: deadliftFirstSet.ordinal,
         })
       )
     ).toBeTruthy();
-    expect(screen.getByText('Next: Deadlift — Warm-up 1 (5 reps × 25 kg)')).toBeTruthy();
-    expect(screen.queryByText(/25 kg × 5/)).toBeNull();
+    expect(screen.getByText('Next: Deadlift — Empty bar (5 reps × 20 kg)')).toBeTruthy();
+    expect(screen.queryByText(/20 kg × 5/)).toBeNull();
   });
 });

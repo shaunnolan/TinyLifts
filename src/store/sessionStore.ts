@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { BREATHER_DURATION_MS } from '../breather/breatherTimer';
+import { roundVolumeKg } from '../copy/format';
 import { RUNWAY_STEPS } from '../copy/launchCopy';
 import {
   BankedSessionLog,
@@ -18,6 +19,7 @@ import {
 import {
   BatteryLevel,
   CompletedSetRecord,
+  DEFAULT_WORKOUT_ID,
   generateSessionPlan,
   getCurrentPlannedSet,
   isExerciseTransition,
@@ -30,15 +32,18 @@ import {
   WorkoutId,
 } from '../program/programEngine';
 import {
+  getWorkingWeightKg,
   getSetTargetWeightKg,
   WorkingWeightsKg,
 } from '../program/liftWeights';
 import {
   DeloadEvent,
-  evaluateDeloads,
+  evaluateSessionProgression,
+  LiftStallCounts,
   PersistedProgressionState,
   REST_MISSED_REP_HEADLINE,
   sanitizeLiftWeights,
+  type LiftLogEntry,
 } from '../program/progression';
 import {
   DEFAULT_STATION_ENVIRONMENT,
@@ -50,7 +55,32 @@ import {
   REST_DURATION_MS,
   shouldKeepRestCuePlayed,
 } from '../rest/restTimer';
+import { getRestCueTargetAt } from '../rest/restCueSchedule';
 import { roundPlateWeight, solvePlateLoading } from '../solver/plateSolver';
+import {
+  cancelRestCueNotification,
+} from '../notifications/restCueNotification';
+import {
+  buildActiveSessionSnapshot,
+  completedSetsMatch,
+  isActiveSessionFresh,
+  isActiveSessionPhase,
+  LastSetUndoRecord,
+  PendingStationShift,
+  PersistedActiveSession,
+  resolveActiveSessionResume,
+  resolveBreatherExitPatch,
+  resolveRestExitPatch,
+  selectUndoableSet,
+  ShortSetFeedback,
+  SmokePhase,
+  solvePlatesForWeight,
+} from '../session/activeSession';
+import {
+  clearActiveSession,
+  loadActiveSession,
+  saveActiveSession,
+} from '../storage/activeSessionStorage';
 import {
   loadLifetimeLedger,
   saveLifetimeLedger,
@@ -74,8 +104,26 @@ import {
   mapFeedbackToCueMode,
 } from '../settings/settings';
 import type { WidgetSnapshotSource } from '../widget/widgetNextAction';
+import { syncWidgetSnapshotForSource } from '../widget/widgetSyncCore';
 import { usePreferencesStore } from './preferencesStore';
 import { useSettingsStore } from './settingsStore';
+
+export type {
+  ActiveSessionPhase,
+  LastSetUndoRecord,
+  PendingStationShift,
+  PersistedActiveSession,
+  ShortSetFeedback,
+  SmokePhase,
+} from '../session/activeSession';
+export type { UndoableSetContext } from '../session/activeSession';
+export {
+  getUndoContextForPhase,
+  isActiveSessionFresh,
+  isActiveSessionStale,
+  resolveSessionBackDecision,
+  selectUndoableSet,
+} from '../session/activeSession';
 
 type EquipmentConfigCarrier = { equipmentConfig?: EquipmentConfig };
 
@@ -142,40 +190,9 @@ function normalizeReentryDismissalSessionId(
   return trimmed.length > 0 ? trimmed : null;
 }
 
-export type SmokePhase =
-  | 'launch'
-  | 'active'
-  | 'breather'
-  | 'rest'
-  | 'stationShift'
-  | 'banked';
-
 export const runwaySteps = RUNWAY_STEPS;
 
 export type RunwayStepId = (typeof runwaySteps)[number]['id'];
-
-export interface PendingStationShift {
-  fromLiftId: LiftId;
-  toLiftId: LiftId;
-  fromWeightKg: number;
-  toWeightKg: number;
-  nextReps: number;
-  /** Role of Lift N+1's actual first set (warm-up or work). */
-  nextSetRole?: SetRole;
-  /** Ordinal of Lift N+1's actual first set. */
-  nextSetOrdinal?: number;
-  /** Number of sets in Lift N+1's first-set role. */
-  nextSetTotalInRole?: number;
-}
-
-export interface ShortSetFeedback {
-  liftId: LiftId;
-  liftName: string;
-  role: 'work';
-  actualReps: number;
-  targetReps: number;
-  message: string;
-}
 
 export interface SessionStoreState {
   phase: SmokePhase;
@@ -187,6 +204,10 @@ export interface SessionStoreState {
   equipmentConfig: EquipmentConfig;
   /** Optional per-lift working weight overrides; defaults live in liftWeights. */
   liftWeights: WorkingWeightsKg;
+  /** Consecutive full-battery shortfall counts per lift (0-3, hidden from UI). */
+  stallCounts: LiftStallCounts;
+  /** True after a reduced-battery session opts into continuing the full plan. */
+  sessionExtended: boolean;
   sessionsBanked: number;
   lifetimeBankKg: number;
   completedSets: CompletedSetRecord[];
@@ -202,10 +223,19 @@ export interface SessionStoreState {
   restDurationMs: number;
   /** Whether the 00:30 single cue already fired for this rest interval. */
   restCuePlayed: boolean;
+  /** Wall-clock target of the pending local T-minus 30s cue, if scheduled. */
+  restCueScheduledFor: number | null;
   stationEnvironment: StationEnvironment;
   pendingStationShift: PendingStationShift | null;
   /** Physical plates on one side for the current active set. */
   loadedPlatesPerSideKg: number[];
+  /** Undo record for the most recently logged set in an undoable phase. */
+  lastSetUndo: LastSetUndoRecord | null;
+  /**
+   * Saved unfinished session exposed on Launch after a stale (>= 24h) cold
+   * launch or after Save & leave. Null while a session is active in memory.
+   */
+  savedActiveSession: PersistedActiveSession | null;
   sessionEffort: EffortLevel | null;
   sessionNote: string;
   /**
@@ -221,12 +251,34 @@ export interface SessionStoreState {
   dismissedReentryForSessionId: string | null;
   startEmptyBar: () => void;
   completeCurrentSet: (actualReps?: number) => void;
+  /**
+   * Banks a half/low battery session from the explicit end-of-reduced-session
+   * choice phase (advances rotation, logs outcomes, persists).
+   */
+  finishReducedSession: () => void;
+  /**
+   * Extends a half/low battery session from the choice phase into the full
+   * scheduled workout while keeping the chosen battery mode for outcome rules.
+   */
+  keepGoing: () => void;
   finishBreather: () => void;
   skipBreather: () => void;
   finishRest: () => void;
   extendRest: () => void;
   skipRest: () => void;
   markRestCuePlayed: () => void;
+  markRestCueScheduled: (targetAt: number) => void;
+  clearRestCueScheduled: () => void;
+  /** Atomically undoes the latest completed set in the current undoable phase. */
+  undoLastSet: () => void;
+  /** Persists the in-progress session and returns to Launch without banking. */
+  saveAndLeaveSession: () => void;
+  /** Clears active session state/cues/card without recording or advancing. */
+  discardActiveSession: () => void;
+  /** Resumes the saved unfinished session from Launch with silent catch-up. */
+  resumeSavedSession: () => boolean;
+  /** Flushes Screen 5 effort/note and closes to Launch idempotently. */
+  completeSessionAndReturnToLaunch: () => void;
   setBattery: (battery: BatteryLevel) => void;
   toggleRunwayStep: (step: RunwayStepId) => void;
   toggleRunwayExpanded: () => void;
@@ -263,13 +315,16 @@ export interface SessionStoreState {
 
 export function selectSessionPlan(
   state: Pick<SessionStoreState, 'programId' | 'workoutId' | 'battery'> &
-    EquipmentConfigCarrier & { liftWeights?: WorkingWeightsKg }
+    EquipmentConfigCarrier & {
+      liftWeights?: WorkingWeightsKg;
+      sessionExtended?: boolean;
+    }
 ): SessionPlan {
   const equipment = resolveEquipmentConfig(state);
   return generateSessionPlan(
     state.programId,
     state.workoutId,
-    state.battery,
+    selectEffectivePlanBattery(state),
     {
       barWeightKg: equipment.barWeightKg,
       availablePlatesKg: equipment.availablePlatesKg,
@@ -280,14 +335,23 @@ export function selectSessionPlan(
   );
 }
 
+export function selectEffectivePlanBattery(state: {
+  battery: BatteryLevel;
+  sessionExtended?: boolean;
+}): BatteryLevel {
+  return state.sessionExtended ? 'full' : state.battery;
+}
+
 export function selectSetWeightKg(
-  state: Pick<SessionStoreState, 'liftWeights'> & EquipmentConfigCarrier,
+  state: Pick<SessionStoreState, 'liftWeights'> &
+    EquipmentConfigCarrier & { programId?: ProgramId },
   set: Pick<PlannedSet, 'liftId' | 'role' | 'ordinal'>
 ): number {
   const equipment = resolveEquipmentConfig(state);
   return getSetTargetWeightKg(set, state.liftWeights, equipment.barWeightKg, {
     availablePlatesKg: equipment.availablePlatesKg,
     platePairLimits: equipment.platePairLimits,
+    programId: state.programId,
   });
 }
 
@@ -300,6 +364,7 @@ export function selectSessionStateForWidget(
     | 'battery'
     | 'liftWeights'
     | 'completedSets'
+    | 'sessionExtended'
   > &
     EquipmentConfigCarrier
 ): WidgetSnapshotSource {
@@ -311,6 +376,7 @@ export function selectSessionStateForWidget(
     battery: state.battery,
     liftWeights: state.liftWeights,
     completedSets: state.completedSets,
+    sessionExtended: state.sessionExtended,
     equipmentConfig,
   };
 }
@@ -322,14 +388,12 @@ function platesForWeight(
   equipmentConfig?: EquipmentConfig
 ): number[] {
   const equipment = equipmentConfig ?? resolveEquipmentConfig();
-  return solvePlateLoading({
-    targetWeightKg: weightKg,
-    barWeightKg: equipment.barWeightKg,
-    availablePlatesKg: equipment.availablePlatesKg,
-    platePairLimits: equipment.platePairLimits,
+  return solvePlatesForWeight(
+    weightKg,
     currentPlatesPerSideKg,
-    mode: role === 'warmup' ? 'warmup' : 'workset',
-  }).targetPlatesPerSideKg;
+    role ?? 'work',
+    equipment
+  );
 }
 
 type BankableState = Pick<
@@ -340,6 +404,8 @@ type BankableState = Pick<
   | 'targetWeightKg'
   | 'equipmentConfig'
   | 'liftWeights'
+  | 'stallCounts'
+  | 'sessionExtended'
   | 'sessionsBanked'
   | 'lifetimeBankKg'
   | 'sessionEffort'
@@ -374,6 +440,30 @@ function replaceLastSessionInHistory(
   return history;
 }
 
+function enrichCompletedSetsWithOutcomes(
+  completedSets: CompletedSetRecord[],
+  batteryMode: BatteryLevel,
+  liftLogs: LiftLogEntry[]
+): CompletedSetRecord[] {
+  const outcomeByLift = new Map<LiftId, LiftLogEntry['outcome']>();
+  for (const entry of liftLogs) {
+    outcomeByLift.set(entry.liftId, entry.outcome);
+  }
+  return completedSets.map((set) => {
+    const enriched: CompletedSetRecord = {
+      ...set,
+      batteryMode: set.batteryMode ?? batteryMode,
+    };
+    if (set.role === 'work') {
+      const outcome = outcomeByLift.get(set.liftId) ?? set.outcome;
+      if (outcome) {
+        enriched.outcome = outcome;
+      }
+    }
+    return enriched;
+  });
+}
+
 function buildBankedPartial(
   state: BankableState,
   completedSets: CompletedSetRecord[],
@@ -388,7 +478,9 @@ function buildBankedPartial(
   | 'lastSession'
   | 'sessionHistory'
   | 'liftWeights'
+  | 'stallCounts'
   | 'pendingDeloads'
+  | 'sessionExtended'
 > {
   const sessionsBanked = state.sessionsBanked + 1;
   const equipmentConfig = resolveEquipmentConfig(state);
@@ -397,40 +489,29 @@ function buildBankedPartial(
     previousIndex: resolvePreviousBankedAffirmationIndex(state),
     preferredIndex: preferredAffirmationIndex,
   });
-  const draftNextUp = buildNextUp(
-    state.programId,
-    state.workoutId,
-    undefined,
-    undefined,
-    equipmentConfig.barWeightKg,
-    {
-      equipmentConfig,
-      liftWeights: state.liftWeights,
-    }
-  );
-  const draftLog: BankedSessionLog = {
-    id: `session-${sessionsBanked}`,
-    programId: state.programId,
-    workoutId: state.workoutId,
-    battery: state.battery,
+  const plan = selectSessionPlan(state);
+  const prescribedWorkSetsByLift: Partial<Record<LiftId, number>> = {};
+  for (const exercise of plan.exercises) {
+    prescribedWorkSetsByLift[exercise.liftId] = exercise.workSets;
+  }
+  const evaluation = evaluateSessionProgression({
     completedSets,
-    addedKg,
-    effort: state.sessionEffort,
-    note: state.sessionNote.trim(),
-    affirmationIndex,
-    nextUpWorkoutId: draftNextUp.workoutId,
-    nextUpLabel: draftNextUp.label,
-    bankedAt: new Date().toISOString(),
-  };
-
-  const draftSessionHistory = [...state.sessionHistory, draftLog].slice(
-    -MAX_SESSION_HISTORY
-  );
-  const progression = evaluateDeloads({
-    history: draftSessionHistory,
+    batteryMode: state.battery,
+    programId: state.programId,
     liftWeights: state.liftWeights,
-    minimumWeightKg: equipmentConfig.barWeightKg,
+    stallCounts: state.stallCounts,
+    emptyBarWeightKg: equipmentConfig.barWeightKg,
+    inventory: {
+      availablePlatesKg: equipmentConfig.availablePlatesKg,
+      platePairLimits: equipmentConfig.platePairLimits,
+    },
+    prescribedWorkSetsByLift,
   });
+  const loggedCompletedSets = enrichCompletedSetsWithOutcomes(
+    completedSets,
+    state.battery,
+    evaluation.liftLogs
+  );
   const nextUp = buildNextUp(
     state.programId,
     state.workoutId,
@@ -439,30 +520,42 @@ function buildBankedPartial(
     equipmentConfig.barWeightKg,
     {
       equipmentConfig,
-      liftWeights: progression.liftWeights,
+      liftWeights: evaluation.liftWeights,
     }
   );
   const log: BankedSessionLog = {
-    ...draftLog,
+    id: `session-${sessionsBanked}`,
+    programId: state.programId,
+    workoutId: state.workoutId,
+    battery: state.battery,
+    completedSets: loggedCompletedSets,
+    liftLogs: evaluation.liftLogs,
+    addedKg,
+    effort: state.sessionEffort,
+    note: state.sessionNote.trim(),
+    affirmationIndex,
     nextUpWorkoutId: nextUp.workoutId,
     nextUpLabel: nextUp.label,
+    bankedAt: new Date().toISOString(),
   };
   const sessionHistory = [...state.sessionHistory, log].slice(
     -MAX_SESSION_HISTORY
   );
 
   return {
-    completedSets,
+    completedSets: loggedCompletedSets,
     phase: 'banked',
     // Rotation advances exactly once here, when the session is banked; the
     // Screen 5 close action must not advance it a second time.
     workoutId: nextWorkoutId(state.workoutId),
     sessionsBanked,
-    lifetimeBankKg: roundPlateWeight(state.lifetimeBankKg + addedKg),
+    lifetimeBankKg: roundVolumeKg(state.lifetimeBankKg + addedKg),
     lastSession: log,
     sessionHistory,
-    liftWeights: progression.liftWeights,
-    pendingDeloads: progression.deloads,
+    liftWeights: evaluation.liftWeights,
+    stallCounts: evaluation.stallCounts,
+    pendingDeloads: evaluation.deloads,
+    sessionExtended: false,
   };
 }
 
@@ -474,81 +567,6 @@ function resolveActualReps(
     return targetReps;
   }
   return Math.max(0, Math.min(targetReps, Math.round(actualReps)));
-}
-
-type RestCompletedPatch = Pick<
-  SessionStoreState,
-  | 'phase'
-  | 'restEndsAt'
-  | 'restDurationMs'
-  | 'restCuePlayed'
-  | 'lastSetFeedback'
->;
-
-function getRestCompletedPatch(): RestCompletedPatch {
-  return {
-    phase: 'active',
-    restEndsAt: null,
-    restDurationMs: REST_DURATION_MS,
-    restCuePlayed: false,
-    lastSetFeedback: null,
-  };
-}
-
-/**
- * Leaving the breather (CTA tap or silent expiry) commits the bar to Work
- * set 1's target stack so the active set opens as an unchanged loaded bar.
- * An exercise transition rest card instead leaves Lift N's completed plates
- * untouched so Lift N+1's first active set shows the same physical diff.
- */
-function getBreatherCompletedPatch(
-  state: SessionStoreState
-): Pick<
-  SessionStoreState,
-  | 'phase'
-  | 'breatherEndsAt'
-  | 'restEndsAt'
-  | 'restDurationMs'
-  | 'restCuePlayed'
-  | 'lastSetFeedback'
-  | 'loadedPlatesPerSideKg'
-> {
-  const equipmentConfig = resolveEquipmentConfig(state);
-  const plan = selectSessionPlan(state);
-  const upcomingSet = getCurrentPlannedSet(
-    plan,
-    state.completedSets,
-    state.liftWeights
-  );
-  const previousSet = state.completedSets[state.completedSets.length - 1];
-  if (isExerciseTransition(previousSet, upcomingSet)) {
-    return {
-      phase: 'active',
-      breatherEndsAt: null,
-      restEndsAt: null,
-      restDurationMs: REST_DURATION_MS,
-      restCuePlayed: false,
-      lastSetFeedback: null,
-      loadedPlatesPerSideKg: state.loadedPlatesPerSideKg,
-    };
-  }
-  const targetPlatesPerSideKg = upcomingSet
-    ? platesForWeight(
-        selectSetWeightKg(state, upcomingSet),
-        state.loadedPlatesPerSideKg,
-        upcomingSet.role,
-        equipmentConfig
-      )
-    : state.loadedPlatesPerSideKg;
-  return {
-    phase: 'active',
-    breatherEndsAt: null,
-    restEndsAt: null,
-    restDurationMs: REST_DURATION_MS,
-    restCuePlayed: false,
-    lastSetFeedback: null,
-    loadedPlatesPerSideKg: targetPlatesPerSideKg,
-  };
 }
 
 function isFinalWarmupBeforeWorkSetOne(
@@ -566,11 +584,13 @@ function isFinalWarmupBeforeWorkSetOne(
 export const useSessionStore = create<SessionStoreState>((set) => ({
   phase: 'launch',
   programId: 'stronglifts-5x5',
-  workoutId: 'A',
+  workoutId: DEFAULT_WORKOUT_ID,
   battery: 'full',
   targetWeightKg: 20,
   equipmentConfig: deriveEquipmentConfig(useSettingsStore.getState().equipment),
   liftWeights: {},
+  stallCounts: {},
+  sessionExtended: false,
   sessionsBanked: 0,
   lifetimeBankKg: 0,
   completedSets: [],
@@ -582,9 +602,12 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   restEndsAt: null,
   restDurationMs: REST_DURATION_MS,
   restCuePlayed: false,
+  restCueScheduledFor: null,
   stationEnvironment: DEFAULT_STATION_ENVIRONMENT,
   pendingStationShift: null,
   loadedPlatesPerSideKg: [],
+  lastSetUndo: null,
+  savedActiveSession: null,
   sessionEffort: DEFAULT_EFFORT_LEVEL,
   sessionNote: '',
   feedbackMuted: false,
@@ -592,24 +615,32 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   sessionHistory: [],
   dismissedReentryForSessionId: null,
 
-  startEmptyBar: () =>
+  startEmptyBar: () => {
     set({
       phase: 'active',
       completedSets: [],
       lastSetFeedback: null,
       pendingDeloads: [],
+      sessionExtended: false,
       breatherEndsAt: null,
       restEndsAt: null,
       restDurationMs: REST_DURATION_MS,
       restCuePlayed: false,
+      restCueScheduledFor: null,
       pendingStationShift: null,
       loadedPlatesPerSideKg: [],
+      lastSetUndo: null,
+      savedActiveSession: null,
       sessionEffort: DEFAULT_EFFORT_LEVEL,
       sessionNote: '',
-    }),
+    });
+    void cancelRestCueNotification();
+    persistActiveSessionSnapshot(Date.now());
+  },
 
   completeCurrentSet: (actualReps?: number) => {
     let banked = false;
+    let changed = false;
 
     set((state) => {
       if (state.phase !== 'active') {
@@ -629,34 +660,46 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
 
       const targetWeightKg = selectSetWeightKg(state, currentSet);
       const isWorkSet = currentSet.role === 'work';
-      // Capture the load actually solved onto the bar (nearest-available
-      // rounding may differ from the planned target, e.g. 73 -> 72.5 kg) so
-      // Screen 5 rows, PRs, medallion, and volume agree with the active card.
-      const achievedWeightKg = solvePlateLoading({
+      const loadingPlan = solvePlateLoading({
         targetWeightKg,
         barWeightKg: equipmentConfig.barWeightKg,
         availablePlatesKg: equipmentConfig.availablePlatesKg,
         platePairLimits: equipmentConfig.platePairLimits,
         currentPlatesPerSideKg: state.loadedPlatesPerSideKg,
-        mode: currentSet.role === 'warmup' ? 'warmup' : 'workset',
-      }).achievedWeightKg;
+        mode: isWorkSet ? 'workset' : 'warmup',
+      });
       // Warm-up sets always log their full target reps; the neutral rep grid
       // and missed-rep state only apply to heavy work sets.
       const reps = isWorkSet
         ? resolveActualReps(actualReps, currentSet.reps)
         : currentSet.reps;
+      const completedSet: CompletedSetRecord = {
+        liftId: currentSet.liftId,
+        role: currentSet.role,
+        ordinal: currentSet.ordinal,
+        reps,
+        targetReps: currentSet.reps,
+        targetWeightKg,
+        achievedWeightKg: loadingPlan.achievedWeightKg,
+        batteryMode: state.battery,
+      };
       const completedSets: CompletedSetRecord[] = [
         ...state.completedSets,
-        {
-          liftId: currentSet.liftId,
-          role: currentSet.role,
-          ordinal: currentSet.ordinal,
-          reps,
-          targetReps: currentSet.reps,
-          targetWeightKg,
-          achievedWeightKg,
-        },
+        completedSet,
       ];
+      const previousLoadedPlatesPerSideKg = [
+        ...state.loadedPlatesPerSideKg,
+      ];
+      const createUndoRecord = (
+        context: 'rest' | 'breather' | 'stationShift'
+      ): LastSetUndoRecord => ({
+        context,
+        set: { ...completedSet },
+        previousLoadedPlatesPerSideKg: [...previousLoadedPlatesPerSideKg],
+        // Progression is evaluated at bank time on current main; no live
+        // stall/outcome delta has been applied yet.
+        liveProgressionDelta: null,
+      });
       const shortWorkFeedback: ShortSetFeedback | null =
         isWorkSet && reps < currentSet.reps
           ? {
@@ -675,7 +718,33 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         state.liftWeights
       );
       if (!nextSet) {
+        const completedSetPlates = platesForWeight(
+          targetWeightKg,
+          state.loadedPlatesPerSideKg,
+          currentSet.role,
+          equipmentConfig
+        );
+        if (state.battery !== 'full' && !state.sessionExtended) {
+          // Reduced battery sessions never auto-end: give the lifter an
+          // explicit finish-vs-keep-going choice instead of banking silently.
+          changed = true;
+          return {
+            completedSets,
+            lastSetFeedback: null,
+            phase: 'batteryChoice',
+            breatherEndsAt: null,
+            restEndsAt: null,
+            restDurationMs: REST_DURATION_MS,
+            restCuePlayed: false,
+            restCueScheduledFor: null,
+            pendingStationShift: null,
+            loadedPlatesPerSideKg: completedSetPlates,
+            lastSetUndo: null,
+            savedActiveSession: null,
+          };
+        }
         banked = true;
+        changed = true;
         return {
           ...buildBankedPartial(state, completedSets),
           lastSetFeedback: null,
@@ -683,7 +752,11 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           restEndsAt: null,
           restDurationMs: REST_DURATION_MS,
           restCuePlayed: false,
+          restCueScheduledFor: null,
           pendingStationShift: null,
+          loadedPlatesPerSideKg: completedSetPlates,
+          lastSetUndo: null,
+          savedActiveSession: null,
         };
       }
 
@@ -691,6 +764,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       const nextWeightKg = selectSetWeightKg(state, nextSet);
 
       if (isExerciseTransition(currentSet, nextSet)) {
+        changed = true;
         return {
           completedSets,
           lastSetFeedback: null,
@@ -699,12 +773,14 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           restEndsAt: null,
           restDurationMs: REST_DURATION_MS,
           restCuePlayed: false,
+          restCueScheduledFor: null,
           loadedPlatesPerSideKg: platesForWeight(
             currentWeightKg,
             state.loadedPlatesPerSideKg,
             currentSet.role,
             equipmentConfig
           ),
+          lastSetUndo: createUndoRecord('stationShift'),
           pendingStationShift: {
             fromLiftId: currentSet.liftId,
             toLiftId: nextSet.liftId,
@@ -721,15 +797,11 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       // The completed set's plates remain on the bar; the next active screen
       // compares the upcoming target against this stack so delta guidance
       // stays visible (including each warm-up ramp step and the breather).
-      const completedSetPlates = platesForWeight(
-        currentWeightKg,
-        state.loadedPlatesPerSideKg,
-        currentSet.role,
-        equipmentConfig
-      );
+      const completedSetPlates = loadingPlan.targetPlatesPerSideKg;
 
       if (currentSet.role === 'warmup' && nextSet.role === 'warmup') {
         // Intermediate warm-ups flow straight into the next warm-up set.
+        changed = true;
         return {
           completedSets,
           lastSetFeedback: null,
@@ -738,8 +810,10 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           restEndsAt: null,
           restDurationMs: REST_DURATION_MS,
           restCuePlayed: false,
+          restCueScheduledFor: null,
           pendingStationShift: null,
           loadedPlatesPerSideKg: completedSetPlates,
+          lastSetUndo: null,
         };
       }
 
@@ -748,6 +822,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       // breather preference values are ignored so a hidden/missing flag can
       // never skip the intra-lift breather before Work set 1.
       if (isFinalWarmupBeforeWorkSetOne(currentSet, nextSet)) {
+        changed = true;
         return {
           completedSets,
           lastSetFeedback: null,
@@ -756,11 +831,14 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           restEndsAt: null,
           restDurationMs: REST_DURATION_MS,
           restCuePlayed: false,
+          restCueScheduledFor: null,
           pendingStationShift: null,
           loadedPlatesPerSideKg: completedSetPlates,
+          lastSetUndo: createUndoRecord('breather'),
         };
       }
 
+      changed = true;
       return {
         completedSets,
         lastSetFeedback: shortWorkFeedback,
@@ -769,37 +847,136 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         restEndsAt: Date.now() + REST_DURATION_MS,
         restDurationMs: REST_DURATION_MS,
         restCuePlayed: false,
+        restCueScheduledFor: null,
         pendingStationShift: null,
         loadedPlatesPerSideKg: completedSetPlates,
+        // Screen 3 Undo applies only to a work set; the final warm-up rest
+        // fallback (breather preference off) does not expose Undo.
+        lastSetUndo: isWorkSet ? createUndoRecord('rest') : null,
+      };
+    });
+
+    if (changed) {
+      void cancelRestCueNotification();
+      if (banked) {
+        void clearActiveSession();
+        void persistCurrentLedger();
+        void persistProgression();
+      } else {
+        persistActiveSessionSnapshot();
+      }
+    }
+  },
+
+  finishReducedSession: () => {
+    let banked = false;
+
+    set((state) => {
+      if (state.phase !== 'batteryChoice' || state.completedSets.length === 0) {
+        return state;
+      }
+      banked = true;
+      return {
+        ...buildBankedPartial(state, state.completedSets),
+        lastSetFeedback: null,
+        breatherEndsAt: null,
+        restEndsAt: null,
+        restDurationMs: REST_DURATION_MS,
+        restCuePlayed: false,
+        restCueScheduledFor: null,
+        pendingStationShift: null,
+        lastSetUndo: null,
+        savedActiveSession: null,
       };
     });
 
     if (banked) {
+      void clearActiveSession();
+      void cancelRestCueNotification();
       void persistCurrentLedger();
       void persistProgression();
     }
   },
 
-  finishBreather: () =>
-    set((state) =>
-      state.phase === 'breather'
-        ? getBreatherCompletedPatch(state)
-        : state
-    ),
+  keepGoing: () => {
+    let changed = false;
+    set((state) => {
+      if (
+        state.phase !== 'batteryChoice' ||
+        state.sessionExtended ||
+        (state.battery !== 'half' && state.battery !== 'low')
+      ) {
+        return state;
+      }
+      changed = true;
+      // Keep the chosen battery mode (maintenance progression) while
+      // extending the planned sets to the full scheduled workout.
+      return {
+        phase: 'active',
+        sessionExtended: true,
+        lastSetFeedback: null,
+        breatherEndsAt: null,
+        restEndsAt: null,
+        restDurationMs: REST_DURATION_MS,
+        restCuePlayed: false,
+        restCueScheduledFor: null,
+        pendingStationShift: null,
+        lastSetUndo: null,
+      };
+    });
+    if (changed) {
+      persistActiveSessionSnapshot();
+      refreshWidgetSnapshotFromCurrentSession();
+    }
+  },
 
-  skipBreather: () =>
-    set((state) =>
-      state.phase === 'breather'
-        ? getBreatherCompletedPatch(state)
-        : state
-    ),
+  finishBreather: () => {
+    let changed = false;
+    set((state) => {
+      if (state.phase !== 'breather') {
+        return state;
+      }
+      changed = true;
+      return resolveBreatherExitPatch(state, resolveEquipmentConfig(state));
+    });
+    if (changed) {
+      void cancelRestCueNotification();
+      persistActiveSessionSnapshot();
+    }
+  },
 
-  finishRest: () =>
-    set((state) =>
-      state.phase === 'rest' ? getRestCompletedPatch() : state
-    ),
+  skipBreather: () => {
+    let changed = false;
+    set((state) => {
+      if (state.phase !== 'breather') {
+        return state;
+      }
+      changed = true;
+      return resolveBreatherExitPatch(state, resolveEquipmentConfig(state));
+    });
+    if (changed) {
+      void cancelRestCueNotification();
+      persistActiveSessionSnapshot();
+    }
+  },
 
-  extendRest: () =>
+  finishRest: () => {
+    let changed = false;
+    set((state) => {
+      if (state.phase !== 'rest') {
+        return state;
+      }
+      changed = true;
+      return resolveRestExitPatch();
+    });
+    if (changed) {
+      void cancelRestCueNotification();
+      persistActiveSessionSnapshot();
+    }
+  },
+
+  extendRest: () => {
+    let changed = false;
     set((state) => {
       if (state.phase !== 'rest' || !state.restEndsAt) {
         return state;
@@ -808,6 +985,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       if (extension.addedMs <= 0) {
         return state;
       }
+      changed = true;
       return {
         restEndsAt: extension.restEndsAt,
         restDurationMs: state.restDurationMs + extension.addedMs,
@@ -815,21 +993,175 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           state.restCuePlayed,
           extension.remainingMs
         ),
+        restCueScheduledFor: null,
       };
-    }),
+    });
+    if (changed) {
+      void cancelRestCueNotification();
+      persistActiveSessionSnapshot();
+    }
+  },
 
-  skipRest: () =>
-    set((state) =>
-      state.phase === 'rest' ? getRestCompletedPatch() : state
-    ),
+  skipRest: () => {
+    let changed = false;
+    set((state) => {
+      if (state.phase !== 'rest') {
+        return state;
+      }
+      changed = true;
+      return resolveRestExitPatch();
+    });
+    if (changed) {
+      void cancelRestCueNotification();
+      persistActiveSessionSnapshot();
+    }
+  },
 
-  markRestCuePlayed: () =>
+  markRestCuePlayed: () => {
+    let changed = false;
     set((state) => {
       if (state.phase !== 'rest' || state.restCuePlayed) {
         return state;
       }
-      return { restCuePlayed: true };
-    }),
+      changed = true;
+      return { restCuePlayed: true, restCueScheduledFor: null };
+    });
+    if (changed) {
+      void cancelRestCueNotification();
+      persistActiveSessionSnapshot();
+    }
+  },
+
+  markRestCueScheduled: (targetAt) => {
+    let changed = false;
+    set((state) => {
+      if (
+        state.phase !== 'rest' ||
+        !state.restEndsAt ||
+        state.restCuePlayed ||
+        targetAt !== getRestCueTargetAt(state.restEndsAt) ||
+        state.restCueScheduledFor === targetAt
+      ) {
+        return state;
+      }
+      changed = true;
+      return { restCueScheduledFor: targetAt };
+    });
+    if (changed) {
+      persistActiveSessionSnapshot();
+    }
+  },
+
+  clearRestCueScheduled: () => {
+    let changed = false;
+    set((state) => {
+      if (state.restCueScheduledFor === null) {
+        return state;
+      }
+      changed = true;
+      return { restCueScheduledFor: null };
+    });
+    if (changed) {
+      persistActiveSessionSnapshot();
+    }
+  },
+
+  undoLastSet: () => {
+    let changed = false;
+    set((state) => {
+      const undo = selectUndoableSet(state);
+      if (!undo) {
+        return state;
+      }
+      const lastCompleted = state.completedSets[state.completedSets.length - 1];
+      if (!lastCompleted || !completedSetsMatch(lastCompleted, undo.set)) {
+        return state;
+      }
+      changed = true;
+      return {
+        phase: 'active',
+        completedSets: state.completedSets.slice(0, -1),
+        loadedPlatesPerSideKg: [...undo.previousLoadedPlatesPerSideKg],
+        lastSetFeedback: null,
+        restEndsAt: null,
+        breatherEndsAt: null,
+        restDurationMs: REST_DURATION_MS,
+        restCuePlayed: false,
+        restCueScheduledFor: null,
+        pendingStationShift: null,
+        lastSetUndo: null,
+        // Any future live progression/outcome delta recorded in
+        // `undo.liveProgressionDelta` is reverted here; on current main it is
+        // always null because progression is evaluated at bank time.
+      };
+    });
+    if (changed) {
+      void cancelRestCueNotification();
+      persistActiveSessionSnapshot();
+      refreshWidgetSnapshotFromCurrentSession();
+    }
+  },
+
+  saveAndLeaveSession: () => {
+    const state = useSessionStore.getState();
+    if (!isActiveSessionPhase(state.phase)) {
+      return;
+    }
+    const snapshot = buildActiveSessionSnapshot(state, Date.now());
+    if (!snapshot) {
+      return;
+    }
+    // Leaving to Launch cancels the pending T-minus cue, so the saved
+    // snapshot must not claim a cue notification is still scheduled.
+    const saved: PersistedActiveSession = {
+      ...snapshot,
+      restCueScheduledFor: null,
+    };
+    void saveActiveSession(saved);
+    void cancelRestCueNotification();
+    set((current) =>
+      isActiveSessionPhase(current.phase)
+        ? {
+            ...getLaunchResetPatch(current),
+            savedActiveSession: saved,
+          }
+        : current
+    );
+    refreshWidgetSnapshotFromCurrentSession();
+  },
+
+  discardActiveSession: () => {
+    const state = useSessionStore.getState();
+    if (state.phase === 'launch' && state.savedActiveSession === null) {
+      return;
+    }
+    set((current) => getLaunchResetPatch(current));
+    void clearActiveSession();
+    void cancelRestCueNotification();
+    refreshWidgetSnapshotFromCurrentSession();
+  },
+
+  resumeSavedSession: () => {
+    const state = useSessionStore.getState();
+    if (state.phase !== 'launch' || !state.savedActiveSession) {
+      return false;
+    }
+    applyResumedActiveSession(state.savedActiveSession, Date.now());
+    return true;
+  },
+
+  completeSessionAndReturnToLaunch: () => {
+    const state = useSessionStore.getState();
+    if (state.phase === 'banked') {
+      state.ensureSessionCommitted();
+      state.resetToLaunch();
+      return;
+    }
+    if (state.phase === 'active' && state.completedSets.length > 0) {
+      state.ensureSessionCommitted();
+      state.resetToLaunch();
+    }
+  },
 
   // Battery is chosen once on Launch. Once a session starts, ignore attempts
   // to change it so active lifting stays single-action and low-input.
@@ -856,11 +1188,13 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
     void saveStationEnvironment(environment);
   },
 
-  continueStationShift: () =>
+  continueStationShift: () => {
+    let changed = false;
     set((state) => {
       if (state.phase !== 'stationShift' || !state.pendingStationShift) {
         return state;
       }
+      changed = true;
       // Exercise transitions always open the normal-duration rest card before
       // Lift N+1's first set. Keep Lift N's completed plates on the bar so the
       // rest and active cards show the same physical diff; the first completed
@@ -871,11 +1205,19 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         restEndsAt: null,
         restDurationMs: REST_DURATION_MS,
         restCuePlayed: false,
+        restCueScheduledFor: null,
         lastSetFeedback: null,
         pendingStationShift: null,
         loadedPlatesPerSideKg: state.loadedPlatesPerSideKg,
+        // The exercise transition rest card has no Undo link.
+        lastSetUndo: null,
       };
-    }),
+    });
+    if (changed) {
+      void cancelRestCueNotification();
+      persistActiveSessionSnapshot();
+    }
+  },
 
   bankSession: () => {
     let banked = false;
@@ -892,11 +1234,16 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         restEndsAt: null,
         restDurationMs: REST_DURATION_MS,
         restCuePlayed: false,
+        restCueScheduledFor: null,
         pendingStationShift: null,
+        lastSetUndo: null,
+        savedActiveSession: null,
       };
     });
 
     if (banked) {
+      void clearActiveSession();
+      void cancelRestCueNotification();
       void persistCurrentLedger();
       void persistProgression();
     }
@@ -907,6 +1254,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       options?.affirmationIndex
     );
     let shouldPersist = false;
+    let reachedScreenFive = false;
 
     set((state) => {
       if (state.phase === 'banked') {
@@ -916,6 +1264,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           return state;
         }
         shouldPersist = true;
+        reachedScreenFive = true;
         if (
           normalizeAffirmationIndex(state.lastSession.affirmationIndex) !== null
         ) {
@@ -945,6 +1294,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       }
       if (state.phase === 'active' && state.completedSets.length > 0) {
         shouldPersist = true;
+        reachedScreenFive = true;
         return {
           ...buildBankedPartial(
             state,
@@ -956,12 +1306,19 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           restEndsAt: null,
           restDurationMs: REST_DURATION_MS,
           restCuePlayed: false,
+          restCueScheduledFor: null,
           pendingStationShift: null,
+          lastSetUndo: null,
+          savedActiveSession: null,
         };
       }
       return state;
     });
 
+    if (reachedScreenFive) {
+      void clearActiveSession();
+      void cancelRestCueNotification();
+    }
     if (shouldPersist) {
       void persistCurrentLedger();
       void persistProgression();
@@ -1033,15 +1390,45 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         )
       : null;
 
-    set((state) => ({
-      liftWeights: { ...state.liftWeights, ...sanitizedWeights },
-      ...(hasDismissalOption
-        ? { dismissedReentryForSessionId: dismissed }
-        : {}),
-    }));
+    set((state) => {
+      const equipment = resolveEquipmentConfig(state);
+      const nextStallCounts: LiftStallCounts = {
+        ...(state.stallCounts ?? {}),
+      };
+      for (const [rawLiftId, nextWeightKg] of Object.entries(
+        sanitizedWeights
+      )) {
+        if (typeof nextWeightKg !== 'number') {
+          continue;
+        }
+        const liftId = rawLiftId as LiftId;
+        const barWeightKg = equipment.barWeightKg;
+        const previousWeightKg = Math.max(
+          getWorkingWeightKg(liftId, state.liftWeights, {
+            programId: state.programId,
+            barWeightKg,
+          }),
+          barWeightKg
+        );
+        const nextTargetWeightKg = Math.max(nextWeightKg, barWeightKg);
+        if (Math.abs(previousWeightKg - nextTargetWeightKg) > 1e-9) {
+          delete nextStallCounts[liftId];
+        }
+      }
+      return {
+        liftWeights: { ...state.liftWeights, ...sanitizedWeights },
+        stallCounts: nextStallCounts,
+        ...(hasDismissalOption
+          ? { dismissedReentryForSessionId: dismissed }
+          : {}),
+      };
+    });
     void persistProgression();
     if (hasDismissalOption) {
       void saveReentryDismissal(dismissed);
+    }
+    if (isActiveSessionPhase(useSessionStore.getState().phase)) {
+      persistActiveSessionSnapshot();
     }
   },
 
@@ -1052,27 +1439,139 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   },
 
   resetToLaunch: () => {
-    set((state) => ({
-      phase: 'launch',
-      completedSets: [],
-      lastSetFeedback: null,
-      pendingDeloads: [],
-      completedRunwaySteps: [],
-      runwayExpanded: false,
-      breatherEndsAt: null,
-      restEndsAt: null,
-      restDurationMs: REST_DURATION_MS,
-      restCuePlayed: false,
-      pendingStationShift: null,
-      loadedPlatesPerSideKg: [],
-      equipmentConfig: resolveEquipmentConfig(state),
-      sessionEffort: DEFAULT_EFFORT_LEVEL,
-      sessionNote: '',
-    }));
+    set((state) => getLaunchResetPatch(state));
+    void clearActiveSession();
+    void cancelRestCueNotification();
+    refreshWidgetSnapshotFromCurrentSession();
     void persistCurrentLedger();
     void persistProgression();
   },
 }));
+
+function getLaunchResetPatch(
+  state: SessionStoreState
+): Partial<SessionStoreState> {
+  return {
+    phase: 'launch',
+    completedSets: [],
+    lastSetFeedback: null,
+    pendingDeloads: [],
+    sessionExtended: false,
+    completedRunwaySteps: [],
+    runwayExpanded: false,
+    breatherEndsAt: null,
+    restEndsAt: null,
+    restDurationMs: REST_DURATION_MS,
+    restCuePlayed: false,
+    restCueScheduledFor: null,
+    pendingStationShift: null,
+    loadedPlatesPerSideKg: [],
+    lastSetUndo: null,
+    savedActiveSession: null,
+    equipmentConfig: resolveEquipmentConfig(state),
+    sessionEffort: DEFAULT_EFFORT_LEVEL,
+    sessionNote: '',
+  };
+}
+
+function refreshWidgetSnapshotFromCurrentSession(): void {
+  void syncWidgetSnapshotForSource(
+    selectSessionStateForWidget(useSessionStore.getState())
+  );
+}
+
+function persistActiveSessionSnapshot(
+  lastActiveAt: number = Date.now()
+): void {
+  const state = useSessionStore.getState();
+  if (!isActiveSessionPhase(state.phase)) {
+    return;
+  }
+  const snapshot = buildActiveSessionSnapshot(state, lastActiveAt);
+  if (!snapshot) {
+    return;
+  }
+  void saveActiveSession(snapshot);
+}
+
+function applyResumedActiveSession(
+  snapshot: PersistedActiveSession,
+  now: number
+): void {
+  const current = useSessionStore.getState();
+  const equipmentConfig = resolveEquipmentConfig(current);
+  const resumed = resolveActiveSessionResume(snapshot, now, equipmentConfig);
+  const result = resumed.state;
+  useSessionStore.setState({
+    phase: result.phase,
+    programId: result.programId,
+    workoutId: result.workoutId,
+    battery: result.battery,
+    sessionExtended: result.sessionExtended,
+    targetWeightKg: result.targetWeightKg,
+    liftWeights: result.liftWeights,
+    equipmentConfig: resolveEquipmentConfig(useSessionStore.getState()),
+    completedSets: result.completedSets,
+    loadedPlatesPerSideKg: result.loadedPlatesPerSideKg,
+    breatherEndsAt: result.breatherEndsAt,
+    restEndsAt: result.restEndsAt,
+    restDurationMs: result.restDurationMs,
+    restCuePlayed: result.restCuePlayed,
+    restCueScheduledFor: result.restCueScheduledFor,
+    pendingStationShift: result.pendingStationShift,
+    lastSetFeedback: result.lastSetFeedback,
+    lastSetUndo: result.lastSetUndo,
+    sessionEffort: result.sessionEffort,
+    sessionNote: result.sessionNote,
+    savedActiveSession: null,
+  });
+  void cancelRestCueNotification();
+  persistActiveSessionSnapshot(now);
+  refreshWidgetSnapshotFromCurrentSession();
+}
+
+export interface HydrateActiveSessionResult {
+  status: 'none' | 'resumed' | 'stale' | 'skipped';
+  snapshot: PersistedActiveSession | null;
+}
+
+/**
+ * Loads the persisted active-session snapshot at cold launch:
+ * - Fresh (< 24h): auto-resumes the exact saved phase/lift/set/countdown,
+ *   applying silent timer catch-up when a timer expired while closed.
+ * - Stale (>= 24h): never auto-resumes; exposes the snapshot via
+ *   `savedActiveSession` for the Launch Unfinished workout card.
+ */
+export async function hydrateActiveSessionFromStorage(
+  options: { now?: number } = {}
+): Promise<HydrateActiveSessionResult> {
+  const snapshot = await loadActiveSession();
+  if (!snapshot) {
+    return { status: 'none', snapshot: null };
+  }
+  const state = useSessionStore.getState();
+  if (isActiveSessionPhase(state.phase) || state.completedSets.length > 0) {
+    return { status: 'skipped', snapshot };
+  }
+  const now = options.now ?? Date.now();
+  if (isActiveSessionFresh(snapshot.lastActiveAt, now)) {
+    applyResumedActiveSession(snapshot, now);
+    return { status: 'resumed', snapshot };
+  }
+  useSessionStore.setState({ savedActiveSession: snapshot });
+  void cancelRestCueNotification();
+  refreshWidgetSnapshotFromCurrentSession();
+  return { status: 'stale', snapshot };
+}
+
+/** Saved unfinished session for the Launch Unfinished workout card. */
+export function selectUnfinishedWorkoutSession(
+  state: Pick<SessionStoreState, 'phase' | 'savedActiveSession'>
+): PersistedActiveSession | null {
+  return state.phase === 'launch' ? state.savedActiveSession : null;
+}
+
+export const selectSavedActiveSession = selectUnfinishedWorkoutSession;
 
 export function selectPersistedLedger(
   state: Pick<
@@ -1102,6 +1601,7 @@ export function persistProgression(): Promise<void> {
   return saveProgressionState({
     version: 1,
     liftWeights: state.liftWeights,
+    stallCounts: state.stallCounts ?? {},
     pendingDeloads: state.pendingDeloads,
   });
 }
@@ -1113,6 +1613,7 @@ export async function hydrateProgressionFromStorage(): Promise<PersistedProgress
   }
   useSessionStore.setState({
     liftWeights: progression.liftWeights,
+    stallCounts: progression.stallCounts ?? {},
     pendingDeloads: progression.pendingDeloads,
   });
   return progression;
@@ -1201,6 +1702,7 @@ void ensureLedgerHydrated();
 void hydrateProgressionFromStorage();
 void hydrateStationEnvironment();
 void hydrateReentryDismissalFromStorage();
+void hydrateActiveSessionFromStorage();
 
 useSettingsStore.subscribe((state) => {
   const nextConfig = deriveEquipmentConfig(state.equipment);

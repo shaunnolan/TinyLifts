@@ -909,7 +909,7 @@ describe('Station Shift scenario matrix', () => {
     });
 
     it('shows explicit already-empty lines and omits Load when floor targets are empty', () => {
-      // OHP 20 empty -> Deadlift Warm-up 1 @ 25 (default Deadlift work 60).
+      // OHP 20 empty -> Deadlift default first set is Warm-up 1 @ 20 (empty bar).
       const emptySourceSameRack = planForFirstSet({
         fromLiftId: 'overhead-press',
         toLiftId: 'deadlift',
@@ -919,27 +919,19 @@ describe('Station Shift scenario matrix', () => {
       });
       expect(emptySourceSameRack.currentPlatesPerSideKg).toEqual([]);
       expect(emptySourceSameRack.nextSetRole).toBe('warmup');
+      expect(emptySourceSameRack.nextIsEmptyBar).toBe(true);
       expect(emptySourceSameRack.steps.map((step) => step.text)).toEqual([
         STATION_SHIFT_COPY.steps.rackBarAlreadyEmpty(20),
         STATION_SHIFT_COPY.steps.platformSameRack(lowerNames.deadlift),
-        STATION_SHIFT_COPY.steps.addOnGroundBar(
-          describePlatesPerSide([2.5]),
-          25,
-          lowerNames.deadlift
-        ),
       ]);
-      expect(stepKinds(emptySourceSameRack)).toEqual([
-        'setup',
-        'setup',
-        'load',
-      ]);
+      expect(stepKinds(emptySourceSameRack)).toEqual(['setup', 'setup']);
       expect(
         emptySourceSameRack.steps.some((step) =>
           /slide off\s+per side/i.test(step.text)
         )
       ).toBe(false);
       expect(emptySourceSameRack.statusLine).toBe(
-        'Next: Deadlift — Warm-up 1 (5 reps × 25 kg)'
+        'Next: Deadlift — Empty bar (5 reps × 20 kg)'
       );
 
       const emptySourceSeparate = planForFirstSet({
@@ -952,17 +944,36 @@ describe('Station Shift scenario matrix', () => {
       expect(emptySourceSeparate.steps.map((step) => step.text)).toEqual([
         STATION_SHIFT_COPY.steps.sourceBarAlreadyEmpty('press bar', 20),
         STATION_SHIFT_COPY.steps.platformSeparate(lowerNames.deadlift),
-        STATION_SHIFT_COPY.steps.addOnGroundBar(
-          describePlatesPerSide([2.5]),
-          25,
-          lowerNames.deadlift
-        ),
       ]);
       expect(
         emptySourceSeparate.steps.some((step) =>
           /slide off\s+per side/i.test(step.text)
         )
       ).toBe(false);
+
+      // Empty source -> loaded target keeps the explicit empty line and Load step.
+      const loadedFromEmpty = planForFirstSet({
+        fromLiftId: 'overhead-press',
+        toLiftId: 'deadlift',
+        fromWeightKg: 20,
+        environment: 'same-rack',
+        workoutId: 'B',
+        liftWeights: { deadlift: 60 },
+      });
+      expect(loadedFromEmpty.nextSetRole).toBe('warmup');
+      expect(loadedFromEmpty.nextIsEmptyBar).toBe(false);
+      expect(loadedFromEmpty.steps.map((step) => step.text)).toEqual([
+        STATION_SHIFT_COPY.steps.rackBarAlreadyEmpty(20),
+        STATION_SHIFT_COPY.steps.platformSameRack(lowerNames.deadlift),
+        STATION_SHIFT_COPY.steps.addOnGroundBar(
+          describePlatesPerSide([2.5]),
+          25,
+          lowerNames.deadlift
+        ),
+      ]);
+      expect(loadedFromEmpty.statusLine).toBe(
+        'Next: Deadlift — Warm-up 1 (5 reps × 25 kg)'
+      );
 
       // Bench 40 loaded -> Barbell row Work set 1 @ 20 empty bar.
       const emptyTargetSameRack = planForFirstSet({
@@ -1027,7 +1038,7 @@ describe('Station Shift scenario matrix', () => {
       expect(benchFirst.weightKg).toBe(20);
 
       const rowFirst = firstSetFor('barbell-row', 'A');
-      expect(rowFirst.role).toBe('work');
+      expect(rowFirst.role).toBe('warmup');
       expect(rowFirst.ordinal).toBe(1);
       expect(rowFirst.weightKg).toBe(20);
 
@@ -1039,7 +1050,7 @@ describe('Station Shift scenario matrix', () => {
       const deadliftFirst = firstSetFor('deadlift', 'B');
       expect(deadliftFirst.role).toBe('warmup');
       expect(deadliftFirst.ordinal).toBe(1);
-      expect(deadliftFirst.weightKg).toBe(25);
+      expect(deadliftFirst.weightKg).toBe(20);
 
       const squatToBench = planForFirstSet({
         fromLiftId: 'squat',
@@ -1094,8 +1105,9 @@ describe('Station Shift scenario matrix', () => {
         workoutId: 'B',
       });
       expect(overheadPressToDeadlift.nextSetRole).toBe('warmup');
+      expect(overheadPressToDeadlift.nextIsEmptyBar).toBe(true);
       expect(overheadPressToDeadlift.statusLine).toBe(
-        'Next: Deadlift — Warm-up 1 (5 reps × 25 kg)'
+        'Next: Deadlift — Empty bar (5 reps × 20 kg)'
       );
     });
 

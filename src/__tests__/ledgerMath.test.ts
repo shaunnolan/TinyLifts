@@ -1,8 +1,10 @@
 import {
   formatLocalizedNumber,
   formatNextUpLabel,
+  formatVolumeNumber,
   formatVolumeDeltaKg,
   formatWeightKgLabel,
+  roundVolumeKg,
   sentenceCaseLiftName,
 } from '../copy/format';
 import { FIRST_SET_LABELS } from '../copy/activeSetCopy';
@@ -87,15 +89,23 @@ function heroRepsListSummary(
 }
 
 function heroTopWeightSummary(
-  sets: number,
-  totalReps: number,
+  repsLabel: string,
   topWeightKg: number
 ): string {
-  return `${sets} ${HERO_SUMMARY_COPY.setsWord}${
-    HERO_SUMMARY_COPY.setsSeparator
-  }${totalReps} ${HERO_SUMMARY_COPY.repPlural}${
-    HERO_SUMMARY_COPY.atSeparator
-  }${HERO_SUMMARY_COPY.topPrefix} ${heroWeight(topWeightKg)}`;
+  return `${repsLabel}${HERO_SUMMARY_COPY.atSeparator}${
+    HERO_SUMMARY_COPY.topPrefix
+  } ${heroWeight(topWeightKg)}`;
+}
+
+function heroTopWeightUniformSummary(
+  sets: number,
+  reps: number,
+  topWeightKg: number
+): string {
+  return heroTopWeightSummary(
+    `${sets}${HERO_SUMMARY_COPY.timesSeparator}${reps}`,
+    topWeightKg
+  );
 }
 
 function heroWarmupOnlySummary(sets: number, totalReps: number): string {
@@ -131,6 +141,63 @@ describe('Lifetime ledger math', () => {
     expect(
       computeBankedKg([{ ...set('work', 3, 1), liftId: 'bench-press' }], 72.5)
     ).toBe(217.5);
+  });
+
+  it('uses each set’s achieved loaded weight for nearest-available rounding', () => {
+    expect(
+      effectiveSetWeightKg(
+        { role: 'work', targetWeightKg: 73, achievedWeightKg: 72.5 },
+        70
+      )
+    ).toBe(72.5);
+    expect(
+      effectiveSetWeightKg({ role: 'work', targetWeightKg: 73 }, 70)
+    ).toBe(73);
+    expect(
+      effectiveSetWeightKg(
+        { role: 'work', targetWeightKg: 73, achievedWeightKg: undefined },
+        70
+      )
+    ).toBe(73);
+    expect(
+      effectiveSetWeightKg(
+        { role: 'work', targetWeightKg: 73, achievedWeightKg: Number.NaN },
+        70
+      )
+    ).toBe(73);
+    expect(
+      effectiveSetWeightKg({ role: 'work', achievedWeightKg: 72.5 }, 70)
+    ).toBe(72.5);
+    expect(
+      effectiveSetWeightKg({ role: 'warmup', achievedWeightKg: 30 }, 70)
+    ).toBe(30);
+    expect(
+      computeBankedKg(
+        [
+          {
+            liftId: 'squat',
+            role: 'work',
+            ordinal: 1,
+            reps: 5,
+            targetWeightKg: 73,
+            achievedWeightKg: 72.5,
+          },
+        ],
+        73
+      )
+    ).toBe(362.5);
+    // Legacy records without achievedWeightKg still use targetWeightKg.
+    expect(computeBankedKg([set('work', 5, 1, 73)], 73)).toBe(365);
+    // Warm-ups logged alongside a rounded work set keep their own loads.
+    expect(
+      computeBankedKg(
+        [
+          set('warmup', 5, 1, 30, 'squat', 30),
+          set('work', 5, 1, 73, 'squat', 72.5),
+        ],
+        73
+      )
+    ).toBe(512.5);
   });
 
   it('prefers each set’s logged target weight and falls back for legacy records', () => {
@@ -241,6 +308,24 @@ describe('Lifetime ledger math', () => {
       set('work', 5, 3, 20, 'overhead-press'),
     ];
     expect(computeBankedKg(halfBatteryWorkoutB, 20)).toBe(1970);
+  });
+
+  it('sums uneven work reps per set instead of sets × target reps', () => {
+    const unevenWork = [
+      set('work', 5, 1, 70),
+      set('work', 5, 2, 70),
+      set('work', 4, 3, 70),
+    ];
+    expect(computeBankedKg(unevenWork, 20)).toBe(980);
+    expect(computeBankedKg(unevenWork, 20)).not.toBe(3 * 5 * 70);
+
+    const warmupRamp = [
+      set('warmup', 5, 1, 30),
+      set('warmup', 5, 2, 40),
+      set('warmup', 3, 3, 50),
+      set('warmup', 2, 4, 60),
+    ];
+    expect(computeBankedKg([...warmupRamp, ...unevenWork], 20)).toBe(1600);
   });
 
   it('builds the vault session label and details from completed sets', () => {
@@ -427,7 +512,7 @@ describe('Lifetime ledger math', () => {
     expect(missedRepSummary).not.toMatch(/\d\/\d/);
   });
 
-  it('falls back to sets · reps @ top weight when work sets differ in weight', () => {
+  it('formats work sets at differing weights with top weight', () => {
     const rows = buildHeroLiftRows(
       [
         set('warmup', 5, 1, 20),
@@ -438,8 +523,20 @@ describe('Lifetime ledger math', () => {
       20
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0].summary).toBe(heroTopWeightSummary(3, 14, 75));
+    expect(rows[0].summary).toBe(
+      heroTopWeightSummary([5, 5, 4].join(HERO_SUMMARY_COPY.repsSeparator), 75)
+    );
     expect(rows[0].summary).not.toContain('•');
+
+    const uniformReps = buildHeroLiftRows(
+      [
+        set('work', 5, 1, 30),
+        set('work', 5, 2, 32.5),
+        set('work', 5, 3, 32.5),
+      ],
+      20
+    )[0].summary;
+    expect(uniformReps).toBe(heroTopWeightUniformSummary(3, 5, 32.5));
   });
 
   it('formats warm-up-only lifts with singular and plural counts', () => {
@@ -479,7 +576,9 @@ describe('Lifetime ledger math', () => {
       ],
       20
     )[0].summary;
-    expect(differingSummary).toBe(heroTopWeightSummary(3, 14, 75));
+    expect(differingSummary).toBe(
+      heroTopWeightSummary([5, 5, 4].join(HERO_SUMMARY_COPY.repsSeparator), 75)
+    );
   });
 
   it('formats session counts with singular/plural grammar', () => {
@@ -492,28 +591,38 @@ describe('Lifetime ledger math', () => {
     expect(buildNextUp('stronglifts-5x5', 'A')).toMatchObject({
       workoutId: 'B',
       liftName: 'Squat',
-      weightKg: 30,
+      weightKg: 20,
       reps: 5,
-      firstSetLabel: FIRST_SET_LABELS.firstWarmup,
-      weightLabel: '(5 × 30 kg)',
+      firstSetLabel: FIRST_SET_LABELS.emptyBar,
+      weightLabel: '(5 × 20 kg)',
       label: formatNextUpLabel({
         workoutId: 'B',
         liftName: 'Squat',
         reps: 5,
-        weightKg: 30,
-        firstSetLabel: FIRST_SET_LABELS.firstWarmup,
+        weightKg: 20,
+        firstSetLabel: FIRST_SET_LABELS.emptyBar,
       }),
     });
     expect(buildNextUp('stronglifts-5x5', 'B')).toMatchObject({
       workoutId: 'A',
       liftName: 'Squat',
+      weightKg: 20,
       label: formatNextUpLabel({
         workoutId: 'A',
         liftName: 'Squat',
         reps: 5,
-        weightKg: 30,
-        firstSetLabel: FIRST_SET_LABELS.firstWarmup,
+        weightKg: 20,
+        firstSetLabel: FIRST_SET_LABELS.emptyBar,
       }),
+    });
+    expect(
+      buildNextUp('stronglifts-5x5', 'A', undefined, undefined, 20, {
+        liftWeights: { squat: 70 },
+      })
+    ).toMatchObject({
+      workoutId: 'B',
+      weightKg: 30,
+      firstSetLabel: FIRST_SET_LABELS.firstWarmup,
     });
     expect(buildNextUp('starting-strength', 'A')).toMatchObject({
       workoutId: 'B',
@@ -556,8 +665,33 @@ describe('Localized number and compact bridge formatting', () => {
   it('formats volume deltas and lifetime weights with thousands commas', () => {
     expect(formatVolumeDeltaKg(1920)).toBe('+1,920 kg');
     expect(formatVolumeDeltaKg(100)).toBe('+100 kg');
+    expect(formatVolumeDeltaKg(0)).toBe('+0 kg');
+    expect(formatVolumeDeltaKg(1000.25)).toBe('+1,000.25 kg');
+    expect(formatVolumeDeltaKg(1000.5)).toBe('+1,000.50 kg');
     expect(formatWeightKgLabel(1920)).toBe('1,920 kg');
-    expect(formatWeightKgLabel(72.5)).toBe('72.5 kg');
+    expect(formatWeightKgLabel(72.5)).toBe('72.50 kg');
+    expect(formatWeightKgLabel(1000.25)).toBe('1,000.25 kg');
+    expect(formatWeightKgLabel(1000.5)).toBe('1,000.50 kg');
+    expect(formatWeightKgLabel(0)).toBe('0 kg');
+  });
+
+  it('formats fractional volume with two decimals unless both are zero', () => {
+    expect(formatVolumeNumber(1920)).toBe('1,920');
+    expect(formatVolumeNumber(0)).toBe('0');
+    expect(formatVolumeNumber(1000.25)).toBe('1,000.25');
+    expect(formatVolumeNumber(1000.5)).toBe('1,000.50');
+    expect(formatVolumeNumber(14.5 * 5)).toBe('72.50');
+    expect(formatVolumeNumber(0.1 + 0.2)).toBe('0.30');
+    expect(formatVolumeNumber(1.005)).toBe('1.01');
+    expect(formatVolumeNumber(1.2345)).toBe('1.23');
+    expect(roundVolumeKg(0.1 + 0.2)).toBe(0.3);
+    expect(roundVolumeKg(1.005)).toBe(1.01);
+    const repeatedHalfKgSets = Array.from({ length: 5 }, (_, index) =>
+      set('work', 5, index + 1, 14.5)
+    );
+    expect(formatVolumeDeltaKg(computeBankedKg(repeatedHalfKgSets, 20))).toBe(
+      '+362.50 kg'
+    );
   });
 
   it('builds the compact next-up bridge label with reps × weight', () => {
@@ -566,13 +700,13 @@ describe('Localized number and compact bridge formatting', () => {
       workoutId: 'B',
       liftName: 'Squat',
       reps,
-      weightKg: 30,
-      firstSetLabel: FIRST_SET_LABELS.firstWarmup,
+      weightKg: 20,
+      firstSetLabel: FIRST_SET_LABELS.emptyBar,
     });
     expect(label).toContain('Workout B');
     expect(label).toContain('Squat');
-    expect(label).toContain(`(${reps} × ${formatWeightKg(30)} kg)`);
-    expect(label).toContain(`— ${FIRST_SET_LABELS.firstWarmup}`);
+    expect(label).toContain(`(${reps} × ${formatWeightKg(20)} kg)`);
+    expect(label).toContain(`— ${FIRST_SET_LABELS.emptyBar}`);
     expect(label).not.toContain('reps');
     expect(label.match(/•/g)).toHaveLength(1);
     expect(buildNextUp('stronglifts-5x5', 'A').label).toBe(label);

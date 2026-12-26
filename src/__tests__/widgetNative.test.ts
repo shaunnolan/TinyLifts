@@ -5,7 +5,6 @@ jest.mock('../widget/widgetNative', () => ({
 import { useSessionStore } from '../store/sessionStore';
 import { syncWidgetNextAction } from '../widget/widgetNative';
 import {
-  DEFAULT_WIDGET_NEXT_LABEL,
   formatWidgetNextAction,
 } from '../widget/widgetNextAction';
 import { subscribeWidgetSync } from '../widget/widgetSync';
@@ -20,11 +19,16 @@ describe('Widget sync bridge', () => {
       programId: 'stronglifts-5x5',
       workoutId: 'A',
       battery: 'full',
-      liftWeights: {},
+      liftWeights: { squat: 70 },
       completedSets: [],
+      sessionExtended: false,
+      stallCounts: {},
       restEndsAt: null,
       pendingStationShift: null,
       loadedPlatesPerSideKg: [],
+      lastSetUndo: null,
+      restCueScheduledFor: null,
+      savedActiveSession: null,
       sessionEffort: null,
       sessionNote: '',
     });
@@ -37,7 +41,7 @@ describe('Widget sync bridge', () => {
     expect(mockedSync).toHaveBeenCalledTimes(1);
     expect(mockedSync).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        nextLabel: DEFAULT_WIDGET_NEXT_LABEL,
+        nextLabel: formatWidgetNextAction('Squat', 5, 30, false),
         deepLink: WIDGET_START_URL,
       })
     );

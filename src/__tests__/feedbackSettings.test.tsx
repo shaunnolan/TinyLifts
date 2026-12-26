@@ -4,10 +4,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as ExpoAudio from 'expo-audio';
 import * as Haptics from 'expo-haptics';
-import { CueModeToggle } from '../components/CueModeToggle';
-import { FeedbackMuteToggle } from '../components/FeedbackMuteToggle';
 import { RootSettingsScreen } from '../components/settings/RootSettingsScreen';
-import { formatMuteToggleLabel } from '../copy/format';
 import {
   resetVaultLockFeedbackForTests,
   triggerVaultLockPayoff,
@@ -18,8 +15,6 @@ import { flushLedgerPersistence } from '../storage/ledgerStorage';
 import { loadSettings } from '../storage/settingsStorage';
 import {
   applyFeedbackPreference,
-  cycleCueModeFromUi,
-  toggleFeedbackMuteFromUi,
 } from '../store/feedbackPreferences';
 import { usePreferencesStore } from '../store/preferencesStore';
 import { useSessionStore } from '../store/sessionStore';
@@ -39,24 +34,11 @@ const impactAsyncMock = Haptics.impactAsync as jest.Mock;
 const createAudioPlayerMock = ExpoAudio.createAudioPlayer as jest.Mock;
 const setAudioModeAsyncMock = ExpoAudio.setAudioModeAsync as jest.Mock;
 
-async function renderHarness() {
+async function renderSettings() {
   return render(
     <SafeAreaProvider initialMetrics={initialMetrics}>
       <ThemeProvider initialPreference="light">
-        <>
-          <RootSettingsScreen />
-          <CueModeToggle />
-        </>
-      </ThemeProvider>
-    </SafeAreaProvider>
-  );
-}
-
-async function renderMuteToggle() {
-  return render(
-    <SafeAreaProvider initialMetrics={initialMetrics}>
-      <ThemeProvider initialPreference="light">
-        <FeedbackMuteToggle />
+        <RootSettingsScreen />
       </ThemeProvider>
     </SafeAreaProvider>
   );
@@ -151,59 +133,6 @@ describe('Feedback preferences synchronization', () => {
     expect((await loadSettings())?.feedback).toBe('sound_and_haptics');
   });
 
-  it('toggles audio mute both ways with the speaker semantics', () => {
-    toggleFeedbackMuteFromUi();
-    expect(useSettingsStore.getState().feedback).toBe('tactile_only');
-    expect(usePreferencesStore.getState().cueMode).toBe('haptics-only');
-    expect(useSessionStore.getState().feedbackMuted).toBe(true);
-
-    toggleFeedbackMuteFromUi();
-    expect(useSettingsStore.getState().feedback).toBe('sound_and_haptics');
-    expect(usePreferencesStore.getState().cueMode).toBe(
-      'sound-and-haptics'
-    );
-    expect(useSessionStore.getState().feedbackMuted).toBe(false);
-
-    // Legacy muted state: sound cue mode with the audio-mute flag set.
-    useSessionStore.setState({ feedbackMuted: true });
-    usePreferencesStore.setState({ cueMode: 'sound-and-haptics' });
-    toggleFeedbackMuteFromUi();
-    expect(useSettingsStore.getState().feedback).toBe('sound_and_haptics');
-    expect(usePreferencesStore.getState().cueMode).toBe(
-      'sound-and-haptics'
-    );
-    expect(useSessionStore.getState().feedbackMuted).toBe(false);
-
-    // Non-sound cue modes also unmute to full sound.
-    useSessionStore.setState({ feedbackMuted: false });
-    usePreferencesStore.setState({ cueMode: 'off' });
-    toggleFeedbackMuteFromUi();
-    expect(useSettingsStore.getState().feedback).toBe('sound_and_haptics');
-    expect(usePreferencesStore.getState().cueMode).toBe(
-      'sound-and-haptics'
-    );
-    expect(useSessionStore.getState().feedbackMuted).toBe(false);
-  });
-
-  it('cycles the three cue modes while syncing the persisted feedback setting', () => {
-    cycleCueModeFromUi();
-    expect(usePreferencesStore.getState().cueMode).toBe('haptics-only');
-    expect(useSessionStore.getState().feedbackMuted).toBe(true);
-    expect(useSettingsStore.getState().feedback).toBe('tactile_only');
-
-    cycleCueModeFromUi();
-    expect(usePreferencesStore.getState().cueMode).toBe('off');
-    expect(useSessionStore.getState().feedbackMuted).toBe(true);
-    expect(useSettingsStore.getState().feedback).toBe('tactile_only');
-
-    cycleCueModeFromUi();
-    expect(usePreferencesStore.getState().cueMode).toBe(
-      'sound-and-haptics'
-    );
-    expect(useSessionStore.getState().feedbackMuted).toBe(false);
-    expect(useSettingsStore.getState().feedback).toBe('sound_and_haptics');
-  });
-
   it('plays vault payoff haptics only in tactile-only mode and respects off/muted', async () => {
     await triggerVaultLockPayoff({ mode: 'haptics-only' });
     expect(impactAsyncMock).toHaveBeenCalledTimes(2);
@@ -235,22 +164,15 @@ describe('Feedback preferences synchronization', () => {
     expect(audioPlayer.play).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the settings feedback card and cue toggle in sync in both directions', async () => {
-    const screen = await renderHarness();
+  it('keeps the Settings feedback card and runtime cue state in sync without inline audio toggles', async () => {
+    const screen = await renderSettings();
 
     expect(
       screen.getByTestId('feedback-option-sound_and_haptics').props
         .accessibilityState
     ).toMatchObject({ selected: true });
-    expect(
-      screen.getByTestId('cue-mode-toggle').props.accessibilityState
-    ).toMatchObject({ checked: true });
-    expect(
-      screen.getByTestId('feedback-mute-toggle').props.accessibilityState
-    ).toMatchObject({ checked: false });
-    expect(
-      screen.getByTestId('feedback-mute-toggle').props.accessibilityLabel
-    ).toBe(formatMuteToggleLabel(false));
+    expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+    expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
 
     await fireEvent.press(
       screen.getByTestId('feedback-option-tactile_only')
@@ -266,14 +188,10 @@ describe('Feedback preferences synchronization', () => {
       screen.getByTestId('feedback-option-sound_and_haptics').props
         .accessibilityState
     ).toMatchObject({ selected: false });
-    expect(
-      screen.getByTestId('feedback-mute-toggle').props.accessibilityState
-    ).toMatchObject({ checked: true });
-    expect(
-      screen.getByTestId('feedback-mute-toggle').props.accessibilityLabel
-    ).toBe(formatMuteToggleLabel(true));
 
-    await fireEvent.press(screen.getByTestId('feedback-mute-toggle'));
+    await fireEvent.press(
+      screen.getByTestId('feedback-option-sound_and_haptics')
+    );
     expect(useSettingsStore.getState().feedback).toBe('sound_and_haptics');
     expect(usePreferencesStore.getState().cueMode).toBe(
       'sound-and-haptics'
@@ -284,84 +202,20 @@ describe('Feedback preferences synchronization', () => {
         .accessibilityState
     ).toMatchObject({ selected: true });
     expect(
-      screen.getByTestId('feedback-mute-toggle').props.accessibilityState
-    ).toMatchObject({ checked: false });
-    expect(
-      screen.getByTestId('feedback-mute-toggle').props.accessibilityLabel
-    ).toBe(formatMuteToggleLabel(false));
-    await screen.unmount();
-  });
-
-  it('updates the settings feedback selection when cycling the outer cue toggle', async () => {
-    const screen = await renderHarness();
-
-    await fireEvent.press(screen.getByTestId('cue-mode-toggle'));
-    expect(usePreferencesStore.getState().cueMode).toBe('haptics-only');
-    expect(useSettingsStore.getState().feedback).toBe('tactile_only');
-    expect(
       screen.getByTestId('feedback-option-tactile_only').props
         .accessibilityState
-    ).toMatchObject({ selected: true });
-    expect(
-      screen.getByTestId('cue-mode-toggle').props.accessibilityState
-    ).toMatchObject({ checked: true });
-
-    await fireEvent.press(screen.getByTestId('cue-mode-toggle'));
-    expect(usePreferencesStore.getState().cueMode).toBe('off');
-    expect(useSessionStore.getState().feedbackMuted).toBe(true);
-    expect(useSettingsStore.getState().feedback).toBe('tactile_only');
-    expect(
-      screen.getByTestId('cue-mode-toggle').props.accessibilityState
-    ).toMatchObject({ checked: false });
-    expect(
-      screen.getByTestId('feedback-option-tactile_only').props
-        .accessibilityState
-    ).toMatchObject({ selected: true });
-
-    await fireEvent.press(screen.getByTestId('cue-mode-toggle'));
-    expect(usePreferencesStore.getState().cueMode).toBe(
-      'sound-and-haptics'
-    );
-    expect(useSessionStore.getState().feedbackMuted).toBe(false);
-    expect(useSettingsStore.getState().feedback).toBe('sound_and_haptics');
-    expect(
-      screen.getByTestId('feedback-option-sound_and_haptics').props
-        .accessibilityState
-    ).toMatchObject({ selected: true });
-    expect(
-      screen.getByTestId('cue-mode-toggle').props.accessibilityState
-    ).toMatchObject({ checked: true });
+    ).toMatchObject({ selected: false });
     await screen.unmount();
   });
 
-  it('uses the coordinated mute semantics in FeedbackMuteToggle', async () => {
-    const screen = await renderMuteToggle();
-    const button = screen.getByTestId('feedback-mute-toggle');
-    expect(button.props.accessibilityLabel).toBe(formatMuteToggleLabel(false));
-
-    await fireEvent.press(button);
-    expect(useSettingsStore.getState().feedback).toBe('tactile_only');
-    expect(usePreferencesStore.getState().cueMode).toBe('haptics-only');
-    expect(useSessionStore.getState().feedbackMuted).toBe(true);
-    expect(
-      screen.getByTestId('feedback-mute-toggle').props.accessibilityLabel
-    ).toBe(formatMuteToggleLabel(true));
-
-    await fireEvent.press(screen.getByTestId('feedback-mute-toggle'));
-    expect(useSettingsStore.getState().feedback).toBe('sound_and_haptics');
-    expect(usePreferencesStore.getState().cueMode).toBe(
-      'sound-and-haptics'
+  it('persists the Settings feedback choice across reloads and restores it into the runtime cue mode', async () => {
+    const screen = await renderSettings();
+    await fireEvent.press(
+      screen.getByTestId('feedback-option-tactile_only')
     );
-    expect(useSessionStore.getState().feedbackMuted).toBe(false);
-    expect(
-      screen.getByTestId('feedback-mute-toggle').props.accessibilityLabel
-    ).toBe(formatMuteToggleLabel(false));
-    await screen.unmount();
-  });
-
-  it('restores persisted tactile-only feedback into the runtime cue mode', async () => {
-    useSettingsStore.getState().setFeedback('tactile_only');
+    expect(useSettingsStore.getState().feedback).toBe('tactile_only');
     await flushSettingsPersistence();
+    await screen.unmount();
 
     // Simulate a cold start with default runtime stores before hydration.
     useSettingsStore.setState({ feedback: 'sound_and_haptics' });
@@ -370,6 +224,7 @@ describe('Feedback preferences synchronization', () => {
 
     await hydrateSettingsFromStorage();
 
+    expect((await loadSettings())?.feedback).toBe('tactile_only');
     expect(useSettingsStore.getState().feedback).toBe('tactile_only');
     expect(usePreferencesStore.getState().cueMode).toBe('haptics-only');
     expect(useSessionStore.getState().feedbackMuted).toBe(true);
@@ -379,5 +234,14 @@ describe('Feedback preferences synchronization', () => {
         feedbackMuted: useSessionStore.getState().feedbackMuted,
       })
     ).toBe('haptics-only');
+
+    const reloaded = await renderSettings();
+    expect(
+      reloaded.getByTestId('feedback-option-tactile_only').props
+        .accessibilityState
+    ).toMatchObject({ selected: true });
+    expect(reloaded.queryByTestId('cue-mode-toggle')).toBeNull();
+    expect(reloaded.queryByTestId('feedback-mute-toggle')).toBeNull();
+    await reloaded.unmount();
   });
 });

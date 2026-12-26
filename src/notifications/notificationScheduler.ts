@@ -40,17 +40,23 @@ export function cueSettingsForMode(mode: CueMode): NotificationCueSettings {
 export function buildNotificationChannelConfig(
   cues: NotificationCueSettings
 ): Notifications.NotificationChannelInput {
-  return {
+  const config: Notifications.NotificationChannelInput = {
     name: NOTIFICATION_CHANNEL_COPY.name,
     description: NOTIFICATION_CHANNEL_COPY.description,
     importance: Notifications.AndroidImportance.DEFAULT,
-    sound: cues.soundEnabled ? 'default' : null,
     enableVibrate: cues.hapticsEnabled,
     vibrationPattern: cues.hapticsEnabled ? [0, 70, 50, 70] : null,
     enableLights: false,
     // Never surface badge counts for missed days or workouts.
     showBadge: false,
   };
+  // expo-notifications treats any channel `sound` string (including
+  // 'default') as a custom sound resource filename. Omitting the key selects
+  // Android's system default sound; an explicit null mutes the channel.
+  if (!cues.soundEnabled) {
+    config.sound = null;
+  }
+  return config;
 }
 
 export async function ensureNotificationChannelAsync(

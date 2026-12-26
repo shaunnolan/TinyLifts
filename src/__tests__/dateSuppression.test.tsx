@@ -33,7 +33,16 @@ import {
   NOTIFICATION_CHANNEL_COPY,
   NOTIFICATION_PREFERENCES_COPY,
 } from '../copy/notificationsCopy';
-import { PROGRESSION_COPY } from '../copy/progressionCopy';
+import {
+  DELOAD_NOTICE_COPY,
+  MAINTENANCE_CUE_COPY,
+  PROGRESSION_COPY,
+  REDUCED_SESSION_CHOICE_COPY,
+  formatDeloadNotice,
+  getMaintenanceCue,
+  getReducedSessionChoiceCopy,
+} from '../copy/progressionCopy';
+import { allRecoveryCopy } from '../copy/recoveryCopy';
 import {
   REENTRY_ACK_COPY,
   REENTRY_CARD_COPY,
@@ -64,6 +73,7 @@ import {
   scheduleReengagementNudge,
   scheduleTransitionAnchorNotification,
 } from '../notifications/notificationScheduler';
+import { REST_CUE_NOTIFICATION_COPY } from '../notifications/restCueNotification';
 import type { BankedSessionLog } from '../ledger/ledgerMath';
 import { computeBankedKg } from '../ledger/ledgerMath';
 import { LIFT_NAMES } from '../program/programEngine';
@@ -73,6 +83,7 @@ import type {
 } from '../program/programEngine';
 import type { DeloadEvent } from '../program/progression';
 import { REENTRY_DAY_MS } from '../program/reentry';
+import { buildActiveSessionSnapshot } from '../session/activeSession';
 import {
   DEFAULT_APP_SETTINGS,
   deriveEquipmentConfig,
@@ -201,9 +212,14 @@ function seedStore(overrides: Record<string, unknown> = {}) {
     restEndsAt: null,
     restDurationMs: 0,
     restCuePlayed: false,
+    restCueScheduledFor: null,
     stationEnvironment: 'same-rack',
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    stallCounts: {},
+    sessionExtended: false,
+    lastSetUndo: null,
+    savedActiveSession: null,
     sessionEffort: null,
     sessionNote: '',
     feedbackMuted: false,
@@ -411,44 +427,87 @@ describe('D1A date suppression — Launch and stale unfinished-workout policy', 
     jest.restoreAllMocks();
   });
 
-  it('renders no stale Unfinished workout card, carryover card, or date/elapsed text for a >=24h-old last session', async () => {
+  it('renders no carryover card or date/elapsed text for a >=24h-old last session, and keeps the stale Unfinished workout card date-free', async () => {
     jest.spyOn(Date, 'now').mockReturnValue(NOW);
     const staleBankedAt = new Date(NOW - 30 * HOUR_MS).toISOString();
     const lastSession = makeBankedLog('stale-session', [], {
       bankedAt: staleBankedAt,
     });
+    const staleSnapshot = buildActiveSessionSnapshot(
+      {
+        phase: 'active',
+        programId: 'stronglifts-5x5',
+        workoutId: 'A',
+        battery: 'full',
+        targetWeightKg: 20,
+        liftWeights: {},
+        completedSets: [
+          {
+            liftId: 'squat',
+            role: 'work',
+            ordinal: 1,
+            reps: 5,
+            targetReps: 5,
+            targetWeightKg: 20,
+          },
+        ],
+        loadedPlatesPerSideKg: [],
+        restEndsAt: null,
+        breatherEndsAt: null,
+        restDurationMs: 180_000,
+        restCuePlayed: false,
+        restCueScheduledFor: null,
+        pendingStationShift: null,
+        lastSetFeedback: null,
+        lastSetUndo: null,
+        sessionEffort: null,
+        sessionNote: '',
+      },
+      NOW - 30 * HOUR_MS
+    );
     seedStore({
       lastSession,
       sessionHistory: [lastSession],
       sessionsBanked: 1,
       dismissedReentryForSessionId: null,
+      savedActiveSession: staleSnapshot,
     });
 
     const screen = await renderWithProviders(<EmptyBarSmokeScreen />);
     expect(screen.getByTestId('launch-screen')).toBeTruthy();
     // Below the 14-day threshold the Re-entry Card stays hidden.
     expect(screen.queryByTestId('reentry-card')).toBeNull();
-
-    // Finding: R5A's stale "Unfinished workout" card is not present on main and
-    // in-progress sessions are in-memory only (no persisted stale resume card).
-    // This policy assertion fails if such UI or its date/elapsed copy returns.
-    const staleCardPattern = new RegExp(
-      STALE_WORKOUT_CARD_POLICY.removedCardTerms.join('|'),
-      'i'
-    );
     const removedCarryoverPattern = new RegExp(
       LAUNCH_POLICY.removedHomepageCopy.join('|'),
       'i'
     );
-    expect(screen.queryByText(staleCardPattern)).toBeNull();
     expect(screen.queryByText(removedCarryoverPattern)).toBeNull();
 
+    // A stale (>= 24h) persisted session surfaces the calm recovery card with
+    // no date, weekday, month, wall-clock time, or elapsed day/hour count.
+    expect(screen.getByTestId('unfinished-workout-card')).toBeTruthy();
+    expect(screen.getByTestId('unfinished-workout-title')).toHaveTextContent(
+      STALE_WORKOUT_CARD_POLICY.title
+    );
+    expect(screen.getByTestId('unfinished-workout-resume-button')).toBeTruthy();
+    expect(
+      screen.getByTestId('unfinished-workout-discard-button')
+    ).toBeTruthy();
+
     const rendered = renderedOutput(screen);
-    expect(rendered).not.toMatch(staleCardPattern);
     expect(rendered).not.toMatch(removedCarryoverPattern);
     expect(findDateSuppressionViolations(rendered)).toEqual([]);
     expect(rendered).not.toMatch(/\b\d+\+?\s*(?:hours?|hrs?)\b/i);
-    for (const variant of formattedDateVariants(staleBankedAt)) {
+    const elapsedPattern = new RegExp(
+      STALE_WORKOUT_CARD_POLICY.bannedElapsedTerms.join('|'),
+      'i'
+    );
+    expect(rendered).not.toMatch(elapsedPattern);
+    const staleIso = new Date(NOW - 30 * HOUR_MS).toISOString();
+    for (const variant of [
+      ...formattedDateVariants(staleBankedAt),
+      ...formattedDateVariants(staleIso),
+    ]) {
       expect(rendered).not.toContain(variant);
     }
   });
@@ -524,7 +583,8 @@ describe('D1A date suppression — Screen 5 Session Complete', () => {
     const screen = await renderWithProviders(<EmptyBarSmokeScreen />);
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
     expect(screen.getByTestId('deload-message-squat')).toBeTruthy();
-    expect(screen.getByText(PROGRESSION_COPY.deloadMessage)).toBeTruthy();
+    expect(screen.getByText(DELOAD_NOTICE_COPY.caption)).toBeTruthy();
+    expect(screen.getByText(formatDeloadNotice(62.5))).toBeTruthy();
     expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
       SESSION_COMPLETE_COPY.topLiftLabel
     );
@@ -602,8 +662,21 @@ describe('D1A date suppression — Screen 5 Session Complete', () => {
         HERO_SUMMARY_COPY,
         VAULT_COPY,
         PROGRESSION_COPY,
+        DELOAD_NOTICE_COPY,
+        MAINTENANCE_CUE_COPY,
+        REDUCED_SESSION_CHOICE_COPY,
+        RESET_LOCAL_DATA_COPY,
+        SETTINGS_COPY,
+        STATION_SHIFT_COPY,
+        REST_CUE_NOTIFICATION_COPY,
       }),
+      ...allRecoveryCopy(),
       ...DOPAMINE_SNACKS,
+      formatDeloadNotice(62.5),
+      getMaintenanceCue('half') ?? '',
+      getMaintenanceCue('low') ?? '',
+      getReducedSessionChoiceCopy('half').title,
+      getReducedSessionChoiceCopy('low').title,
       PROGRESSION_COPY.formatRestMissedRepDetail(4, 5),
       PROGRESSION_COPY.formatRestMissedRepDetail(1, 5),
       PROGRESSION_COPY.formatVaultMissedRepAffirmation(4, 5),

@@ -50,7 +50,7 @@ function log(
 }
 
 describe('Shame-free missed-rep progression', () => {
-  it('reduces working weight by 10% rounded to a loadable increment', () => {
+  it('reduces working weight by 10% rounded down to a loadable weight', () => {
     expect(STALL_THRESHOLD).toBe(3);
     expect(SHORT_SET_MESSAGE).toBe(PROGRESSION_COPY.shortSetMessage);
     expect(DELOAD_MESSAGE).toBe(PROGRESSION_COPY.deloadMessage);
@@ -59,7 +59,7 @@ describe('Shame-free missed-rep progression', () => {
     );
     expect(calculateDeloadWeight(100)).toBe(90);
     expect(calculateDeloadWeight(70)).toBe(62.5);
-    expect(calculateDeloadWeight(60)).toBe(55);
+    expect(calculateDeloadWeight(60)).toBe(52.5);
     expect(calculateDeloadWeight(20)).toBe(20);
   });
 
@@ -206,6 +206,7 @@ describe('Shame-free missed-rep progression', () => {
     expect(normalizeProgressionState(null)).toEqual({
       version: 1,
       liftWeights: {},
+      stallCounts: {},
       pendingDeloads: [],
     });
     expect(
@@ -213,7 +214,12 @@ describe('Shame-free missed-rep progression', () => {
         version: 2,
         liftWeights: { squat: 90 },
       })
-    ).toEqual({ version: 1, liftWeights: {}, pendingDeloads: [] });
+    ).toEqual({
+      version: 1,
+      liftWeights: {},
+      stallCounts: {},
+      pendingDeloads: [],
+    });
     expect(
       normalizeProgressionState({
         version: 1,
@@ -231,6 +237,7 @@ describe('Shame-free missed-rep progression', () => {
     ).toEqual({
       version: 1,
       liftWeights: { squat: 62.5 },
+      stallCounts: {},
       pendingDeloads: [
         {
           liftId: 'squat',
@@ -241,5 +248,35 @@ describe('Shame-free missed-rep progression', () => {
         },
       ],
     });
+  });
+
+  it('loads legacy progression payloads without stallCounts and sanitizes counters', () => {
+    expect(
+      normalizeProgressionState({
+        version: 1,
+        liftWeights: { squat: 82.5 },
+        pendingDeloads: [],
+      })
+    ).toEqual({
+      version: 1,
+      liftWeights: { squat: 82.5 },
+      stallCounts: {},
+      pendingDeloads: [],
+    });
+
+    expect(
+      normalizeProgressionState({
+        version: 1,
+        liftWeights: {},
+        stallCounts: {
+          squat: 2,
+          'bench-press': 0,
+          deadlift: -1,
+          'bad-lift': 2,
+          'barbell-row': 'two',
+        },
+        pendingDeloads: [],
+      }).stallCounts
+    ).toEqual({ squat: 2 });
   });
 });

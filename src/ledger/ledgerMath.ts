@@ -15,6 +15,7 @@ import {
   getWorkingWeightKg,
   WorkingWeightsKg,
 } from '../program/liftWeights';
+import type { LiftLogEntry } from '../program/progression';
 import {
   CARRYOVER_COPY,
   EFFORT_COPY,
@@ -24,6 +25,7 @@ import {
 import {
   formatNextUpLabel,
   formatNextUpWeight,
+  roundVolumeKg,
   sentenceCaseLiftName as sentenceCaseLiftNameFromCopy,
 } from '../copy/format';
 import {
@@ -77,6 +79,11 @@ export interface BankedSessionLog {
   workoutId: WorkoutId;
   battery: BatteryLevel;
   completedSets: CompletedSetRecord[];
+  /**
+   * Per-lift progression log added for issue #63. Optional so legacy session
+   * records missing batteryMode/outcome load safely without migration.
+   */
+  liftLogs?: LiftLogEntry[];
   addedKg: number;
   effort: EffortLevel | null;
   note: string;
@@ -116,11 +123,11 @@ export const EMPTY_LIFETIME_LEDGER: LifetimeBankLedger = {
 export const MAX_SESSION_HISTORY = 50;
 
 /**
- * Effective load for a completed set. Prefer the actual achieved weight solved
- * onto the bar when present (nearest-available rounding may differ from the
- * planned target), then the set's captured target weight (legacy records).
- * Records without a per-set weight fall back to bar weight for warm-ups and
- * the session target weight for work sets.
+ * Effective load for a completed set. Prefer the actual weight logged for the
+ * set after nearest-available plate rounding (`achievedWeightKg`), then the
+ * planned `targetWeightKg` (including each warm-up ramp step). Legacy records
+ * without a per-set weight fall back to bar weight for warm-ups and the
+ * session target weight for work sets.
  */
 export function effectiveSetWeightKg(
   set: Pick<CompletedSetRecord, 'role'> & {
@@ -159,7 +166,7 @@ export function computeBankedKg(
     const weightKg = effectiveSetWeightKg(set, targetWeightKg, barWeightKg);
     return sum + set.reps * weightKg;
   }, 0);
-  return roundPlateWeight(total);
+  return roundVolumeKg(total);
 }
 
 export interface NextUpSummary {
@@ -223,7 +230,10 @@ export function buildNextUp(
     : defaultEquipment.platePairLimits;
   const plannedWorkWeightKg = roundPlateWeight(
     Math.max(
-      getWorkingWeightKg(liftId, options.liftWeights),
+      getWorkingWeightKg(liftId, options.liftWeights, {
+        programId,
+        barWeightKg: barWeight,
+      }),
       barWeight
     )
   );
@@ -356,7 +366,8 @@ function formatRepsCount(totalReps: number): string {
  * reps, or displayed working weights:
  * - Uniform work reps & weight: "3 × 5 @ 70 kg" / "1 × 5 @ 70 kg"
  * - Uneven work reps at one weight: "5, 5, 4 @ 70 kg"
- * - Work sets at different weights: "3 sets · 14 reps @ top 75 kg"
+ * - Uniform work reps at different weights: "3 × 5 @ top 75 kg"
+ * - Uneven work reps at different weights: "5, 5, 4 @ top 75 kg"
  * - No logged work sets: "2 warm-up sets · 10 reps" / "1 warm-up set · 5 reps"
  */
 function formatHeroLiftSummary(
@@ -382,18 +393,22 @@ function formatHeroLiftSummary(
     (weightKg) => Math.abs(weightKg - firstWeight) < 1e-9
   );
 
-  if (!uniformWeight) {
-    const topWeight = Math.max(...workWeights);
-    const totalReps = workSets.reduce((sum, set) => sum + set.reps, 0);
-    return `${workSets.length} ${HERO_SUMMARY_COPY.setsWord}${
-      HERO_SUMMARY_COPY.setsSeparator
-    }${formatRepsCount(totalReps)}${HERO_SUMMARY_COPY.atSeparator}${
-      HERO_SUMMARY_COPY.topPrefix
-    } ${formatHeroWeightKg(topWeight)}`;
-  }
-
   const repsList = workSets.map((set) => set.reps);
   const uniformReps = repsList.every((reps) => reps === repsList[0]);
+  if (!uniformWeight) {
+    const weightPart = `${HERO_SUMMARY_COPY.topPrefix} ${formatHeroWeightKg(
+      Math.max(...workWeights)
+    )}`;
+    if (uniformReps) {
+      return `${workSets.length}${HERO_SUMMARY_COPY.timesSeparator}${
+        repsList[0]
+      }${HERO_SUMMARY_COPY.atSeparator}${weightPart}`;
+    }
+    return `${repsList.join(HERO_SUMMARY_COPY.repsSeparator)}${
+      HERO_SUMMARY_COPY.atSeparator
+    }${weightPart}`;
+  }
+
   if (uniformReps) {
     return `${workSets.length}${HERO_SUMMARY_COPY.timesSeparator}${
       repsList[0]

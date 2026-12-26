@@ -177,7 +177,11 @@ describe('WeightAdjustSheet — shared chrome and multi-lift mode', () => {
   ] as const)(
     'renders the bottom sheet chrome, grouped rows, dividers, and theme styles in %s at %spx',
     async (theme, width) => {
-      const { screen } = await renderMultiSheet({ theme, width });
+      const { screen } = await renderMultiSheet({
+        theme,
+        width,
+        liftWeights: { squat: 70 },
+      });
       const palette = theme === 'light' ? lightPalette : darkPalette;
       const sheetColors = WEIGHT_ADJUST_SHEET_COLORS[theme];
       const sheet = screen.getByTestId('weight-adjust-sheet');
@@ -250,7 +254,7 @@ describe('WeightAdjustSheet — shared chrome and multi-lift mode', () => {
         flattenedStyle(within(squatRow).getByText('Squat'))
       ).toMatchObject({ fontFamily: fontFamilies.bold });
       expect(screen.getByTestId('weight-adjust-value-squat')).toHaveTextContent(
-        formatWeightValueKg(60)
+        formatWeightValueKg(62.5)
       );
       expect(flattenedStyle(screen.getByTestId('weight-adjust-value-squat')))
         .toMatchObject({
@@ -261,7 +265,7 @@ describe('WeightAdjustSheet — shared chrome and multi-lift mode', () => {
         formatWasWeightLabel(70)
       );
       expect(screen.getByTestId('weight-adjust-was-deadlift')).toHaveTextContent(
-        formatWasWeightLabel(60)
+        formatWasWeightLabel(40)
       );
       expect(screen.queryByTestId('weight-adjust-was-bench-press')).toBeNull();
 
@@ -343,19 +347,30 @@ describe('WeightAdjustSheet — shared chrome and multi-lift mode', () => {
     expect(groupB.getByTestId('weight-adjust-row-power-clean')).toBeTruthy();
     expect(groupB.queryByTestId('weight-adjust-row-squat')).toBeNull();
     expect(screen.getAllByTestId('weight-adjust-row-squat')).toHaveLength(1);
+    expect(screen.getByTestId('weight-adjust-value-squat')).toHaveTextContent(
+      formatWeightValueKg(62.5)
+    );
+    expect(screen.getByTestId('weight-adjust-value-deadlift')).toHaveTextContent(
+      formatWeightValueKg(52.5)
+    );
+    expect(screen.getByTestId('weight-adjust-was-squat')).toHaveTextContent(
+      formatWasWeightLabel(70)
+    );
     expect(screen.getByTestId('weight-adjust-value-power-clean')).toHaveTextContent(
       formatWeightValueKg(35)
     );
   });
 
   it('prepopulates suggestions, shows Was only when dirty, and saves the drafted map', async () => {
-    const { screen, onSave, onRequestClose } = await renderMultiSheet();
+    const { screen, onSave, onRequestClose } = await renderMultiSheet({
+      liftWeights: { squat: 70 },
+    });
 
     expect(screen.getByTestId('weight-adjust-value-squat')).toHaveTextContent(
-      formatWeightValueKg(60)
+      formatWeightValueKg(62.5)
     );
     expect(screen.getByTestId('weight-adjust-value-deadlift')).toHaveTextContent(
-      formatWeightValueKg(50)
+      formatWeightValueKg(35)
     );
     expect(screen.getByTestId('weight-adjust-was-squat')).toHaveTextContent(
       formatWasWeightLabel(70)
@@ -375,25 +390,26 @@ describe('WeightAdjustSheet — shared chrome and multi-lift mode', () => {
     ).toHaveTextContent(formatWeightValueKg(20));
     expect(screen.queryByTestId('weight-adjust-was-bench-press')).toBeNull();
 
-    // 0.5 kg is off by default: 60 → 62.5 kg.
+    // 0.5 kg is off by default: the 62.5 kg suggestion steps by 2.5 kg.
     await fireEvent.press(screen.getByTestId('weight-adjust-plus-squat'));
     expect(screen.getByTestId('weight-adjust-value-squat')).toHaveTextContent(
-      formatWeightValueKg(62.5)
+      formatWeightValueKg(65)
     );
 
     await fireEvent.press(screen.getByTestId('weight-adjust-save-button'));
     expect(onSave).toHaveBeenCalledWith({
-      squat: 62.5,
+      squat: 65,
       'bench-press': 20,
-      'barbell-row': 20,
+      'barbell-row': 25,
       'overhead-press': 20,
-      deadlift: 50,
+      deadlift: 35,
     });
     expect(onRequestClose).toHaveBeenCalledTimes(1);
   });
 
   it('steps 0.5 kg micro-plates when stocked and saves the micro-plate weight', async () => {
     const { screen, onSave } = await renderMultiSheet({
+      liftWeights: { squat: 70 },
       equipmentConfig: commercialWithPlates([
         ...DEFAULT_COMMERCIAL_PLATES,
         0.5,
@@ -401,15 +417,15 @@ describe('WeightAdjustSheet — shared chrome and multi-lift mode', () => {
     });
     await fireEvent.press(screen.getByTestId('weight-adjust-plus-squat'));
     expect(screen.getByTestId('weight-adjust-value-squat')).toHaveTextContent(
-      formatWeightValueKg(60.5)
+      formatWeightValueKg(63.5)
     );
     await fireEvent.press(screen.getByTestId('weight-adjust-save-button'));
     expect(onSave).toHaveBeenCalledWith({
-      squat: 60.5,
+      squat: 63.5,
       'bench-press': 20,
-      'barbell-row': 20,
+      'barbell-row': 27,
       'overhead-press': 20,
-      deadlift: 50,
+      deadlift: 36,
     });
   });
 

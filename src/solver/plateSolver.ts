@@ -682,6 +682,89 @@ export function findNearestLoadableWeightKg(
   return roundPlateWeight(barWeightKg + combination.sumKg * 2);
 }
 
+export type PlateInventoryInput =
+  | {
+      availablePlatesKg?: readonly number[];
+      platePairLimits?: Readonly<Record<number, number>>;
+      /** Accepted structurally for EquipmentConfig / ReentryPlateProfile callers. */
+      maxLoadKg?: number | null;
+      barWeightKg?: number;
+      environment?: string;
+    }
+  | readonly number[];
+
+function resolveInventoryInput(
+  inventory: PlateInventoryInput | undefined
+): ResolvedPlateInventory {
+  if (inventory === undefined) {
+    return resolvePlateInventory();
+  }
+  if (Array.isArray(inventory)) {
+    return resolvePlateInventory(inventory as readonly number[]);
+  }
+  const shaped = inventory as {
+    availablePlatesKg?: readonly number[];
+    platePairLimits?: Readonly<Record<number, number>>;
+  };
+  return resolvePlateInventory(
+    shaped.availablePlatesKg,
+    shaped.platePairLimits
+  );
+}
+
+/**
+ * Greatest total weight that is loadable with the active inventory and is
+ * less than or equal to `targetWeightKg`, floored at `emptyBarWeightKg`.
+ *
+ * Symmetric loading is evaluated per side from the actual available plate
+ * pair counts (bounded, exact coin-change over integer gram units). If the
+ * target is at or below the bar, or no symmetric plate combination fits, the
+ * empty bar weight is returned. A small epsilon prevents IEEE-754 drift on
+ * exact boundaries (for example `60 * 0.9 = 54` with 1.25 kg plates -> 52.5).
+ */
+export function roundDownToLoadable(
+  targetWeightKg: number,
+  emptyBarWeightKg: number,
+  inventory?: PlateInventoryInput
+): number {
+  const barWeightKg =
+    typeof emptyBarWeightKg === 'number' &&
+    Number.isFinite(emptyBarWeightKg) &&
+    emptyBarWeightKg > 0
+      ? roundPlateWeight(emptyBarWeightKg)
+      : DEFAULT_BAR_WEIGHT_KG;
+  if (typeof targetWeightKg !== 'number' || !Number.isFinite(targetWeightKg)) {
+    return barWeightKg;
+  }
+  const roundedTargetKg = roundPlateWeight(targetWeightKg);
+  const perSideTargetKg = (roundedTargetKg - barWeightKg) / 2;
+  if (roundedTargetKg <= barWeightKg + EPSILON || perSideTargetKg <= 0) {
+    return barWeightKg;
+  }
+
+  const resolvedInventory = resolveInventoryInput(inventory);
+  if (resolvedInventory.availablePlatesKg.length === 0) {
+    return barWeightKg;
+  }
+
+  const achievedWeightKg = findNearestLoadableWeightKg({
+    targetWeightKg: roundedTargetKg,
+    barWeightKg,
+    availablePlatesKg: resolvedInventory.availablePlatesKg,
+    platePairLimits: resolvedInventory.platePairLimits,
+    // Exclusive bound just above the rounded target permits an exact load
+    // while guaranteeing the result never exceeds the target.
+    belowWeightKg: roundedTargetKg + 1e-9,
+  });
+  if (
+    achievedWeightKg <= barWeightKg + EPSILON ||
+    achievedWeightKg > roundedTargetKg + 1e-9
+  ) {
+    return barWeightKg;
+  }
+  return roundPlateWeight(achievedWeightKg);
+}
+
 /**
  * Preserve the exact physical inner -> outer order already on the bar.
  * Descending (heaviest-inside) ordering only comes from a clean load or an

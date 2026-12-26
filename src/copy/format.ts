@@ -296,16 +296,40 @@ export function formatLifetimeSessionsLabel(count: number): string {
   return `Lifetime · ${formatSessionCount(count)}`;
 }
 
+/**
+ * Normalize a volume value to at most two decimal places while avoiding
+ * binary floating-point drift (e.g. 0.1 + 0.2 -> 0.3, 1.005 -> 1.01).
+ */
+export function roundVolumeKg(value: number): number {
+  return Math.round((value + 1e-9) * 100) / 100;
+}
+
 export function formatLocalizedNumber(value: number): string {
-  return Number(value).toLocaleString('en-US');
+  return roundVolumeKg(value).toLocaleString('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+}
+
+/**
+ * Format a volume total with en-US grouping and exactly two decimal places,
+ * except that whole values drop the `.00` suffix (e.g. 1920 -> "1,920",
+ * 72.5 -> "72.50", 1000.25 -> "1,000.25").
+ */
+export function formatVolumeNumber(value: number): string {
+  const formatted = roundVolumeKg(value).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return formatted.endsWith('.00') ? formatted.slice(0, -3) : formatted;
 }
 
 export function formatVolumeDeltaKg(addedKg: number): string {
-  return `+${formatLocalizedNumber(addedKg)} kg`;
+  return `+${formatVolumeNumber(addedKg)} kg`;
 }
 
 export function formatWeightKgLabel(weightKg: number): string {
-  return `${formatLocalizedNumber(weightKg)} kg`;
+  return `${formatVolumeNumber(weightKg)} kg`;
 }
 
 export function formatSessionCompletePill(
@@ -340,10 +364,6 @@ export function formatRunwayPillLabel(
   return completed === total && total > 0
     ? `✓ Prep complete · ${completed}/${total}`
     : `Quick prep (optional) · ${completed}/${total}`;
-}
-
-export function formatMuteToggleLabel(feedbackMuted: boolean): string {
-  return feedbackMuted ? 'Turn sound on' : 'Mute sound';
 }
 
 export function formatLogRepsAccessibilityLabel(reps: number): string {

@@ -3,6 +3,10 @@ import {
   WorkingWeightsKg,
 } from './liftWeights';
 import {
+  getStrongLiftsBatteryScheme,
+  getStrongLiftsWorkoutLiftIds,
+} from './strongLiftsBaseline';
+import {
   generateWarmupRamp,
   WARMUP_EMPTY_BAR_REPS,
   WarmupOptions,
@@ -30,6 +34,20 @@ export type {
   FirstSetPreview,
   FirstSetPreviewInput,
 } from './firstSetPreview';
+export {
+  getCompleteLiftIncrementKg,
+  getStrongLiftsBatteryScheme,
+  getStrongLiftsLiftConfig,
+  getStrongLiftsStartingWeightKg,
+  getStrongLiftsWorkoutLiftIds,
+  STRONGLIFTS_5X5_BASELINE,
+  STRONGLIFTS_5X5_WORKOUT_ORDER,
+} from './strongLiftsBaseline';
+export type {
+  BaselineLiftConfig,
+  BatteryLiftScheme,
+  ProgramBaselineConfig,
+} from './strongLiftsBaseline';
 
 export type ProgramId = 'stronglifts-5x5' | 'starting-strength';
 export type WorkoutId = 'A' | 'B';
@@ -90,9 +108,13 @@ function toWarmupOptions(
 function resolvePlanningWorkingWeightKg(
   liftId: LiftId,
   workingWeights: WorkingWeightsKg | undefined,
-  options: PlanEquipmentOptions | undefined
+  options: PlanEquipmentOptions | undefined,
+  programId: ProgramId
 ): number {
-  const workingWeightKg = getWorkingWeightKg(liftId, workingWeights);
+  const workingWeightKg = getWorkingWeightKg(liftId, workingWeights, {
+    programId,
+    barWeightKg: options?.barWeightKg,
+  });
   const barWeightKg = options?.barWeightKg;
   if (
     typeof barWeightKg === 'number' &&
@@ -116,21 +138,24 @@ interface ProgramDefinition {
   workouts: Record<WorkoutId, ProgramExercise[]>;
 }
 
+function buildStrongLiftsWorkout(workoutId: WorkoutId): ProgramExercise[] {
+  return getStrongLiftsWorkoutLiftIds(workoutId).map((liftId) => {
+    const fullScheme = getStrongLiftsBatteryScheme(liftId, 'full');
+    return {
+      liftId,
+      baseSets: fullScheme?.sets ?? 5,
+      reps: fullScheme?.reps ?? 5,
+    };
+  });
+}
+
 export const PROGRAMS: Record<ProgramId, ProgramDefinition> = {
   'stronglifts-5x5': {
     id: 'stronglifts-5x5',
     name: PROGRAM_NAMES_COPY['stronglifts-5x5'],
     workouts: {
-      A: [
-        { liftId: 'squat', baseSets: 5, reps: 5 },
-        { liftId: 'bench-press', baseSets: 5, reps: 5 },
-        { liftId: 'barbell-row', baseSets: 5, reps: 5 },
-      ],
-      B: [
-        { liftId: 'squat', baseSets: 5, reps: 5 },
-        { liftId: 'overhead-press', baseSets: 5, reps: 5 },
-        { liftId: 'deadlift', baseSets: 1, reps: 5 },
-      ],
+      A: buildStrongLiftsWorkout('A'),
+      B: buildStrongLiftsWorkout('B'),
     },
   },
   'starting-strength': {
@@ -217,8 +242,10 @@ function reduceSetsForHalf(baseSets: number): number {
 function buildExercisePlan(
   exercise: ProgramExercise,
   workSets: number,
+  reps: number,
   equipment?: PlanEquipmentOptions,
-  workingWeights?: WorkingWeightsKg
+  workingWeights?: WorkingWeightsKg,
+  programId: ProgramId = 'stronglifts-5x5'
 ): ExercisePlan {
   // Every lift gets the same scaled warm-up ramp for its actual working
   // weight. Warm-up volume is identical across Low/Half/Full Battery; battery
@@ -226,7 +253,8 @@ function buildExercisePlan(
   const planningWeightKg = resolvePlanningWorkingWeightKg(
     exercise.liftId,
     workingWeights,
-    equipment
+    equipment,
+    programId
   );
   const warmUpSets = generateWarmupRamp(
     planningWeightKg,
@@ -238,7 +266,7 @@ function buildExercisePlan(
     warmUpSets,
     warmUpReps: WARMUP_EMPTY_BAR_REPS,
     workSets,
-    reps: exercise.reps,
+    reps,
   };
 }
 
@@ -254,6 +282,63 @@ export function generateSessionPlan(
   const workout = program.workouts[workoutId];
   const equipment = clonePlanEquipmentOptions(options);
 
+  if (programId === 'stronglifts-5x5') {
+    if (battery === 'low') {
+      // Low Battery is a single-lift maintenance session: the same full
+      // warm-up ramp as Half/Full Battery, followed by one top work set of
+      // the scheduled primary lift.
+      const primaryLiftId = getStrongLiftsWorkoutLiftIds(workoutId)[0];
+      const scheme =
+        getStrongLiftsBatteryScheme(primaryLiftId, 'low') ??
+        getStrongLiftsBatteryScheme(primaryLiftId, 'full');
+      const liftId = primaryLiftId ?? workout[0].liftId;
+      const workSets = scheme?.sets ?? 1;
+      const reps = scheme?.reps ?? 5;
+      return {
+        programId,
+        programName: program.name,
+        workoutId,
+        battery,
+        estimatedMinutes: meta.estimatedMinutes,
+        equipment,
+        exercises: [
+          buildExercisePlan(
+            { liftId, baseSets: workSets, reps },
+            workSets,
+            reps,
+            equipment,
+            workingWeights,
+            programId
+          ),
+        ],
+      };
+    }
+
+    return {
+      programId,
+      programName: program.name,
+      workoutId,
+      battery,
+      estimatedMinutes: meta.estimatedMinutes,
+      equipment,
+      exercises: workout.map((exercise) => {
+        const scheme =
+          getStrongLiftsBatteryScheme(exercise.liftId, battery) ??
+          getStrongLiftsBatteryScheme(exercise.liftId, 'full');
+        const workSets = scheme?.sets ?? exercise.baseSets;
+        const reps = scheme?.reps ?? exercise.reps;
+        return buildExercisePlan(
+          exercise,
+          workSets,
+          reps,
+          equipment,
+          workingWeights,
+          programId
+        );
+      }),
+    };
+  }
+
   if (battery === 'low') {
     // Low Battery is a single-lift maintenance session: the same full warm-up
     // ramp as Half/Full Battery, followed by one top work set.
@@ -265,7 +350,16 @@ export function generateSessionPlan(
       battery,
       estimatedMinutes: meta.estimatedMinutes,
       equipment,
-      exercises: [buildExercisePlan(primary, 1, equipment, workingWeights)],
+      exercises: [
+        buildExercisePlan(
+          primary,
+          1,
+          primary.reps,
+          equipment,
+          workingWeights,
+          programId
+        ),
+      ],
     };
   }
 
@@ -282,15 +376,27 @@ export function generateSessionPlan(
         battery === 'half'
           ? reduceSetsForHalf(exercise.baseSets)
           : exercise.baseSets,
+        exercise.reps,
         equipment,
-        workingWeights
+        workingWeights,
+        programId
       )
     ),
   };
 }
 
+/** Workout rotation starts on Workout A when there is no session history. */
+export const DEFAULT_WORKOUT_ID: WorkoutId = 'A';
+
 export function nextWorkoutId(workoutId: WorkoutId): WorkoutId {
   return workoutId === 'A' ? 'B' : 'A';
+}
+
+export function getDefaultWorkoutIdForHistory(
+  history: readonly { workoutId: WorkoutId }[]
+): WorkoutId {
+  const last = history[history.length - 1];
+  return last ? nextWorkoutId(last.workoutId) : DEFAULT_WORKOUT_ID;
 }
 
 export interface PlannedSet {
@@ -312,14 +418,17 @@ export interface CompletedSetRecord {
   reps: number;
   /** Planned target reps for this set; defaults to reps for legacy records. */
   targetReps?: number;
-  /** Target working weight in kg used for this set. */
+  /** Planned target working weight in kg used for this set. */
   targetWeightKg?: number;
   /**
-   * Actual loadable weight in kg achieved by the plate solver when this set
-   * was logged (e.g. target 73 kg / achieved 72.5 kg with nearest-available
-   * rounding). Legacy records may omit it and fall back to targetWeightKg.
+   * Actual loaded barbell weight in kg after nearest-available plate rounding.
+   * Absent on legacy records; readers fall back to targetWeightKg.
    */
   achievedWeightKg?: number;
+  /** Battery mode selected for the session that logged this set (legacy optional). */
+  batteryMode?: BatteryLevel;
+  /** Post-session lift progression outcome (work sets; legacy optional). */
+  outcome?: 'complete' | 'shortfall' | 'deload_triggered';
 }
 
 export function setKey(
@@ -361,7 +470,8 @@ export function expandPlanSets(
     const workWeightKg = resolvePlanningWorkingWeightKg(
       exercise.liftId,
       workingWeights,
-      equipment
+      equipment,
+      plan.programId
     );
     const warmupRamp = generateWarmupRamp(
       workWeightKg,

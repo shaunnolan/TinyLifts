@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ACTIVE_SESSION_STORAGE_KEY } from './activeSessionStorage';
 import { BREATHER_PREFERENCE_STORAGE_KEY } from './breatherPreferenceStorage';
 import { LIFETIME_LEDGER_STORAGE_KEY } from './ledgerStorage';
 import { NOTIFICATION_PREFERENCES_STORAGE_KEY } from './notificationPreferenceStorage';
@@ -16,6 +17,7 @@ export const APP_OWNED_STORAGE_KEYS = [
   SETTINGS_STORAGE_KEY,
   PROGRESSION_STORAGE_KEY,
   LIFETIME_LEDGER_STORAGE_KEY,
+  ACTIVE_SESSION_STORAGE_KEY,
   STATION_ENVIRONMENT_STORAGE_KEY,
   BREATHER_PREFERENCE_STORAGE_KEY,
   NOTIFICATION_PREFERENCES_STORAGE_KEY,

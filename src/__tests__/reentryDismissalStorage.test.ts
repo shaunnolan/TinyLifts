@@ -85,6 +85,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     stationEnvironment: DEFAULT_STATION_ENVIRONMENT,
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
     feedbackMuted: false,
@@ -265,6 +268,7 @@ describe('Session store weight adjustments and re-entry dismissal', () => {
     expect(await loadProgressionState()).toEqual({
       version: 1,
       liftWeights: expectedWeights,
+      stallCounts: {},
       pendingDeloads,
     });
     expect(await loadReentryDismissal()).toBeNull();

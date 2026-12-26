@@ -21,11 +21,12 @@ import { findBannedNotificationTerms } from '../notifications/notificationCopy';
 import {
   CompletedSetRecord,
   expandPlanSets,
-  generateWarmupRamp,
   getCurrentPlannedSet,
 } from '../program/programEngine';
 import {
   DELOAD_MESSAGE,
+  PROGRESSION_POLICY,
+  formatDeloadNotice,
   formatRestMissedRepDetail,
   formatVaultMissedRepAffirmation,
   REST_MISSED_REP_HEADLINE,
@@ -75,7 +76,11 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'full',
     targetWeightKg: 20,
-    liftWeights: {},
+    // Explicit 70 kg Squat fixture preserves the loaded ramp/shortfall
+    // scenarios (StrongLifts day-one defaults are bar-relative).
+    liftWeights: { squat: 70 },
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     lifetimeBankKg: 0,
     completedSets: [],
@@ -89,6 +94,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     stationEnvironment: 'same-rack',
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
     feedbackMuted: false,
@@ -421,7 +429,7 @@ describe('Neutral missed-rep logging flow', () => {
     expect(getByTestId('affirmation-text')).toHaveTextContent(
       formatVaultMissedRepAffirmation({ reps: 4, targetReps: 5 })
     );
-    expect(useSessionStore.getState().liftWeights.squat).toBeUndefined();
+    expect(useSessionStore.getState().liftWeights.squat).toBe(70);
     expect(useSessionStore.getState().lastSession?.completedSets).toMatchObject([
       { role: 'warmup', ordinal: 1, reps: 5, targetReps: 5, targetWeightKg: 30 },
       { role: 'warmup', ordinal: 2, reps: 5, targetReps: 5, targetWeightKg: 40 },
@@ -445,7 +453,7 @@ describe('Neutral missed-rep logging flow', () => {
       )
     ).toBeTruthy();
     expect(getByText(formatRepsWeight(5, 70))).toBeTruthy();
-    expect(useSessionStore.getState().liftWeights.squat).toBeUndefined();
+    expect(useSessionStore.getState().liftWeights.squat).toBe(70);
   });
 
   it('formats uneven rep counts on the vault hero without slash fractions and removes the standalone banner', async () => {
@@ -573,30 +581,52 @@ describe('Neutral missed-rep logging flow', () => {
     );
   });
 
-  it('triggers a 10% deload after three stalls, renders speed framing, persists it, and uses the new weight next session', async () => {
-    resetStore({ battery: 'low' });
+  it('triggers a 10% inventory-rounded deload after three full shortfalls, renders the plain notice, persists it, and uses the new weight next session', async () => {
+    resetStore({ battery: 'full', liftWeights: { squat: 70 } });
 
-    // Complete three Low Battery sessions, each with a short top work set (3/5).
+    // Complete three Full Battery sessions with a short first work set (3/5)
+    // and early-bank the partial session so each lift logs a full shortfall.
     for (let session = 1; session <= 3; session += 1) {
       useSessionStore.getState().startEmptyBar();
-      const warmupCount = generateWarmupRamp(70).length;
-      for (let ordinal = 0; ordinal < warmupCount; ordinal += 1) {
-        useSessionStore.getState().completeCurrentSet();
-        if (useSessionStore.getState().phase === 'breather') {
-          useSessionStore.getState().skipBreather();
+      for (let guard = 0; guard < 20; guard += 1) {
+        const current = useSessionStore.getState();
+        if (current.phase === 'breather') {
+          current.skipBreather();
+          continue;
         }
-        if (useSessionStore.getState().phase === 'rest') {
-          useSessionStore.getState().finishRest();
+        if (current.phase === 'rest') {
+          current.finishRest();
+          continue;
+        }
+        if (current.phase !== 'active') {
+          break;
+        }
+        const plan = selectSessionPlan(current);
+        const nextSet = getCurrentPlannedSet(
+          plan,
+          current.completedSets,
+          current.liftWeights
+        );
+        if (!nextSet) {
+          break;
+        }
+        if (nextSet.role === 'warmup') {
+          current.completeCurrentSet();
+        } else {
+          current.completeCurrentSet(3); // short first work set
+          break;
         }
       }
+      expect(useSessionStore.getState().phase).toBe('rest');
+      useSessionStore.getState().skipRest();
       expect(useSessionStore.getState().phase).toBe('active');
-      useSessionStore.getState().completeCurrentSet(3); // short work set
+      useSessionStore.getState().bankSession();
       expect(useSessionStore.getState().phase).toBe('banked');
       expect(useSessionStore.getState().sessionHistory).toHaveLength(session);
       expect(useSessionStore.getState().lastSetFeedback).toBeNull();
       if (session < 3) {
         expect(useSessionStore.getState().pendingDeloads).toEqual([]);
-        expect(useSessionStore.getState().liftWeights.squat).toBeUndefined();
+        expect(useSessionStore.getState().liftWeights.squat).toBe(70);
         useSessionStore.getState().resetToLaunch();
       }
     }
@@ -620,11 +650,18 @@ describe('Neutral missed-rep logging flow', () => {
       pendingDeloads: [{ liftId: 'squat', newWeightKg: 62.5 }],
     });
 
-    // Banked screen renders positive speed-focused framing and vault copy.
+    // Banked screen renders the plain matter-of-fact deload notice.
     const screen = await renderScreen('light');
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
     expect(screen.getByTestId('deload-message-squat')).toBeTruthy();
-    expect(screen.getByText(DELOAD_MESSAGE)).toBeTruthy();
+    expect(screen.getByTestId('deload-notice-squat')).toHaveTextContent(
+      formatDeloadNotice(62.5)
+    );
+    expect(screen.getByTestId('deload-notice-squat')).toHaveTextContent(
+      new RegExp(PROGRESSION_POLICY.deloadRoundingPhrase)
+    );
+    expect(screen.queryByText(PROGRESSION_POLICY.retiredDeloadRoundingPattern))
+      .toBeNull();
     expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
       SESSION_COMPLETE_COPY.topLiftLabel
     );
@@ -652,7 +689,7 @@ describe('Neutral missed-rep logging flow', () => {
         formatActiveSetPill('Squat', {
           role: 'work',
           ordinal: 1,
-          totalInRole: 1,
+          totalInRole: 5,
         })
       )
     ).toBeTruthy();

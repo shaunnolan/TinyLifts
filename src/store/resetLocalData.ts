@@ -1,6 +1,11 @@
 import { DEFAULT_EFFORT_LEVEL } from '../ledger/ledgerMath';
 import { cancelAllTinyLiftsNotifications } from '../notifications/notificationScheduler';
+import {
+  cancelRestCueNotification,
+  flushRestCueNotificationQueue,
+} from '../notifications/restCueNotification';
 import { createDefaultNotificationPreferences } from '../notifications/notificationPreferences';
+import { DEFAULT_WORKOUT_ID } from '../program/programEngine';
 import { DEFAULT_STATION_ENVIRONMENT } from '../program/stationShift';
 import { REST_DURATION_MS } from '../rest/restTimer';
 import {
@@ -9,6 +14,7 @@ import {
   deriveEquipmentConfig,
 } from '../settings/settings';
 import { DEFAULT_BAR_WEIGHT_KG } from '../solver/plateSolver';
+import { flushActiveSessionPersistence } from '../storage/activeSessionStorage';
 import { flushLedgerPersistence } from '../storage/ledgerStorage';
 import { flushProgressionPersistence } from '../storage/progressionStorage';
 import { flushReentryDismissalPersistence } from '../storage/reentryDismissalStorage';
@@ -56,11 +62,13 @@ function resetSessionStoreToDefaults(
   useSessionStore.setState({
     phase: 'launch',
     programId: 'stronglifts-5x5',
-    workoutId: 'A',
+    workoutId: DEFAULT_WORKOUT_ID,
     battery: 'full',
     targetWeightKg: DEFAULT_BAR_WEIGHT_KG,
     equipmentConfig: deriveEquipmentConfig(equipmentDefaults),
     liftWeights: {},
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     lifetimeBankKg: 0,
     completedSets: [],
@@ -72,9 +80,12 @@ function resetSessionStoreToDefaults(
     restEndsAt: null,
     restDurationMs: REST_DURATION_MS,
     restCuePlayed: false,
+    restCueScheduledFor: null,
     stationEnvironment: DEFAULT_STATION_ENVIRONMENT,
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    lastSetUndo: null,
+    savedActiveSession: null,
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
     feedbackMuted: false,
@@ -88,9 +99,8 @@ function resetSessionStoreToDefaults(
  * S4B single source of truth for "Reset local data".
  *
  * Order matters:
- * 1. Cancel every scheduled Tiny Lifts notification. The T-minus 30s rest cue
- *    is an in-app timer/haptic/audio cue (no scheduled notification exists),
- *    so clearing the session timers below also suppresses any pending cue.
+ * 1. Cancel every scheduled Tiny Lifts notification, including the pending
+ *    T-minus 30s rest cue notification and its queued schedule operations.
  * 2. Flush queued storage writes before removing keys so an in-flight write
  *    cannot recreate a key after cleanup.
  * 3. Remove every app-owned AsyncStorage key through the central registry.
@@ -101,6 +111,9 @@ function resetSessionStoreToDefaults(
 export async function resetLocalData(): Promise<void> {
   await Promise.allSettled([
     cancelAllTinyLiftsNotifications(),
+    cancelRestCueNotification(),
+    flushRestCueNotificationQueue(),
+    flushActiveSessionPersistence(),
     flushSettingsPersistence(),
     flushProgressionPersistence(),
     flushLedgerPersistence(),

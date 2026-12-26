@@ -61,13 +61,28 @@ describe('Re-entry program lift helpers', () => {
       })
     ).toEqual({
       liftId: 'squat',
+      currentWeightKg: 20,
+      suggestedWeightKg: 20,
+    });
+
+    expect(
+      getReentryLiftSuggestion('squat', {
+        liftWeights: { squat: 70 },
+        equipmentConfig: config,
+        dropPct: 0.1,
+      })
+    ).toEqual({
+      liftId: 'squat',
       currentWeightKg: 70,
-      suggestedWeightKg: 60,
+      suggestedWeightKg: 62.5,
     });
 
     const allBar = getReentryProgramSuggestions('stronglifts-5x5', {
       liftWeights: {
         squat: 20,
+        'bench-press': 20,
+        'barbell-row': 20,
+        'overhead-press': 20,
         deadlift: 20,
       },
       equipmentConfig: config,

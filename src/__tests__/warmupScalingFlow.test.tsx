@@ -24,6 +24,7 @@ import {
   formatOptionalEmptyBarPrimerCue,
   formatRepsWeight,
   formatVolumeDeltaKg,
+  formatWeightKgLabel,
 } from '../copy/format';
 import { SESSION_COMPLETE_COPY } from '../copy/sessionCompleteCopy';
 import { formatWeightKg } from '../copy/weight';
@@ -65,7 +66,11 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'low',
     targetWeightKg: 20,
-    liftWeights: {},
+    // Explicit 70 kg Squat fixture preserves the generated warm-up ramp
+    // scenarios; StrongLifts day-one defaults sit at the bar.
+    liftWeights: { squat: 70 },
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     completedSets: [],
     restEndsAt: null,
@@ -73,6 +78,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     restCuePlayed: false,
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
     equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     ...overrides,
   });
@@ -358,6 +366,39 @@ describe('Low Battery warm-up flow', () => {
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
   });
 
+  it('shows the optional empty-bar primer cue without logging it or adding volume', async () => {
+    resetStore({
+      lifetimeBankKg: 0,
+      lastSession: null,
+      sessionHistory: [],
+    });
+    const screen = await renderScreen();
+    const { getByTestId, queryByTestId } = screen;
+
+    await fireEvent.press(getByTestId('start-empty-bar-button'));
+    expect(getByTestId('empty-bar-primer-cue')).toHaveTextContent(
+      formatOptionalEmptyBarPrimerCue(20)
+    );
+
+    await fireEvent.press(getByTestId('done-reps-button'));
+    expect(useSessionStore.getState().completedSets).toHaveLength(1);
+    await fireEvent.press(getByTestId('bank-today-button'));
+
+    expect(getByTestId('banked-screen')).toBeTruthy();
+    expect(useSessionStore.getState().lastSession?.completedSets).toHaveLength(
+      1
+    );
+    expect(useSessionStore.getState().lastSession?.addedKg).toBe(150);
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(150);
+    expect(getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(150)
+    );
+    expect(getByTestId('hero-lifetime-total')).toHaveTextContent(
+      formatWeightKgLabel(150)
+    );
+    expect(queryByTestId('empty-bar-primer-cue')).toBeNull();
+  });
+
   it('handles 0 warm-up sets without a cue or empty state and omits the Screen 5 warm-up suffix', async () => {
     resetStore({ liftWeights: { squat: 20 } });
     const screen = await renderScreen();
@@ -378,6 +419,10 @@ describe('Low Battery warm-up flow', () => {
     expect(queryByTestId('empty-bar-primer-cue')).toBeNull();
 
     await fireEvent.press(getByTestId('done-reps-button'));
+
+    expect(getByTestId('battery-choice-screen')).toBeTruthy();
+    expect(useSessionStore.getState().phase).toBe('batteryChoice');
+    await fireEvent.press(getByTestId('battery-choice-finish-button'));
 
     expect(getByTestId('banked-screen')).toBeTruthy();
     expect(getByTestId('hero-volume-delta')).toHaveTextContent(

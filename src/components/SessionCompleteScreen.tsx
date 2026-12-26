@@ -1,5 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { BackHandler, Keyboard, StyleSheet, View } from 'react-native';
 import { AffirmationBanner } from './sessionComplete/AffirmationBanner';
 import { EffortLogger } from './sessionComplete/EffortLogger';
 import { ForwardMomentumBridgeCard } from './sessionComplete/ForwardMomentumBridgeCard';
@@ -35,6 +41,10 @@ import {
   formatSessionCompletePill,
 } from '../copy/format';
 import { SESSION_COMPLETE_COPY } from '../copy/sessionCompleteCopy';
+import {
+  DELOAD_NOTICE_COPY,
+  formatDeloadNotice,
+} from '../copy/progressionCopy';
 import { resolveEffectiveCueMode } from '../rest/restCueConfig';
 import { useSessionStore } from '../store/sessionStore';
 import { usePreferencesStore } from '../store/preferencesStore';
@@ -67,7 +77,7 @@ export function SessionCompleteScreen({
     ensureSessionCommitted,
     setEffort,
     setSessionNote,
-    resetToLaunch,
+    completeSessionAndReturnToLaunch,
     equipmentConfig,
     liftWeights,
   } = useSessionStore();
@@ -92,6 +102,8 @@ export function SessionCompleteScreen({
       random: random ?? Math.random,
     });
   });
+  const [noteFocused, setNoteFocused] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const payoffPlayed = useRef(false);
 
   useEffect(() => {
@@ -119,11 +131,42 @@ export function SessionCompleteScreen({
     });
   }, []);
 
-  const handleDone = () => {
-    // Persist the latest effort/note snapshot before clearing Screen 5 state.
-    ensureSessionCommitted();
-    resetToLaunch();
-  };
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener('keyboardDidShow', () =>
+      setKeyboardVisible(true)
+    );
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardVisible(false);
+    });
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
+
+  const handleDone = useCallback(() => {
+    // Persist the latest effort/note snapshot before clearing Screen 5 state,
+    // matching Done exactly for idempotent commit and rotation behavior.
+    completeSessionAndReturnToLaunch();
+  }, [completeSessionAndReturnToLaunch]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        if (noteFocused || keyboardVisible) {
+          // First back dismisses the open quick-note keyboard.
+          Keyboard.dismiss();
+          setNoteFocused(false);
+          setKeyboardVisible(false);
+          return true;
+        }
+        handleDone();
+        return true;
+      }
+    );
+    return () => subscription.remove();
+  }, [noteFocused, keyboardVisible, handleDone]);
 
   const effectiveCompletedSets = useMemo(
     () =>
@@ -250,13 +293,26 @@ export function SessionCompleteScreen({
           testID={`deload-message-${deload.liftId}`}
         >
           <View style={styles.deloadStack}>
-            <AppText variant="caption" color="secondary">
-              {SESSION_COMPLETE_COPY.nextSessionCaption}
+            <AppText
+              testID={`deload-caption-${deload.liftId}`}
+              variant="caption"
+              color="secondary"
+            >
+              {DELOAD_NOTICE_COPY.caption}
             </AppText>
-            <AppText variant="body-md" color="primary">
-              {deload.message}
+            <AppText
+              testID={`deload-notice-${deload.liftId}`}
+              variant="body-md"
+              color="primary"
+            >
+              {formatDeloadNotice(deload.newWeightKg)}
             </AppText>
-            <AppText variant="body-sm" color="secondary" tabular>
+            <AppText
+              testID={`deload-weight-change-${deload.liftId}`}
+              variant="body-sm"
+              color="secondary"
+              tabular
+            >
               {formatDeloadWeightChange(
                 deload.liftName,
                 deload.previousWeightKg,
@@ -277,6 +333,7 @@ export function SessionCompleteScreen({
         note={sessionNote}
         onSelectEffort={setEffort}
         onChangeNote={setSessionNote}
+        onNoteFocusChange={setNoteFocused}
       />
     </ScreenContainer>
   );
