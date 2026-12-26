@@ -2016,7 +2016,9 @@ describe('Session Complete & Banked payoff', () => {
     );
     expect(screen.queryByTestId('hero-lift-pr-pill-squat')).toBeNull();
     expect(screen.getByTestId('hero-lift-summary-squat')).toHaveTextContent(
-      `${formatWeightKg(72.5)} ${HERO_SUMMARY_COPY.weightUnit}`
+      `1${HERO_SUMMARY_COPY.timesSeparator}5${
+        HERO_SUMMARY_COPY.atSeparator
+      }${formatWeightKg(72.5)} ${HERO_SUMMARY_COPY.weightUnit}`
     );
     expect(screen.getByTestId('hero-lift-weight-squat')).toHaveTextContent(
       `${formatWeightKg(72.5)} ${HERO_SUMMARY_COPY.weightUnit}`

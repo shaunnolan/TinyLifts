@@ -208,6 +208,12 @@ export interface SessionStoreState {
   loadedPlatesPerSideKg: number[];
   sessionEffort: EffortLevel | null;
   sessionNote: string;
+  /**
+   * Retired v1 Governor / Safe Bonus state. Kept optional only so legacy
+   * fixtures that still seed this key remain type-compatible; it is not
+   * initialized, read, persisted, or rendered anywhere.
+   */
+  safeBonusEnabled?: boolean;
   feedbackMuted: boolean;
   lastSession: BankedSessionLog | null;
   sessionHistory: BankedSessionLog[];

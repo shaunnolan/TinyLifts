@@ -44,10 +44,14 @@ import {
   formatReentryPreviewLine,
 } from '../copy/reentryCopy';
 import {
-  GOVERNOR_COPY,
   SESSION_COMPLETE_COPY,
   SESSION_COMPLETE_POLICY,
 } from '../copy/sessionCompleteCopy';
+import {
+  RESET_LOCAL_DATA_COPY,
+  SETTINGS_COPY,
+} from '../copy/settingsCopy';
+import { STATION_SHIFT_COPY } from '../copy/stationShiftCopy';
 import {
   allNotificationCopy,
   pickNotificationCopy,
@@ -171,7 +175,6 @@ function makeBankedLog(
     addedKg: 0,
     effort: 'solid',
     note: '',
-    safeBonus: false,
     nextUpWorkoutId: 'B',
     nextUpLabel: 'Next up: Workout B',
     bankedAt: '2026-01-01T10:00:00.000Z',
@@ -203,7 +206,6 @@ function seedStore(overrides: Record<string, unknown> = {}) {
     loadedPlatesPerSideKg: [],
     sessionEffort: null,
     sessionNote: '',
-    safeBonusEnabled: false,
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
@@ -298,13 +300,16 @@ describe('D1A date-suppression policy', () => {
     'Just do 5 empty-bar reps today?',
     'Gravity won a rep today — 4 of 5 logged. Same weight next time; bank it and recover.',
     'Building speed: dropping weight 10% to move the bar fast today.',
-    '1 bonus active • 3 min cap',
     'Low Battery: 1 top work set, guilt-free.',
     'Volume today · incl. warm-ups',
     'Lifetime vault',
     '+1,920 kg',
     '1 × 5 @ 70 kg',
     'Squat: 70 kg → 62 kg',
+    'Set up bench press with the empty bar.',
+    'Next: Barbell row — Warm-up 1 (5 reps × 25 kg)',
+    'Reset local data?',
+    'Clears saved workouts, weights, equipment, and settings on this device. This can\'t be undone.',
   ])('allows approved non-calendar copy: %s', (allowed) => {
     expect(findDateSuppressionViolations(allowed)).toEqual([]);
   });
@@ -321,6 +326,20 @@ describe('D1A date-suppression policy', () => {
     ).toBeGreaterThan(0);
     expect(DATE_SUPPRESSION_POLICY.weekdayPattern.test('Tuesday')).toBe(true);
     expect(DATE_SUPPRESSION_POLICY.monthPattern.test('December')).toBe(true);
+  });
+
+  it('keeps Settings, Reset local data, and Station Shift copy date-free', () => {
+    const strings = flattenStrings({
+      SETTINGS_COPY,
+      RESET_LOCAL_DATA_COPY,
+      STATION_SHIFT_COPY,
+    });
+    expect(strings.length).toBeGreaterThan(0);
+    for (const text of strings) {
+      expect({ text, violations: findDateSuppressionViolations(text) }).toEqual(
+        { text, violations: [] }
+      );
+    }
   });
 });
 
@@ -575,11 +594,10 @@ describe('D1A date suppression — Screen 5 Session Complete', () => {
     expectScreen5DateFree(screen);
   });
 
-  it('keeps Screen 5 copy pools, deload and affirmation templates, and governor copy date-free', () => {
+  it('keeps Screen 5 copy pools, deload and affirmation templates date-free', () => {
     const strings = [
       ...flattenStrings({
         SESSION_COMPLETE_COPY,
-        GOVERNOR_COPY,
         EFFORT_COPY,
         HERO_SUMMARY_COPY,
         VAULT_COPY,
@@ -602,7 +620,7 @@ describe('D1A date suppression — Screen 5 Session Complete', () => {
     );
     const shameChecked = [
       ...DOPAMINE_SNACKS,
-      ...flattenStrings({ GOVERNOR_COPY, SESSION_COMPLETE_COPY }),
+      ...flattenStrings({ SESSION_COMPLETE_COPY }),
     ];
     for (const text of shameChecked) {
       expect({ text, shame: shamePattern.test(text) }).toEqual({

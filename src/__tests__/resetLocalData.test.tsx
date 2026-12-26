@@ -188,7 +188,6 @@ function resetStoresToCleanDefaults(): void {
     loadedPlatesPerSideKg: [],
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
-    safeBonusEnabled: false,
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
@@ -248,7 +247,6 @@ async function seedDirtyStateAndStorage(): Promise<void> {
     addedKg: 500,
     effort: 'grind',
     note: 'stale note',
-    safeBonus: true,
     nextUpWorkoutId: 'A',
     nextUpLabel: 'Next up',
     bankedAt: '2026-01-01T00:00:00.000Z',
@@ -307,7 +305,6 @@ async function seedDirtyStateAndStorage(): Promise<void> {
     loadedPlatesPerSideKg: [25],
     sessionEffort: 'grind',
     sessionNote: 'stale note',
-    safeBonusEnabled: true,
     feedbackMuted: true,
     lastSession: dirtyLog,
     sessionHistory: [dirtyLog],
@@ -622,7 +619,6 @@ describe('Reset local data confirmation sheet', () => {
     expect(session.loadedPlatesPerSideKg).toEqual([]);
     expect(session.sessionEffort).toBe(DEFAULT_EFFORT_LEVEL);
     expect(session.sessionNote).toBe('');
-    expect(session.safeBonusEnabled).toBe(false);
     expect(session.feedbackMuted).toBe(false);
     expect(session.lastSession).toBeNull();
     expect(session.sessionHistory).toEqual([]);

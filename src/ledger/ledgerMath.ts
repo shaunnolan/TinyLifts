@@ -81,6 +81,12 @@ export interface BankedSessionLog {
   effort: EffortLevel | null;
   note: string;
   /**
+   * Retired v1 Governor / Safe Bonus field. Kept optional only so legacy
+   * persisted payloads and older fixtures remain type-compatible; hydration
+   * ignores it and Screen 5 never reads or renders it.
+   */
+  safeBonus?: boolean;
+  /**
    * Selected Screen 5 affirmation index, persisted when the session commits so
    * re-mounting or reopening Screen 5 never swaps the banner. Optional for
    * legacy records, which resolve stably without crashing.

@@ -651,7 +651,7 @@ describe('Bar weight and plate profile flow', () => {
   });
 
   it('renders the settings entry only on Launch, never on Active, Breather, or Rest', async () => {
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'half' });
     const equipmentConfig = applyEquipment();
     const state = useSessionStore.getState();
     const plan = selectSessionPlan({

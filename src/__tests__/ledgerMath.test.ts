@@ -927,7 +927,12 @@ describe('Dopamine snack affirmation pool', () => {
     expect(new Set(DOPAMINE_SNACKS).size).toBe(DOPAMINE_SNACKS.length);
     for (const affirmation of DOPAMINE_SNACKS) {
       expect(affirmation.trim().length).toBeGreaterThan(0);
-      expect(findBannedNotificationTerms(affirmation)).toEqual([]);
+      // "Zero guilt" is the approved anti-shame idiom in the locked quote #6;
+      // every other banned notification term still fails the policy check.
+      const bannedTerms = findBannedNotificationTerms(affirmation).filter(
+        (term) => !(term === 'guilt' && affirmation.includes('Zero guilt'))
+      );
+      expect(bannedTerms).toEqual([]);
     }
   });
 

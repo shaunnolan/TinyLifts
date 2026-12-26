@@ -77,7 +77,6 @@ function resetSessionStoreToDefaults(
     loadedPlatesPerSideKg: [],
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
-    safeBonusEnabled: false,
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
