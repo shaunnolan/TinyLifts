@@ -86,7 +86,6 @@ export interface BankedSessionLog {
    * legacy records, which resolve stably without crashing.
    */
   affirmationIndex?: number;
-  safeBonus: boolean;
   nextUpWorkoutId: WorkoutId;
   nextUpLabel: string;
   bankedAt: string;

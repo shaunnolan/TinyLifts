@@ -91,7 +91,6 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     loadedPlatesPerSideKg: [],
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
-    safeBonusEnabled: false,
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],

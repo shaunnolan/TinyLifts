@@ -137,9 +137,10 @@
 * **Automated 3-Stall 10% Deload:** If the same working weight falls short across 3 consecutive sessions, seamlessly reduce the target by 10%: *"Building speed: dropping weight 10% to move the bar fast today."*
 * **Deload Floor:** Deloads clamp at the configured bar weight (default `20 kg`), never a hardcoded 20 kg floor.
 
-### I. "The Governor" (Hyperfocus Safeguard)
-* **Rule:** Block infinite extra exercises on high-energy days to prevent exhaustion crashes.
-* **Mechanism:** Offer a single, strictly capped **"Safe Bonus"** toggle: A 3-minute single exercise (e.g., 1 set of bicep curls or 1-min hang) with gentle boundary messaging: *"You killed it today. Saving that extra 10% of energy is how you protect next session."* The toggle uses Option A selected styling (`selectionFill`, `1px` `selectionBorder`, bold `selectionInk`) with no checkbox or checkmark; enabling it shows the quiet active note `1 bonus active • 3 min cap`.
+### I. "The Governor" (Hyperfocus Safeguard) — Deferred to v2
+* **v1 status:** Deferred to v2. Screen 5 renders no Governor / Safe Bonus card, toggle, testID, wrapper, divider, or spacing gap on any battery tier (Full, Half, or Low Battery). Do not add an extra-exercise toggle or `"Safe Bonus"` card/copy back to v1 Screen 5; `GovernorCard` and `GOVERNOR_COPY` are removed from v1, along with the store `safeBonusEnabled`/`toggleSafeBonus` wiring. Unrelated side cards such as the deload notice stay unchanged.
+* **Legacy tolerance:** Older persisted session records may still contain the optional legacy `safeBonus` field; hydration ignores it silently without throwing or failing schema parsing, and new v1 session logs no longer write it.
+* **v2 intent (not part of v1):** One strictly capped 3-minute single assistance movement offered through a toggle using Option A selected styling with no checkbox/checkmark and calm boundary messaging.
 
 ### J. Object Permanence & Anchor Triggers
 * **Android Widget:** Displays only the very next tiny action, plus a direct tap-to-start trigger. On Launch/banked it uses the next scheduled workout's shared first-set preview (`Next: Squat — 30 kg (5 reps)` for the default Commercial 70 kg / 20 kg bar first warm-up, `Next: Squat — Empty Bar (5 reps × {fmtKg(barWeightKg)} kg)` when Set 1 is the empty bar, or weighted actions such as `Next: Squat — 70 kg (5 reps)`). While a session is in progress (`active`/`breather`/`rest`/`stationShift`), snapshots follow the current planned next set using the active bar weight, plate inventory, and `liftWeights` — including Lift 2/3's first warm-up, an empty-bar work set, or the upcoming set during a transition rest card. Deep links start a session from Launch/banked and preserve an in-progress session (including a `breather`/transition-rest phase) instead of restarting it.
@@ -372,7 +373,7 @@
    - **Default State:** Unselected (`null`) by default—closing without tapping leaves effort unrecorded.
    - Optional quick note text field (`Quick note (optional)...`).
    - **Auto-Save:** Effort and note selections persist on change and again before closing, with no duplicate session entries.
-8. **Other Retained Elements:** Deload notices (e.g., `Next session` card with the `"Building speed: dropping weight 10% to move the bar fast today."` message and weight change; deloads clamp at the configured bar weight) and the Full Battery-only `"The Governor"` Safe Bonus card (style guide §5.10) render as separate cards. The Governor toggle uses Option A selected styling with no checkmark/checkbox.
+8. **Other Retained Elements:** Deload notices (e.g., `Next session` card with the `"Building speed: dropping weight 10% to move the bar fast today."` message and weight change; deloads clamp at the configured bar weight) render as a separate card. The `"The Governor"` / Safe Bonus card (style guide §5.10) is deferred to v2 and renders nothing on Screen 5 across all battery tiers (no wrapper, divider, or spacing slot).
 9. **Primary CTA:** `Done` (pinned bottom footer; the session is already committed and persisted when Screen 5 opens; saves any entered effort/note and closes cleanly to Launch).
 
 ### Screen A: Settings (Root)
@@ -457,7 +458,7 @@
 
 ### C. Hyperfocus Cap
 * On Full Battery days, the session stops at the planned lifts.
-* "Safe Bonus" allows only 1 designated 3-minute assistance movement, preventing a 90-minute exhaustion crash.
+* The Governor / Safe Bonus card is deferred to v2 and does not render on Screen 5 on Full, Half, or Low Battery sessions in v1 (zero card/slot/wrapper/divider/gap). Legacy persisted `safeBonus` fields are ignored silently during hydration.
 
 ### D. Audio & Haptic Disruption
 * Provide a direct global sound/cue toggle on Launch and active screens (Screen 5 has no active timer, so it omits the toggle). It cycles `Sound + haptics` → `Haptics only` → `Silent` → `Sound + haptics` and syncs both ways with the persisted Settings `Feedback` setting (`Sound & haptics | Tactile only`; `Tactile only` mutes audio while keeping haptics enabled). Theme and feedback persist locally on the device and apply immediately.

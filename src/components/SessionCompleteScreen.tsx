@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import { AffirmationBanner } from './sessionComplete/AffirmationBanner';
 import { EffortLogger } from './sessionComplete/EffortLogger';
 import { ForwardMomentumBridgeCard } from './sessionComplete/ForwardMomentumBridgeCard';
-import { GovernorCard } from './sessionComplete/GovernorCard';
 import { LifetimeVaultCard } from './sessionComplete/LifetimeVaultCard';
 import { SessionDoneButton } from './sessionComplete/SessionDoneButton';
 import { TodayWorkoutCard } from './sessionComplete/TodayWorkoutCard';
@@ -62,14 +61,12 @@ export function SessionCompleteScreen({
     completedSets,
     sessionEffort,
     sessionNote,
-    safeBonusEnabled,
     lastSession,
     sessionHistory,
     pendingDeloads,
     ensureSessionCommitted,
     setEffort,
     setSessionNote,
-    toggleSafeBonus,
     resetToLaunch,
     equipmentConfig,
     liftWeights,
@@ -281,13 +278,6 @@ export function SessionCompleteScreen({
         onSelectEffort={setEffort}
         onChangeNote={setSessionNote}
       />
-
-      {battery === 'full' ? (
-        <GovernorCard
-          enabled={safeBonusEnabled}
-          onToggle={toggleSafeBonus}
-        />
-      ) : null}
     </ScreenContainer>
   );
 }

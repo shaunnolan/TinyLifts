@@ -32,7 +32,6 @@ function resetStore() {
     runwayExpanded: false,
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
-    safeBonusEnabled: false,
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
@@ -55,7 +54,6 @@ const sampleLedger: LifetimeBankLedger = {
     addedKg: 450,
     effort: 'grind',
     note: 'Heavy but done',
-    safeBonus: false,
     nextUpWorkoutId: 'B',
     nextUpLabel: buildNextUp('stronglifts-5x5', 'A').label,
     bankedAt: '2026-01-01T10:00:00.000Z',
@@ -183,6 +181,29 @@ describe('Ledger persistence storage', () => {
     expect(normalized.sessionHistory[2]).not.toHaveProperty('affirmationIndex');
     expect(normalized.sessionHistory[3]).not.toHaveProperty('affirmationIndex');
     expect(normalized.sessionHistory[4]).not.toHaveProperty('affirmationIndex');
+  });
+
+  it('ignores legacy safeBonus fields on persisted session records without failing hydration', () => {
+    const normalized = normalizeLifetimeLedger({
+      lastSession: {
+        id: 'legacy-bonus',
+        completedSets: [],
+        safeBonus: true,
+        affirmationIndex: 3,
+      },
+      sessionHistory: [
+        { id: 'legacy-bonus', completedSets: [], safeBonus: true },
+        { id: 'legacy-corrupt-bonus', completedSets: [], safeBonus: 'yes' },
+      ],
+    });
+    expect(normalized.lastSession).toMatchObject({
+      id: 'legacy-bonus',
+      affirmationIndex: 3,
+    });
+    expect(normalized.lastSession).not.toHaveProperty('safeBonus');
+    expect(normalized.sessionHistory).toHaveLength(2);
+    expect(normalized.sessionHistory[0]).not.toHaveProperty('safeBonus');
+    expect(normalized.sessionHistory[1]).not.toHaveProperty('safeBonus');
   });
 });
 

@@ -27,7 +27,6 @@ describe('Widget sync bridge', () => {
       loadedPlatesPerSideKg: [],
       sessionEffort: null,
       sessionNote: '',
-      safeBonusEnabled: false,
     });
     mockedSync.mockClear();
   });

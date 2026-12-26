@@ -321,7 +321,6 @@ function makeBankedSession(
     addedKg: overrides.addedKg ?? 0,
     effort: overrides.effort ?? null,
     note: overrides.note ?? '',
-    safeBonus: overrides.safeBonus ?? false,
     nextUpWorkoutId: overrides.nextUpWorkoutId ?? 'B',
     nextUpLabel:
       overrides.nextUpLabel ?? buildNextUp('stronglifts-5x5', 'A').label,
@@ -384,7 +383,6 @@ function resetStore(overrides: Partial<SessionStoreState> = {}) {
     runwayExpanded: false,
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
-    safeBonusEnabled: false,
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],

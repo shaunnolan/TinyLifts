@@ -140,7 +140,6 @@ function seedBankedSession(completedSets: CompletedSetRecord[]) {
     loadedPlatesPerSideKg: [],
     sessionEffort: null,
     sessionNote: '',
-    safeBonusEnabled: false,
     lastSession: null,
     sessionHistory: [],
     equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),

@@ -593,7 +593,6 @@ describe('Top lift medallion summary', () => {
       addedKg: 0,
       effort: null,
       note: '',
-      safeBonus: false,
       nextUpWorkoutId: 'B',
       nextUpLabel: '',
       bankedAt: '2026-01-01T00:00:00.000Z',

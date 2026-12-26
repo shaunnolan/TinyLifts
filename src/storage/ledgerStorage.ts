@@ -82,6 +82,10 @@ function sanitizeEffort(value: unknown): EffortLevel | null {
     : null;
 }
 
+/**
+ * Defensive session parse. Legacy optional fields such as the retired
+ * `safeBonus` flag are ignored silently rather than rejecting the payload.
+ */
 function sanitizeSession(value: unknown): BankedSessionLog | null {
   if (!isRecord(value)) {
     return null;
@@ -104,7 +108,6 @@ function sanitizeSession(value: unknown): BankedSessionLog | null {
     effort: sanitizeEffort(value.effort),
     note: typeof value.note === 'string' ? value.note : '',
     ...(affirmationIndex !== null ? { affirmationIndex } : {}),
-    safeBonus: value.safeBonus === true,
     nextUpWorkoutId: oneOf(value.nextUpWorkoutId, WORKOUT_IDS, 'B'),
     nextUpLabel: typeof value.nextUpLabel === 'string' ? value.nextUpLabel : '',
     bankedAt: typeof value.bankedAt === 'string' ? value.bankedAt : '',

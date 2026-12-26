@@ -201,7 +201,6 @@ export interface SessionStoreState {
   loadedPlatesPerSideKg: number[];
   sessionEffort: EffortLevel | null;
   sessionNote: string;
-  safeBonusEnabled: boolean;
   feedbackMuted: boolean;
   lastSession: BankedSessionLog | null;
   sessionHistory: BankedSessionLog[];
@@ -232,7 +231,6 @@ export interface SessionStoreState {
   ensureSessionCommitted: (options?: { affirmationIndex?: number }) => void;
   setEffort: (effort: EffortLevel | null) => void;
   setSessionNote: (note: string) => void;
-  toggleSafeBonus: () => void;
   toggleFeedbackMuted: () => void;
   setFeedbackMuted: (muted: boolean) => void;
   /**
@@ -333,7 +331,6 @@ type BankableState = Pick<
   | 'lifetimeBankKg'
   | 'sessionEffort'
   | 'sessionNote'
-  | 'safeBonusEnabled'
   | 'sessionHistory'
   | 'lastSession'
 >;
@@ -408,7 +405,6 @@ function buildBankedPartial(
     effort: state.sessionEffort,
     note: state.sessionNote.trim(),
     affirmationIndex,
-    safeBonus: state.safeBonusEnabled,
     nextUpWorkoutId: draftNextUp.workoutId,
     nextUpLabel: draftNextUp.label,
     bankedAt: new Date().toISOString(),
@@ -578,7 +574,6 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
   loadedPlatesPerSideKg: [],
   sessionEffort: DEFAULT_EFFORT_LEVEL,
   sessionNote: '',
-  safeBonusEnabled: false,
   feedbackMuted: false,
   lastSession: null,
   sessionHistory: [],
@@ -598,7 +593,6 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       loadedPlatesPerSideKg: [],
       sessionEffort: DEFAULT_EFFORT_LEVEL,
       sessionNote: '',
-      safeBonusEnabled: false,
     }),
 
   completeCurrentSet: (actualReps?: number) => {
@@ -998,32 +992,6 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
     }
   },
 
-  toggleSafeBonus: () => {
-    set((state) => {
-      if (state.battery !== 'full') {
-        return state;
-      }
-      const nextEnabled = !state.safeBonusEnabled;
-      if (state.phase === 'banked' && state.lastSession) {
-        const updated: BankedSessionLog = {
-          ...state.lastSession,
-          safeBonus: nextEnabled,
-        };
-        return {
-          safeBonusEnabled: nextEnabled,
-          lastSession: updated,
-          sessionHistory: state.sessionHistory.map((session, index) =>
-            index === state.sessionHistory.length - 1 ? updated : session
-          ),
-        };
-      }
-      return { safeBonusEnabled: nextEnabled };
-    });
-    if (useSessionStore.getState().phase === 'banked') {
-      void persistCurrentLedger();
-    }
-  },
-
   toggleFeedbackMuted: () => {
     set((state) => ({ feedbackMuted: !state.feedbackMuted }));
     void persistCurrentLedger();
@@ -1083,7 +1051,6 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       equipmentConfig: resolveEquipmentConfig(state),
       sessionEffort: DEFAULT_EFFORT_LEVEL,
       sessionNote: '',
-      safeBonusEnabled: false,
     }));
     void persistCurrentLedger();
     void persistProgression();

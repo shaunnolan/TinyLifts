@@ -30,7 +30,6 @@ import {
 } from '../copy/ledgerCopy';
 import { formatWeightKg } from '../copy/weight';
 import {
-  GOVERNOR_COPY,
   SESSION_COMPLETE_COPY,
   SESSION_COMPLETE_POLICY,
 } from '../copy/sessionCompleteCopy';
@@ -55,6 +54,7 @@ import {
 import {
   clearLifetimeLedgerStorage,
   flushLedgerPersistence,
+  LIFETIME_LEDGER_STORAGE_KEY,
   loadLifetimeLedger,
 } from '../storage/ledgerStorage';
 import {
@@ -276,7 +276,6 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     runwayExpanded: false,
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
-    safeBonusEnabled: false,
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
@@ -326,7 +325,6 @@ function makePreviousSession(
     addedKg: 0,
     effort: null,
     note: '',
-    safeBonus: false,
     nextUpWorkoutId: workoutId === 'A' ? 'B' : 'A',
     nextUpLabel: buildNextUp('stronglifts-5x5', workoutId).label,
     bankedAt: '2026-01-01T10:00:00.000Z',
@@ -787,9 +785,15 @@ describe('Session Complete & Banked payoff', () => {
       color: lightPalette.inkPrimary,
     });
 
-    // Governor only on Full Battery.
-    expect(screen.getByTestId('governor-card')).toBeTruthy();
-    expect(screen.getByText(GOVERNOR_COPY.title)).toBeTruthy();
+    // Governor / Safe Bonus is deferred to v2: no card, toggle, or slot.
+    expect(screen.queryByTestId('governor-card')).toBeNull();
+    expect(screen.queryByTestId('governor-toggle')).toBeNull();
+    expect(
+      screen.queryByText(SESSION_COMPLETE_COPY.legacy.governorTitle)
+    ).toBeNull();
+    expect(
+      screen.queryByText(SESSION_COMPLETE_COPY.legacy.governorExplanation)
+    ).toBeNull();
 
     // Pinned safe-area footer CTA with concise label.
     const returnHomeButton = screen.getByTestId('return-home-button');
@@ -840,7 +844,6 @@ describe('Session Complete & Banked payoff', () => {
       addedKg: 150,
       effort: null,
       note: '',
-      safeBonus: false,
       nextUpWorkoutId: 'B',
       nextUpLabel: nextUpAfterWorkoutA,
       completedSets: [
@@ -1009,7 +1012,6 @@ describe('Session Complete & Banked payoff', () => {
       addedKg: 100,
       effort: null,
       note: '',
-      safeBonus: false,
       nextUpWorkoutId: 'B' as const,
       nextUpLabel: nextUpAfterWorkoutA,
       bankedAt: '2026-01-01T10:00:00.000Z',
@@ -1501,83 +1503,105 @@ describe('Session Complete & Banked payoff', () => {
     );
   });
 
-  it('offers at most one capped Safe Bonus toggle on Full Battery and can remove it', async () => {
-    const screen = await renderScreen('light');
-    await bankAfterWarmup(screen);
-
-    expect(screen.getAllByTestId('governor-toggle')).toHaveLength(1);
-    const governorToggle = screen.getByTestId('governor-toggle');
-    expect(governorToggle.props.accessibilityState).toMatchObject({
-      checked: false,
-    });
-    expect(
-      within(governorToggle).queryByText(SESSION_COMPLETE_COPY.checkmark)
-    ).toBeNull();
-    expect(
-      screen.getByText(GOVERNOR_COPY.explanation)
-    ).toBeTruthy();
-
-    const completedBefore = useSessionStore.getState().completedSets.length;
-    await fireEvent.press(screen.getByTestId('governor-toggle'));
-
-    const enabledGovernorToggle = screen.getByTestId('governor-toggle');
-    expect(enabledGovernorToggle.props.accessibilityState).toMatchObject({
-      checked: true,
-    });
-    expect(
-      within(enabledGovernorToggle).queryByText(SESSION_COMPLETE_COPY.checkmark)
-    ).toBeNull();
-    expect(flattenedStyle(enabledGovernorToggle)).toMatchObject({
-      backgroundColor: lightPalette.selectionFill,
-      borderColor: lightPalette.selectionBorder,
-      borderWidth: 1,
-    });
-    const enabledGovernorLabel = within(enabledGovernorToggle).getByText(
-      GOVERNOR_COPY.toggleLabel
-    );
-    expect(flattenedStyle(enabledGovernorLabel)).toMatchObject({
-      color: lightPalette.selectionInk,
-      fontFamily: fontFamilies.bold,
-    });
-    expect(useSessionStore.getState().safeBonusEnabled).toBe(true);
-    expect(useSessionStore.getState().lastSession?.safeBonus).toBe(true);
-    expect(screen.getByTestId('governor-active-note')).toBeTruthy();
-    expect(useSessionStore.getState().completedSets).toHaveLength(
-      completedBefore
-    );
-    expect(screen.getAllByTestId('governor-toggle')).toHaveLength(1);
-
-    await fireEvent.press(screen.getByTestId('governor-toggle'));
-    const disabledGovernorToggle = screen.getByTestId('governor-toggle');
-    expect(disabledGovernorToggle.props.accessibilityState).toMatchObject({
-      checked: false,
-    });
-    expect(
-      within(disabledGovernorToggle).queryByText(
-        SESSION_COMPLETE_COPY.checkmark
-      )
-    ).toBeNull();
-    expect(useSessionStore.getState().safeBonusEnabled).toBe(false);
-    expect(useSessionStore.getState().lastSession?.safeBonus).toBe(false);
-  });
-
-  it.each(['low', 'half'] as const)(
-    'never shows The Governor on %s battery sessions',
+  it.each(['full', 'half', 'low'] as const)(
+    'does not render The Governor / Safe Bonus card or slot on %s battery sessions',
     async (battery) => {
       resetStore({ battery });
       const screen = await renderScreen('light');
       await bankAfterWarmup(screen);
 
       expect(screen.getByTestId('banked-screen')).toBeTruthy();
-      expect(screen.queryByTestId('governor-card')).toBeNull();
-      expect(screen.queryByTestId('governor-toggle')).toBeNull();
-
-      await act(async () => {
-        useSessionStore.getState().toggleSafeBonus();
-      });
-      expect(useSessionStore.getState().safeBonusEnabled).toBe(false);
+      expect(screen.getByTestId('effort-logger')).toBeTruthy();
+      for (const removedTestId of [
+        'governor-card',
+        'governor-toggle',
+        'governor-active-note',
+      ]) {
+        expect(screen.queryByTestId(removedTestId)).toBeNull();
+      }
+      for (const removedCopy of [
+        SESSION_COMPLETE_COPY.legacy.governorTitle,
+        SESSION_COMPLETE_COPY.legacy.governorToggleLabel,
+        SESSION_COMPLETE_COPY.legacy.governorActiveNote,
+        SESSION_COMPLETE_COPY.legacy.governorExplanation,
+      ]) {
+        expect(screen.queryByText(removedCopy)).toBeNull();
+      }
+      expect(screen.queryByText(/safe bonus/i)).toBeNull();
     }
   );
+
+  it('hydrates a legacy persisted session carrying the old safeBonus field and renders Screen 5 cleanly', async () => {
+    const completedSets: CompletedSetRecord[] = [
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 1,
+        reps: 5,
+        targetReps: 5,
+        targetWeightKg: 70,
+      },
+    ];
+    const legacySession = {
+      id: 'session-legacy-bonus',
+      programId: 'stronglifts-5x5',
+      workoutId: 'A',
+      battery: 'full',
+      completedSets,
+      addedKg: 350,
+      effort: 'solid',
+      note: 'Legacy row',
+      safeBonus: true,
+      nextUpWorkoutId: 'B',
+      nextUpLabel: nextUpAfterWorkoutA,
+      bankedAt: '2026-01-01T10:00:00.000Z',
+    };
+    await AsyncStorage.setItem(
+      LIFETIME_LEDGER_STORAGE_KEY,
+      JSON.stringify({
+        lifetimeBankKg: 350,
+        sessionsBanked: 1,
+        feedbackMuted: false,
+        lastSession: legacySession,
+        sessionHistory: [legacySession],
+      })
+    );
+    await hydrateLedgerFromStorage();
+    const hydrated = useSessionStore.getState();
+    expect(hydrated.lastSession).toMatchObject({
+      id: 'session-legacy-bonus',
+      addedKg: 350,
+      effort: 'solid',
+      note: 'Legacy row',
+    });
+    expect(hydrated.lastSession).not.toHaveProperty('safeBonus');
+    expect(hydrated.lastSession).not.toHaveProperty('safeBonusEnabled');
+
+    useSessionStore.setState({
+      phase: 'banked',
+      workoutId: 'B',
+      completedSets,
+    });
+    const screen = await renderScreen('light');
+    expect(screen.getByTestId('banked-screen')).toBeTruthy();
+    expect(screen.queryByTestId('governor-card')).toBeNull();
+    expect(screen.queryByTestId('governor-toggle')).toBeNull();
+    expect(screen.queryByText(/safe bonus/i)).toBeNull();
+    expect(
+      screen.queryByText(SESSION_COMPLETE_COPY.legacy.governorTitle)
+    ).toBeNull();
+    const quoted = nodeText(screen.getByTestId('affirmation-text'));
+    expect(DOPAMINE_SNACKS.some((quote) => quote === quoted)).toBe(true);
+
+    await flushLedgerPersistence();
+    const stored = await loadLifetimeLedger();
+    expect(stored?.lastSession?.id).toBe('session-legacy-bonus');
+    expect(stored?.lastSession).not.toHaveProperty('safeBonus');
+    expect(stored?.lastSession?.affirmationIndex).toBeGreaterThanOrEqual(0);
+    expect(stored?.lastSession?.affirmationIndex).toBeLessThan(
+      DOPAMINE_SNACKS.length
+    );
+  });
 
   it('opens Session Complete and persists the ledger when all scheduled lifts finish', async () => {
     resetStore({ battery: 'low' });
