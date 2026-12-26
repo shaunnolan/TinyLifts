@@ -13,6 +13,7 @@ import {
 import {
   BatteryLevel,
   CompletedSetRecord,
+  DEFAULT_WORKOUT_ID,
   generateSessionPlan,
   getCurrentPlannedSet,
   isExerciseTransition,
@@ -24,15 +25,18 @@ import {
   WorkoutId,
 } from '../program/programEngine';
 import {
+  getWorkingWeightKg,
   getSetTargetWeightKg,
   WorkingWeightsKg,
 } from '../program/liftWeights';
 import {
   DeloadEvent,
-  evaluateDeloads,
+  evaluateSessionProgression,
+  LiftStallCounts,
   PersistedProgressionState,
   REST_MISSED_REP_HEADLINE,
   sanitizeLiftWeights,
+  type LiftLogEntry,
 } from '../program/progression';
 import {
   DEFAULT_STATION_ENVIRONMENT,
@@ -142,6 +146,7 @@ export type SmokePhase =
   | 'breather'
   | 'rest'
   | 'stationShift'
+  | 'batteryChoice'
   | 'banked';
 
 export const runwaySteps = RUNWAY_STEPS;
@@ -175,6 +180,10 @@ export interface SessionStoreState {
   equipmentConfig: EquipmentConfig;
   /** Optional per-lift working weight overrides; defaults live in liftWeights. */
   liftWeights: WorkingWeightsKg;
+  /** Consecutive full-battery shortfall counts per lift (0-3, hidden from UI). */
+  stallCounts: LiftStallCounts;
+  /** True after a reduced-battery session opts into continuing the full plan. */
+  sessionExtended: boolean;
   sessionsBanked: number;
   lifetimeBankKg: number;
   completedSets: CompletedSetRecord[];
@@ -204,6 +213,16 @@ export interface SessionStoreState {
   dismissedReentryForSessionId: string | null;
   startEmptyBar: () => void;
   completeCurrentSet: (actualReps?: number) => void;
+  /**
+   * Banks a half/low battery session from the explicit end-of-reduced-session
+   * choice phase (advances rotation, logs outcomes, persists).
+   */
+  finishReducedSession: () => void;
+  /**
+   * Extends a half/low battery session from the choice phase into the full
+   * scheduled workout while keeping the chosen battery mode for outcome rules.
+   */
+  keepGoing: () => void;
   finishBreather: () => void;
   skipBreather: () => void;
   finishRest: () => void;
@@ -245,13 +264,16 @@ export interface SessionStoreState {
 
 export function selectSessionPlan(
   state: Pick<SessionStoreState, 'programId' | 'workoutId' | 'battery'> &
-    EquipmentConfigCarrier & { liftWeights?: WorkingWeightsKg }
+    EquipmentConfigCarrier & {
+      liftWeights?: WorkingWeightsKg;
+      sessionExtended?: boolean;
+    }
 ): SessionPlan {
   const equipment = resolveEquipmentConfig(state);
   return generateSessionPlan(
     state.programId,
     state.workoutId,
-    state.battery,
+    selectEffectivePlanBattery(state),
     {
       barWeightKg: equipment.barWeightKg,
       availablePlatesKg: equipment.availablePlatesKg,
@@ -262,14 +284,23 @@ export function selectSessionPlan(
   );
 }
 
+export function selectEffectivePlanBattery(state: {
+  battery: BatteryLevel;
+  sessionExtended?: boolean;
+}): BatteryLevel {
+  return state.sessionExtended ? 'full' : state.battery;
+}
+
 export function selectSetWeightKg(
-  state: Pick<SessionStoreState, 'liftWeights'> & EquipmentConfigCarrier,
+  state: Pick<SessionStoreState, 'liftWeights'> &
+    EquipmentConfigCarrier & { programId?: ProgramId },
   set: Pick<PlannedSet, 'liftId' | 'role' | 'ordinal'>
 ): number {
   const equipment = resolveEquipmentConfig(state);
   return getSetTargetWeightKg(set, state.liftWeights, equipment.barWeightKg, {
     availablePlatesKg: equipment.availablePlatesKg,
     platePairLimits: equipment.platePairLimits,
+    programId: state.programId,
   });
 }
 
@@ -282,6 +313,7 @@ export function selectSessionStateForWidget(
     | 'battery'
     | 'liftWeights'
     | 'completedSets'
+    | 'sessionExtended'
   > &
     EquipmentConfigCarrier
 ): WidgetSnapshotSource {
@@ -293,6 +325,7 @@ export function selectSessionStateForWidget(
     battery: state.battery,
     liftWeights: state.liftWeights,
     completedSets: state.completedSets,
+    sessionExtended: state.sessionExtended,
     equipmentConfig,
   };
 }
@@ -322,6 +355,8 @@ type BankableState = Pick<
   | 'targetWeightKg'
   | 'equipmentConfig'
   | 'liftWeights'
+  | 'stallCounts'
+  | 'sessionExtended'
   | 'sessionsBanked'
   | 'lifetimeBankKg'
   | 'sessionEffort'
@@ -329,6 +364,30 @@ type BankableState = Pick<
   | 'safeBonusEnabled'
   | 'sessionHistory'
 >;
+
+function enrichCompletedSetsWithOutcomes(
+  completedSets: CompletedSetRecord[],
+  batteryMode: BatteryLevel,
+  liftLogs: LiftLogEntry[]
+): CompletedSetRecord[] {
+  const outcomeByLift = new Map<LiftId, LiftLogEntry['outcome']>();
+  for (const entry of liftLogs) {
+    outcomeByLift.set(entry.liftId, entry.outcome);
+  }
+  return completedSets.map((set) => {
+    const enriched: CompletedSetRecord = {
+      ...set,
+      batteryMode: set.batteryMode ?? batteryMode,
+    };
+    if (set.role === 'work') {
+      const outcome = outcomeByLift.get(set.liftId) ?? set.outcome;
+      if (outcome) {
+        enriched.outcome = outcome;
+      }
+    }
+    return enriched;
+  });
+}
 
 function buildBankedPartial(
   state: BankableState,
@@ -343,45 +402,36 @@ function buildBankedPartial(
   | 'lastSession'
   | 'sessionHistory'
   | 'liftWeights'
+  | 'stallCounts'
   | 'pendingDeloads'
+  | 'sessionExtended'
 > {
   const sessionsBanked = state.sessionsBanked + 1;
   const equipmentConfig = resolveEquipmentConfig(state);
   const addedKg = computeBankedKg(completedSets, state.targetWeightKg);
-  const draftNextUp = buildNextUp(
-    state.programId,
-    state.workoutId,
-    undefined,
-    undefined,
-    equipmentConfig.barWeightKg,
-    {
-      equipmentConfig,
-      liftWeights: state.liftWeights,
-    }
-  );
-  const draftLog: BankedSessionLog = {
-    id: `session-${sessionsBanked}`,
-    programId: state.programId,
-    workoutId: state.workoutId,
-    battery: state.battery,
+  const plan = selectSessionPlan(state);
+  const prescribedWorkSetsByLift: Partial<Record<LiftId, number>> = {};
+  for (const exercise of plan.exercises) {
+    prescribedWorkSetsByLift[exercise.liftId] = exercise.workSets;
+  }
+  const evaluation = evaluateSessionProgression({
     completedSets,
-    addedKg,
-    effort: state.sessionEffort,
-    note: state.sessionNote.trim(),
-    safeBonus: state.safeBonusEnabled,
-    nextUpWorkoutId: draftNextUp.workoutId,
-    nextUpLabel: draftNextUp.label,
-    bankedAt: new Date().toISOString(),
-  };
-
-  const draftSessionHistory = [...state.sessionHistory, draftLog].slice(
-    -MAX_SESSION_HISTORY
-  );
-  const progression = evaluateDeloads({
-    history: draftSessionHistory,
+    batteryMode: state.battery,
+    programId: state.programId,
     liftWeights: state.liftWeights,
-    minimumWeightKg: equipmentConfig.barWeightKg,
+    stallCounts: state.stallCounts,
+    emptyBarWeightKg: equipmentConfig.barWeightKg,
+    inventory: {
+      availablePlatesKg: equipmentConfig.availablePlatesKg,
+      platePairLimits: equipmentConfig.platePairLimits,
+    },
+    prescribedWorkSetsByLift,
   });
+  const loggedCompletedSets = enrichCompletedSetsWithOutcomes(
+    completedSets,
+    state.battery,
+    evaluation.liftLogs
+  );
   const nextUp = buildNextUp(
     state.programId,
     state.workoutId,
@@ -390,20 +440,30 @@ function buildBankedPartial(
     equipmentConfig.barWeightKg,
     {
       equipmentConfig,
-      liftWeights: progression.liftWeights,
+      liftWeights: evaluation.liftWeights,
     }
   );
   const log: BankedSessionLog = {
-    ...draftLog,
+    id: `session-${sessionsBanked}`,
+    programId: state.programId,
+    workoutId: state.workoutId,
+    battery: state.battery,
+    completedSets: loggedCompletedSets,
+    liftLogs: evaluation.liftLogs,
+    addedKg,
+    effort: state.sessionEffort,
+    note: state.sessionNote.trim(),
+    safeBonus: state.safeBonusEnabled,
     nextUpWorkoutId: nextUp.workoutId,
     nextUpLabel: nextUp.label,
+    bankedAt: new Date().toISOString(),
   };
   const sessionHistory = [...state.sessionHistory, log].slice(
     -MAX_SESSION_HISTORY
   );
 
   return {
-    completedSets,
+    completedSets: loggedCompletedSets,
     phase: 'banked',
     // Rotation advances exactly once here, when the session is banked; the
     // Screen 5 close action must not advance it a second time.
@@ -412,8 +472,10 @@ function buildBankedPartial(
     lifetimeBankKg: roundPlateWeight(state.lifetimeBankKg + addedKg),
     lastSession: log,
     sessionHistory,
-    liftWeights: progression.liftWeights,
-    pendingDeloads: progression.deloads,
+    liftWeights: evaluation.liftWeights,
+    stallCounts: evaluation.stallCounts,
+    pendingDeloads: evaluation.deloads,
+    sessionExtended: false,
   };
 }
 
@@ -517,11 +579,13 @@ function isFinalWarmupBeforeWorkSetOne(
 export const useSessionStore = create<SessionStoreState>((set) => ({
   phase: 'launch',
   programId: 'stronglifts-5x5',
-  workoutId: 'A',
+  workoutId: DEFAULT_WORKOUT_ID,
   battery: 'full',
   targetWeightKg: 20,
   equipmentConfig: deriveEquipmentConfig(useSettingsStore.getState().equipment),
   liftWeights: {},
+  stallCounts: {},
+  sessionExtended: false,
   sessionsBanked: 0,
   lifetimeBankKg: 0,
   completedSets: [],
@@ -550,6 +614,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       completedSets: [],
       lastSetFeedback: null,
       pendingDeloads: [],
+      sessionExtended: false,
       breatherEndsAt: null,
       restEndsAt: null,
       restDurationMs: REST_DURATION_MS,
@@ -596,6 +661,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           reps,
           targetReps: currentSet.reps,
           targetWeightKg,
+          batteryMode: state.battery,
         },
       ];
       const shortWorkFeedback: ShortSetFeedback | null =
@@ -616,6 +682,27 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         state.liftWeights
       );
       if (!nextSet) {
+        const completedSetPlates = platesForWeight(
+          targetWeightKg,
+          state.loadedPlatesPerSideKg,
+          currentSet.role,
+          equipmentConfig
+        );
+        if (state.battery !== 'full' && !state.sessionExtended) {
+          // Reduced battery sessions never auto-end: give the lifter an
+          // explicit finish-vs-keep-going choice instead of banking silently.
+          return {
+            completedSets,
+            lastSetFeedback: null,
+            phase: 'batteryChoice',
+            breatherEndsAt: null,
+            restEndsAt: null,
+            restDurationMs: REST_DURATION_MS,
+            restCuePlayed: false,
+            pendingStationShift: null,
+            loadedPlatesPerSideKg: completedSetPlates,
+          };
+        }
         banked = true;
         return {
           ...buildBankedPartial(state, completedSets),
@@ -625,6 +712,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           restDurationMs: REST_DURATION_MS,
           restCuePlayed: false,
           pendingStationShift: null,
+          loadedPlatesPerSideKg: completedSetPlates,
         };
       }
 
@@ -716,6 +804,54 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       void persistProgression();
     }
   },
+
+  finishReducedSession: () => {
+    let banked = false;
+
+    set((state) => {
+      if (state.phase !== 'batteryChoice' || state.completedSets.length === 0) {
+        return state;
+      }
+      banked = true;
+      return {
+        ...buildBankedPartial(state, state.completedSets),
+        lastSetFeedback: null,
+        breatherEndsAt: null,
+        restEndsAt: null,
+        restDurationMs: REST_DURATION_MS,
+        restCuePlayed: false,
+        pendingStationShift: null,
+      };
+    });
+
+    if (banked) {
+      void persistCurrentLedger();
+      void persistProgression();
+    }
+  },
+
+  keepGoing: () =>
+    set((state) => {
+      if (
+        state.phase !== 'batteryChoice' ||
+        state.sessionExtended ||
+        (state.battery !== 'half' && state.battery !== 'low')
+      ) {
+        return state;
+      }
+      // Keep the chosen battery mode (maintenance progression) while
+      // extending the planned sets to the full scheduled workout.
+      return {
+        phase: 'active',
+        sessionExtended: true,
+        lastSetFeedback: null,
+        breatherEndsAt: null,
+        restEndsAt: null,
+        restDurationMs: REST_DURATION_MS,
+        restCuePlayed: false,
+        pendingStationShift: null,
+      };
+    }),
 
   finishBreather: () =>
     set((state) =>
@@ -961,12 +1097,39 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         )
       : null;
 
-    set((state) => ({
-      liftWeights: { ...state.liftWeights, ...sanitizedWeights },
-      ...(hasDismissalOption
-        ? { dismissedReentryForSessionId: dismissed }
-        : {}),
-    }));
+    set((state) => {
+      const equipment = resolveEquipmentConfig(state);
+      const nextStallCounts: LiftStallCounts = {
+        ...(state.stallCounts ?? {}),
+      };
+      for (const [rawLiftId, nextWeightKg] of Object.entries(
+        sanitizedWeights
+      )) {
+        if (typeof nextWeightKg !== 'number') {
+          continue;
+        }
+        const liftId = rawLiftId as LiftId;
+        const barWeightKg = equipment.barWeightKg;
+        const previousWeightKg = Math.max(
+          getWorkingWeightKg(liftId, state.liftWeights, {
+            programId: state.programId,
+            barWeightKg,
+          }),
+          barWeightKg
+        );
+        const nextTargetWeightKg = Math.max(nextWeightKg, barWeightKg);
+        if (Math.abs(previousWeightKg - nextTargetWeightKg) > 1e-9) {
+          delete nextStallCounts[liftId];
+        }
+      }
+      return {
+        liftWeights: { ...state.liftWeights, ...sanitizedWeights },
+        stallCounts: nextStallCounts,
+        ...(hasDismissalOption
+          ? { dismissedReentryForSessionId: dismissed }
+          : {}),
+      };
+    });
     void persistProgression();
     if (hasDismissalOption) {
       void saveReentryDismissal(dismissed);
@@ -985,6 +1148,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
       completedSets: [],
       lastSetFeedback: null,
       pendingDeloads: [],
+      sessionExtended: false,
       completedRunwaySteps: [],
       runwayExpanded: false,
       breatherEndsAt: null,
@@ -1031,6 +1195,7 @@ export function persistProgression(): Promise<void> {
   return saveProgressionState({
     version: 1,
     liftWeights: state.liftWeights,
+    stallCounts: state.stallCounts ?? {},
     pendingDeloads: state.pendingDeloads,
   });
 }
@@ -1042,6 +1207,7 @@ export async function hydrateProgressionFromStorage(): Promise<PersistedProgress
   }
   useSessionStore.setState({
     liftWeights: progression.liftWeights,
+    stallCounts: progression.stallCounts ?? {},
     pendingDeloads: progression.pendingDeloads,
   });
   return progression;

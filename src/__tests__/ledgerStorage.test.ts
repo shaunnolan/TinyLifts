@@ -25,6 +25,9 @@ function resetStore() {
     workoutId: 'A',
     battery: 'full',
     targetWeightKg: 20,
+    liftWeights: {},
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     lifetimeBankKg: 0,
     completedSets: [],
@@ -123,6 +126,81 @@ describe('Ledger persistence storage', () => {
       },
     });
   });
+
+  it('loads legacy entries missing batteryMode, outcome, and liftLogs safely', () => {
+    const legacySession = {
+      id: 'legacy-session',
+      programId: 'stronglifts-5x5',
+      workoutId: 'A',
+      battery: 'full',
+      completedSets: [
+        {
+          liftId: 'squat',
+          role: 'work',
+          ordinal: 1,
+          reps: 5,
+          targetReps: 5,
+          targetWeightKg: 70,
+        },
+      ],
+      addedKg: 350,
+      effort: null,
+      note: '',
+      safeBonus: false,
+      nextUpWorkoutId: 'B',
+      nextUpLabel: 'Next up',
+      bankedAt: '2026-01-01T10:00:00.000Z',
+    };
+    const legacyLedger = {
+      lifetimeBankKg: 350,
+      sessionsBanked: 1,
+      feedbackMuted: false,
+      lastSession: legacySession,
+      sessionHistory: [legacySession],
+    };
+    const normalized = normalizeLifetimeLedger(legacyLedger);
+    expect(normalized.sessionHistory).toHaveLength(1);
+    expect(normalized.lastSession?.id).toBe('legacy-session');
+    expect(normalized.lastSession?.liftLogs).toBeUndefined();
+    expect(normalized.lastSession?.completedSets[0]).toEqual({
+      liftId: 'squat',
+      role: 'work',
+      ordinal: 1,
+      reps: 5,
+      targetReps: 5,
+      targetWeightKg: 70,
+    });
+
+    const sessionWithLogs = {
+      ...legacySession,
+      liftLogs: [
+        {
+          liftId: 'squat',
+          targetWeight: 70,
+          prescribedSets: 1,
+          completedReps: [5],
+          batteryMode: 'turbo',
+          outcome: 'unknown',
+        },
+        { liftId: 'bad-lift' },
+      ],
+    };
+    const sanitizedLiftLogs = normalizeLifetimeLedger({
+      ...legacyLedger,
+      lastSession: sessionWithLogs,
+      sessionHistory: [sessionWithLogs],
+    });
+    expect(sanitizedLiftLogs.lastSession?.liftLogs).toEqual([
+      {
+        liftId: 'squat',
+        batteryMode: 'full',
+        targetWeight: 70,
+        prescribedSets: 1,
+        completedReps: [5],
+        outcome: 'complete',
+      },
+    ]);
+  });
 });
 
 describe('Session store ledger + session log persistence', () => {
@@ -213,7 +291,14 @@ describe('Session store ledger + session log persistence', () => {
 
   it('persists when all scheduled lifts are finished without an early bank tap', async () => {
     // Low Battery uses the full warm-up ramp plus one top work set.
-    useSessionStore.setState({ battery: 'low' });
+    useSessionStore.setState({
+      battery: 'low',
+      phase: 'launch',
+      workoutId: 'A',
+      liftWeights: { squat: 70 },
+      stallCounts: {},
+      sessionExtended: false,
+    });
     useSessionStore.getState().startEmptyBar();
     for (let ordinal = 0; ordinal < 4; ordinal += 1) {
       useSessionStore.getState().completeCurrentSet();
@@ -226,6 +311,10 @@ describe('Session store ledger + session log persistence', () => {
     }
     expect(useSessionStore.getState().phase).toBe('active');
     useSessionStore.getState().completeCurrentSet();
+    expect(useSessionStore.getState().phase).toBe('batteryChoice');
+    expect(useSessionStore.getState().sessionsBanked).toBe(0);
+    expect(useSessionStore.getState().lastSession).toBeNull();
+    useSessionStore.getState().finishReducedSession();
     await flushLedgerPersistence();
 
     const state = useSessionStore.getState();
@@ -235,6 +324,16 @@ describe('Session store ledger + session log persistence', () => {
     expect(state.lifetimeBankKg).toBe(970);
     expect(state.lastSession?.completedSets).toHaveLength(5);
     expect(state.lastSession?.addedKg).toBe(970);
+    expect(state.lastSession?.liftLogs).toEqual([
+      {
+        liftId: 'squat',
+        batteryMode: 'low',
+        targetWeight: 70,
+        prescribedSets: 1,
+        completedReps: [5],
+        outcome: 'complete',
+      },
+    ]);
     expect(await loadLifetimeLedger()).toMatchObject({
       lifetimeBankKg: 970,
       sessionsBanked: 1,

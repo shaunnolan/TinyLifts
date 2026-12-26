@@ -707,6 +707,7 @@ describe('Homepage Shame-Free Re-entry Card', () => {
     expect(await loadProgressionState()).toEqual({
       version: 1,
       liftWeights: expectedWeights,
+      stallCounts: {},
       pendingDeloads: [],
     });
     expect(await loadReentryDismissal()).toBe('session-2');

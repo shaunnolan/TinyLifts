@@ -267,6 +267,7 @@ describe('Session store weight adjustments and re-entry dismissal', () => {
     expect(await loadProgressionState()).toEqual({
       version: 1,
       liftWeights: expectedWeights,
+      stallCounts: {},
       pendingDeloads,
     });
     expect(await loadReentryDismissal()).toBeNull();

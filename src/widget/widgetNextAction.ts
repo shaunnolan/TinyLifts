@@ -46,6 +46,7 @@ export type WidgetPhase =
   | 'breather'
   | 'rest'
   | 'stationShift'
+  | 'batteryChoice'
   | 'banked';
 
 export interface WidgetSnapshotSource {
@@ -55,6 +56,7 @@ export interface WidgetSnapshotSource {
   battery: BatteryLevel;
   liftWeights: WorkingWeightsKg;
   completedSets: readonly CompletedSetRecord[];
+  sessionExtended?: boolean;
   equipmentConfig?: EquipmentConfig;
 }
 
@@ -94,7 +96,10 @@ function buildDefaultNextLabel(
   }
   const liftId = firstExercise.liftId;
   const planWorkWeightKg = Math.max(
-    getWorkingWeightKg(liftId, liftWeights),
+    getWorkingWeightKg(liftId, liftWeights, {
+      programId: plan.programId,
+      barWeightKg,
+    }),
     barWeightKg
   );
   const firstSet = getFirstSetPreview({
@@ -141,12 +146,13 @@ export function buildWidgetSnapshot(
     source.phase === 'active' ||
     source.phase === 'breather' ||
     source.phase === 'rest' ||
-    source.phase === 'stationShift'
+    source.phase === 'stationShift' ||
+    source.phase === 'batteryChoice'
   ) {
     const plan = generateSessionPlan(
       source.programId,
       source.workoutId,
-      source.battery,
+      source.sessionExtended ? 'full' : source.battery,
       planOptions,
       source.liftWeights
     );

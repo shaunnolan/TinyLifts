@@ -991,6 +991,7 @@ describe('Session Complete & Banked payoff', () => {
     expect(await loadProgressionState()).toEqual({
       version: 1,
       liftWeights: {},
+      stallCounts: {},
       pendingDeloads: [],
     });
     const state = useSessionStore.getState();

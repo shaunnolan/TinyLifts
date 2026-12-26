@@ -50,7 +50,7 @@ describe('Android widget next-action model', () => {
       deepLink: WIDGET_START_URL,
     });
     expect(DEFAULT_WIDGET_NEXT_LABEL).toBe(
-      formatWidgetNextAction('Squat', 5, 30, false)
+      formatWidgetNextAction('Squat', 5, 20, true)
     );
     expect(buildDefaultWidgetSnapshot().nextLabel).toBe(
       DEFAULT_WIDGET_NEXT_LABEL
@@ -66,7 +66,7 @@ describe('Android widget next-action model', () => {
   it('shows the current warm-up set while active', () => {
     const snapshot = buildWidgetSnapshot(source({ phase: 'active' }));
     expect(snapshot.nextLabel).toBe(
-      formatWidgetNextAction('Squat', 5, 30, false)
+      formatWidgetNextAction('Squat', 5, 20, true)
     );
   });
 
@@ -74,6 +74,7 @@ describe('Android widget next-action model', () => {
     const snapshot = buildWidgetSnapshot(
       source({
         phase: 'rest',
+        liftWeights: { squat: 70 },
         completedSets: [{ liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 }],
       })
     );
@@ -86,6 +87,7 @@ describe('Android widget next-action model', () => {
     const snapshot = buildWidgetSnapshot(
       source({
         phase: 'rest',
+        liftWeights: { squat: 70 },
         completedSets: [
           { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
           { liftId: 'squat', role: 'warmup', ordinal: 2, reps: 5 },
@@ -155,7 +157,7 @@ describe('Android widget next-action model', () => {
   it('shows the next workout first warm-up action after banking', () => {
     const snapshot = buildWidgetSnapshot(source({ phase: 'banked' }));
     expect(snapshot.nextLabel).toBe(
-      formatWidgetNextAction('Squat', 5, 30, false)
+      formatWidgetNextAction('Squat', 5, 20, true)
     );
   });
 

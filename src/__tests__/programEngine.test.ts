@@ -1,4 +1,5 @@
 import {
+  getDefaultWorkoutIdForHistory,
   expandPlanSets,
   generateSessionPlan,
   getCurrentPlannedSet,
@@ -25,10 +26,21 @@ describe('Program engine', () => {
         [LIFT_NAMES['barbell-row'], 5, 5],
       ]);
       expect(plan.exercises[0]).toMatchObject({
-        warmUpSets: 4,
+        warmUpSets: 0,
         warmUpReps: 5,
       });
-      expect(plan.exercises.map((e) => e.warmUpSets)).toEqual([4, 0, 0]);
+      expect(plan.exercises.map((e) => e.warmUpSets)).toEqual([0, 0, 2]);
+      const workWeights = expandPlanSets(plan)
+        .filter((set) => set.role === 'work')
+        .reduce<Record<string, number>>((weights, set) => {
+          weights[set.liftId] = set.weightKg;
+          return weights;
+        }, {});
+      expect(workWeights).toEqual({
+        squat: 20,
+        'bench-press': 20,
+        'barbell-row': 30,
+      });
     });
 
     it('generates Full Battery Workout B with 5x5 Squat, 5x5 Overhead Press, and 1x5 Deadlift', () => {
@@ -41,7 +53,7 @@ describe('Program engine', () => {
         [LIFT_NAMES['overhead-press'], 5, 5],
         [LIFT_NAMES.deadlift, 1, 5],
       ]);
-      expect(plan.exercises.map((e) => e.warmUpSets)).toEqual([4, 0, 4]);
+      expect(plan.exercises.map((e) => e.warmUpSets)).toEqual([0, 0, 3]);
     });
 
     it('generates Half Battery as reduced 3x5 volume across planned lifts', () => {
@@ -63,8 +75,8 @@ describe('Program engine', () => {
         [LIFT_NAMES['overhead-press'], 3, 5],
         [LIFT_NAMES.deadlift, 1, 5],
       ]);
-      expect(planA.exercises.map((e) => e.warmUpSets)).toEqual([4, 0, 0]);
-      expect(planB.exercises.map((e) => e.warmUpSets)).toEqual([4, 0, 4]);
+      expect(planA.exercises.map((e) => e.warmUpSets)).toEqual([0, 0, 2]);
+      expect(planB.exercises.map((e) => e.warmUpSets)).toEqual([0, 0, 3]);
     });
 
     it('generates Low Battery as Squat warm-up plus one top work set', () => {
@@ -72,7 +84,9 @@ describe('Program engine', () => {
         const plan = generateSessionPlan(
           'stronglifts-5x5',
           workoutId,
-          'low'
+          'low',
+          undefined,
+          { squat: 70 }
         );
 
         expect(plan.estimatedMinutes).toBe(10);
@@ -168,9 +182,94 @@ describe('Program engine', () => {
   });
 
   describe('Workout alternation and progress lookup', () => {
+    it('orders StrongLifts Workout A and B lifts and seeds bar-relative starting weights on 20 kg and 7 kg bars', () => {
+      expect(PROGRAMS['stronglifts-5x5'].workouts.A.map((e) => e.liftId)).toEqual([
+        'squat',
+        'bench-press',
+        'barbell-row',
+      ]);
+      expect(PROGRAMS['stronglifts-5x5'].workouts.B.map((e) => e.liftId)).toEqual([
+        'squat',
+        'overhead-press',
+        'deadlift',
+      ]);
+
+      const firstWorkWeights = (
+        workoutId: 'A' | 'B',
+        barWeightKg: number
+      ) => {
+        const plan = generateSessionPlan(
+          'stronglifts-5x5',
+          workoutId,
+          'full',
+          { barWeightKg }
+        );
+        const result: Record<string, number> = {};
+        for (const exercise of plan.exercises) {
+          const workSet = expandPlanSets(plan).find(
+            (set) => set.liftId === exercise.liftId && set.role === 'work'
+          );
+          result[exercise.liftId] = workSet?.weightKg ?? 0;
+        }
+        return result;
+      };
+
+      expect(firstWorkWeights('A', 20)).toEqual({
+        squat: 20,
+        'bench-press': 20,
+        'barbell-row': 30,
+      });
+      expect(firstWorkWeights('B', 20)).toEqual({
+        squat: 20,
+        'overhead-press': 20,
+        deadlift: 40,
+      });
+      expect(firstWorkWeights('A', 7)).toEqual({
+        squat: 7,
+        'bench-press': 7,
+        'barbell-row': 17,
+      });
+      expect(firstWorkWeights('B', 7)).toEqual({
+        squat: 7,
+        'overhead-press': 7,
+        deadlift: 27,
+      });
+    });
+
+    it('keeps Deadlift at 1x5 across full, half, and low battery schemes', () => {
+      for (const battery of ['full', 'half'] as const) {
+        const plan = generateSessionPlan('stronglifts-5x5', 'B', battery);
+        const deadlift = plan.exercises.find(
+          (exercise) => exercise.liftId === 'deadlift'
+        );
+        expect(deadlift).toMatchObject({ workSets: 1, reps: 5 });
+      }
+      const lowPlan = generateSessionPlan(
+        'stronglifts-5x5',
+        'B',
+        'low',
+        undefined,
+        { deadlift: 100 }
+      );
+      expect(lowPlan.exercises[0]).toMatchObject({
+        liftId: 'squat',
+        workSets: 1,
+        reps: 5,
+      });
+      const lowConfig = generateSessionPlan('stronglifts-5x5', 'A', 'low');
+      expect(lowConfig.exercises[0]).toMatchObject({
+        liftId: 'squat',
+        workSets: 1,
+        reps: 5,
+      });
+    });
+
     it('alternates A and B workouts', () => {
       expect(nextWorkoutId('A')).toBe('B');
       expect(nextWorkoutId('B')).toBe('A');
+      expect(getDefaultWorkoutIdForHistory([])).toBe('A');
+      expect(getDefaultWorkoutIdForHistory([{ workoutId: 'A' }])).toBe('B');
+      expect(getDefaultWorkoutIdForHistory([{ workoutId: 'B' }])).toBe('A');
     });
 
     it('tracks the next uncompleted set and reports completion when all sets are logged', () => {
