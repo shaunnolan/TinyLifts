@@ -681,10 +681,11 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
         };
       }
 
-      if (
-        isFinalWarmupBeforeWorkSetOne(currentSet, nextSet) &&
-        usePreferencesStore.getState().preworkBreatherEnabled
-      ) {
+      // S3A: the 60-second Pre-work Set Breather is always enabled for v1
+      // whenever a lift generated at least one warm-up set. Legacy saved
+      // breather preference values are ignored so a hidden/missing flag can
+      // never skip the intra-lift breather before Work set 1.
+      if (isFinalWarmupBeforeWorkSetOne(currentSet, nextSet)) {
         return {
           completedSets,
           lastSetFeedback: null,

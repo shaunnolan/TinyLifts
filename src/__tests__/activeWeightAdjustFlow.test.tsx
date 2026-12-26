@@ -113,7 +113,7 @@ function resetStore(overrides: Record<string, unknown> = {}) {
   applyEquipment();
   usePreferencesStore.setState({
     cueMode: 'sound-and-haptics',
-    preworkBreatherEnabled: false,
+    preworkBreatherEnabled: true,
   });
   useSessionStore.setState({
     phase: 'launch',

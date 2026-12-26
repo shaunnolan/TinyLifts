@@ -335,7 +335,7 @@ describe('Homepage Shame-Free Re-entry Card', () => {
     jest.spyOn(Date, 'now').mockReturnValue(NOW);
     usePreferencesStore.setState({
       cueMode: 'sound-and-haptics',
-      preworkBreatherEnabled: false,
+      preworkBreatherEnabled: true,
     });
     resetLaunch();
   });
