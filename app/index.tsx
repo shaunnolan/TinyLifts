@@ -14,6 +14,7 @@ import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
 import { SessionCompleteScreen } from '../src/components/SessionCompleteScreen';
 import { StationShiftScreen } from '../src/components/StationShiftScreen';
+import { UnfinishedWorkoutCard } from '../src/components/UnfinishedWorkoutCard';
 import { WeightAdjustSheet } from '../src/components/WeightAdjustSheet';
 import { SettingsEntryButton } from '../src/components/settings/SettingsEntryButton';
 import {
@@ -546,6 +547,8 @@ export default function EmptyBarSmokeScreen() {
       </View>
 
       <ReentryCard />
+
+      <UnfinishedWorkoutCard />
 
       <RunwayChecklist />
 
