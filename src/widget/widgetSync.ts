@@ -2,15 +2,16 @@ import {
   selectSessionStateForWidget,
   useSessionStore,
 } from '../store/sessionStore';
-import { syncWidgetNextAction } from './widgetNative';
 import { buildWidgetSnapshot, WidgetSnapshotSource } from './widgetNextAction';
+import { syncWidgetSnapshotForSource } from './widgetSyncCore';
+import { syncWidgetNextAction } from './widgetNative';
 
 export function syncWidgetFromState(
   state: WidgetSnapshotSource = selectSessionStateForWidget(
     useSessionStore.getState()
   )
 ): Promise<boolean> {
-  return syncWidgetNextAction(buildWidgetSnapshot(state));
+  return syncWidgetSnapshotForSource(state);
 }
 
 export function subscribeWidgetSync(): () => void {

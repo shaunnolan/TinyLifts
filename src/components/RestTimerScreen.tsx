@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import {
   formatCueDeliveryLine,
@@ -27,6 +27,14 @@ import {
   isSingleCueDue,
 } from '../rest/restTimer';
 import { triggerSingleCue } from '../rest/restCueFeedback';
+import {
+  getRestCueTargetAt,
+  shouldScheduleRestCue,
+} from '../rest/restCueSchedule';
+import {
+  cancelRestCueNotification,
+  scheduleRestCueNotification,
+} from '../notifications/restCueNotification';
 import { getCurrentPlannedSet } from '../program/programEngine';
 import {
   formatRestMissedRepDetail,
@@ -59,15 +67,20 @@ export function RestTimerScreen() {
     restEndsAt,
     restDurationMs,
     restCuePlayed,
+    restCueScheduledFor,
     lastSetFeedback,
     finishRest,
     extendRest,
     skipRest,
     markRestCuePlayed,
+    markRestCueScheduled,
+    clearRestCueScheduled,
     equipmentConfig,
   } = useSessionStore();
   const cueMode = usePreferencesStore((state) => state.cueMode);
   const [now, setNow] = useState(() => Date.now());
+  const wasBackgroundedRef = useRef(false);
+  const scheduledCueModeRef = useRef<string | null>(null);
 
   const plan = useMemo(
     () =>
@@ -86,13 +99,56 @@ export function RestTimerScreen() {
   );
 
   useEffect(() => {
+    // Cold/resume guard: if the scheduled notification's cue time already
+    // passed while the app was closed, treat it as the interval's single cue
+    // and never replay a retroactive in-app chime/haptic.
+    const state = useSessionStore.getState();
+    if (state.phase === 'rest' && state.restEndsAt && !state.restCuePlayed) {
+      const targetAt = getRestCueTargetAt(state.restEndsAt);
+      const nowMs = Date.now();
+      if (
+        nowMs < state.restEndsAt &&
+        nowMs >= targetAt &&
+        state.restCueScheduledFor === targetAt
+      ) {
+        state.markRestCuePlayed();
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     const interval = setInterval(() => {
       setNow(Date.now());
     }, TICK_INTERVAL_MS);
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         // Recompute from the saved wall-clock end timestamp after unlock.
-        setNow(Date.now());
+        const nowMs = Date.now();
+        const state = useSessionStore.getState();
+        if (
+          wasBackgroundedRef.current &&
+          state.phase === 'rest' &&
+          state.restEndsAt &&
+          !state.restCuePlayed
+        ) {
+          const targetAt = getRestCueTargetAt(state.restEndsAt);
+          const remainingMs = state.restEndsAt - nowMs;
+          if (
+            remainingMs > 0 &&
+            nowMs >= targetAt &&
+            state.restCueScheduledFor === targetAt
+          ) {
+            // The local notification delivered the single cue while we were
+            // backgrounded; don't duplicate it with an in-app cue on return.
+            state.markRestCuePlayed();
+          }
+        }
+        wasBackgroundedRef.current = false;
+        setNow(nowMs);
+      } else {
+        // Never cancel the pending cue on backgrounding/screen lock; only
+        // remember that a notification may deliver it while hidden.
+        wasBackgroundedRef.current = true;
       }
     });
     return () => {
@@ -107,6 +163,62 @@ export function RestTimerScreen() {
     }
     setNow(Date.now());
   }, [restEndsAt]);
+
+  useEffect(() => {
+    if (phase !== 'rest' || !restEndsAt) {
+      return;
+    }
+    if (cueMode === 'off' || restCuePlayed) {
+      scheduledCueModeRef.current = null;
+      if (restCueScheduledFor !== null) {
+        void cancelRestCueNotification();
+        clearRestCueScheduled();
+      }
+      return;
+    }
+    const targetAt = getRestCueTargetAt(restEndsAt);
+    const modeChanged =
+      restCueScheduledFor === targetAt &&
+      scheduledCueModeRef.current !== cueMode;
+    if (restCueScheduledFor === targetAt && !modeChanged) {
+      return;
+    }
+    const nowMs = Date.now();
+    if (
+      !shouldScheduleRestCue({
+        phase,
+        restEndsAt,
+        restCuePlayed,
+        restCueScheduledFor: modeChanged ? null : restCueScheduledFor,
+        now: nowMs,
+      })
+    ) {
+      return;
+    }
+    let cancelled = false;
+    void scheduleRestCueNotification({
+      targetAt,
+      now: nowMs,
+      cueMode,
+    }).then((identifier) => {
+      if (cancelled || !identifier) {
+        return;
+      }
+      scheduledCueModeRef.current = cueMode;
+      markRestCueScheduled(targetAt);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    phase,
+    restEndsAt,
+    restCuePlayed,
+    restCueScheduledFor,
+    cueMode,
+    markRestCueScheduled,
+    clearRestCueScheduled,
+  ]);
 
   const remainingMs = restEndsAt
     ? getRestRemainingMs(restEndsAt, now)
