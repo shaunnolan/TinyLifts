@@ -15,7 +15,11 @@ import {
 import { formatWeightKg } from '../copy/weight';
 import {
   DOPAMINE_SNACKS,
+  normalizeAffirmationIndex,
   pickDopamineSnack,
+  previousAffirmationIndex,
+  selectAffirmationIndex,
+  selectSessionAffirmationIndex,
 } from '../ledger/dopamineSnacks';
 import {
   BankedSessionLog,
@@ -903,8 +907,24 @@ describe('Top lift medallion summary', () => {
 });
 
 describe('Dopamine snack affirmation pool', () => {
-  it('provides a non-empty pool of unique, shame-free affirmations', () => {
-    expect(DOPAMINE_SNACKS.length).toBeGreaterThanOrEqual(2);
+  const EXPECTED_AFFIRMATIONS = [
+    'Inertia: defeated. You got under the bar today. Future you says thanks.',
+    'Even the smallest deposit earns interest. Banked. Go rest.',
+    'Showing up was the hard part. The rest is already saved.',
+    'Bar moved, session banked. Nothing else required today.',
+    "Consistency isn't all-or-nothing. Today counts.",
+    'Zero guilt, zero catch-up. Just one solid deposit in the vault.',
+    'You met your energy where it was and still lifted. Well banked.',
+    'Some days build strength; other days keep the habit warm. Both matter.',
+    'No chasing perfection — just another brick laid calmly.',
+    'Quiet progress is still progress. Take the rest.',
+    'You started, and that broke the hardest barrier. Logged and done.',
+    'Enough for today. Let recovery do the rest.',
+  ] as const;
+
+  it('provides the exact 12-quote ordered pool of unique, shame-free affirmations', () => {
+    expect(DOPAMINE_SNACKS).toEqual(EXPECTED_AFFIRMATIONS);
+    expect(DOPAMINE_SNACKS).toHaveLength(12);
     expect(new Set(DOPAMINE_SNACKS).size).toBe(DOPAMINE_SNACKS.length);
     for (const affirmation of DOPAMINE_SNACKS) {
       expect(affirmation.trim().length).toBeGreaterThan(0);
@@ -921,5 +941,77 @@ describe('Dopamine snack affirmation pool', () => {
       DOPAMINE_SNACKS[DOPAMINE_SNACKS.length - 1]
     );
     expect(pickDopamineSnack(() => Number.NaN)).toBe(DOPAMINE_SNACKS[0]);
+  });
+
+  it('avoids the immediately preceding banked quote index and handles missing/edge pools', () => {
+    expect(pickDopamineSnack(() => 0, 0)).toBe(DOPAMINE_SNACKS[1]);
+    expect(pickDopamineSnack(() => 0, 5)).toBe(DOPAMINE_SNACKS[0]);
+    expect(
+      pickDopamineSnack(() => 0.9999, DOPAMINE_SNACKS.length - 1)
+    ).toBe(DOPAMINE_SNACKS[DOPAMINE_SNACKS.length - 2]);
+    for (const previousIndex of [null, undefined, -1, 99, Number.NaN]) {
+      expect(selectAffirmationIndex(() => 0, previousIndex)).toBe(0);
+      expect(selectAffirmationIndex(() => 0.9999, previousIndex)).toBe(
+        DOPAMINE_SNACKS.length - 1
+      );
+    }
+    for (const previousIndex of [0, 3, DOPAMINE_SNACKS.length - 1]) {
+      for (const value of [0, 0.25, 0.5, 0.75, 0.9999]) {
+        expect(
+          selectAffirmationIndex(() => value, previousIndex)
+        ).not.toBe(previousIndex);
+      }
+    }
+    // Degenerate pools of 0 or 1 entry resolve cleanly without throwing.
+    expect(selectAffirmationIndex(() => 0, 0, 1)).toBe(0);
+    expect(selectAffirmationIndex(() => 0.9, 0, 1)).toBe(0);
+    expect(selectAffirmationIndex(() => 0, 0, 0)).toBe(0);
+  });
+
+  it('normalizes persisted indices and resolves preferred quotes without repeats', () => {
+    expect(normalizeAffirmationIndex(0)).toBe(0);
+    expect(normalizeAffirmationIndex(11)).toBe(11);
+    for (const invalid of [
+      -1,
+      12,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      '3',
+      null,
+      undefined,
+    ]) {
+      expect(normalizeAffirmationIndex(invalid)).toBeNull();
+    }
+    expect(
+      selectSessionAffirmationIndex({
+        previousIndex: 4,
+        preferredIndex: 4,
+      })
+    ).toBe(5);
+    expect(
+      selectSessionAffirmationIndex({
+        previousIndex: 4,
+        preferredIndex: 7,
+      })
+    ).toBe(7);
+    expect(
+      selectSessionAffirmationIndex({
+        previousIndex: 4,
+        random: () => 0,
+      })
+    ).not.toBe(4);
+    expect(
+      previousAffirmationIndex(
+        [
+          { id: 'older', affirmationIndex: 2 },
+          { id: 'current', affirmationIndex: 6 },
+        ],
+        'current'
+      )
+    ).toBe(2);
+    expect(
+      previousAffirmationIndex([{ id: 'current', affirmationIndex: 6 }], 'current')
+    ).toBeNull();
   });
 });

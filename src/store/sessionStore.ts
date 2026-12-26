@@ -11,6 +11,11 @@ import {
   MAX_SESSION_HISTORY,
 } from '../ledger/ledgerMath';
 import {
+  normalizeAffirmationIndex,
+  previousAffirmationIndex,
+  selectSessionAffirmationIndex,
+} from '../ledger/dopamineSnacks';
+import {
   BatteryLevel,
   CompletedSetRecord,
   generateSessionPlan,
@@ -221,8 +226,10 @@ export interface SessionStoreState {
    * Idempotently commits and persists the session for Screen 5: re-persists an
    * already-banked session, or banks an active session with completed sets
    * once. Never double-counts sessions or advances the rotation twice.
+   * Optional `affirmationIndex` lets the Screen 5 open path use its preselected
+   * quote (or backfill a legacy banked record missing one) without swapping.
    */
-  ensureSessionCommitted: () => void;
+  ensureSessionCommitted: (options?: { affirmationIndex?: number }) => void;
   setEffort: (effort: EffortLevel | null) => void;
   setSessionNote: (note: string) => void;
   toggleSafeBonus: () => void;
@@ -328,11 +335,39 @@ type BankableState = Pick<
   | 'sessionNote'
   | 'safeBonusEnabled'
   | 'sessionHistory'
+  | 'lastSession'
 >;
+
+function resolvePreviousBankedAffirmationIndex(
+  state: Pick<SessionStoreState, 'sessionHistory' | 'lastSession'>
+): number | null {
+  if (state.sessionHistory.length > 0) {
+    return previousAffirmationIndex(state.sessionHistory);
+  }
+  return normalizeAffirmationIndex(state.lastSession?.affirmationIndex);
+}
+
+function replaceLastSessionInHistory(
+  history: BankedSessionLog[],
+  previousSession: BankedSessionLog,
+  updatedSession: BankedSessionLog
+): BankedSessionLog[] {
+  for (let index = history.length - 1; index >= 0; index -= 1) {
+    if (history[index].id === previousSession.id) {
+      return [
+        ...history.slice(0, index),
+        updatedSession,
+        ...history.slice(index + 1),
+      ];
+    }
+  }
+  return history;
+}
 
 function buildBankedPartial(
   state: BankableState,
-  completedSets: CompletedSetRecord[]
+  completedSets: CompletedSetRecord[],
+  preferredAffirmationIndex?: number | null
 ): Pick<
   SessionStoreState,
   | 'completedSets'
@@ -348,6 +383,10 @@ function buildBankedPartial(
   const sessionsBanked = state.sessionsBanked + 1;
   const equipmentConfig = resolveEquipmentConfig(state);
   const addedKg = computeBankedKg(completedSets, state.targetWeightKg);
+  const affirmationIndex = selectSessionAffirmationIndex({
+    previousIndex: resolvePreviousBankedAffirmationIndex(state),
+    preferredIndex: preferredAffirmationIndex,
+  });
   const draftNextUp = buildNextUp(
     state.programId,
     state.workoutId,
@@ -368,6 +407,7 @@ function buildBankedPartial(
     addedKg,
     effort: state.sessionEffort,
     note: state.sessionNote.trim(),
+    affirmationIndex,
     safeBonus: state.safeBonusEnabled,
     nextUpWorkoutId: draftNextUp.workoutId,
     nextUpLabel: draftNextUp.label,
@@ -851,20 +891,55 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
     }
   },
 
-  ensureSessionCommitted: () => {
+  ensureSessionCommitted: (options) => {
+    const requestedAffirmationIndex = normalizeAffirmationIndex(
+      options?.affirmationIndex
+    );
     let shouldPersist = false;
 
     set((state) => {
       if (state.phase === 'banked') {
         // Already banked: never re-bank or advance rotation again. Re-persisting
         // protects a finished session if the app is force-closed on Screen 5.
-        shouldPersist = state.lastSession !== null;
-        return state;
+        if (state.lastSession === null) {
+          return state;
+        }
+        shouldPersist = true;
+        if (
+          normalizeAffirmationIndex(state.lastSession.affirmationIndex) !== null
+        ) {
+          return state;
+        }
+        // Legacy persisted session without an affirmation index: backfill the
+        // same quote the view preselected so re-renders/reopens never swap.
+        const affirmationIndex = selectSessionAffirmationIndex({
+          previousIndex: previousAffirmationIndex(
+            state.sessionHistory,
+            state.lastSession.id
+          ),
+          preferredIndex: requestedAffirmationIndex,
+        });
+        const updated: BankedSessionLog = {
+          ...state.lastSession,
+          affirmationIndex,
+        };
+        return {
+          lastSession: updated,
+          sessionHistory: replaceLastSessionInHistory(
+            state.sessionHistory,
+            state.lastSession,
+            updated
+          ),
+        };
       }
       if (state.phase === 'active' && state.completedSets.length > 0) {
         shouldPersist = true;
         return {
-          ...buildBankedPartial(state, state.completedSets),
+          ...buildBankedPartial(
+            state,
+            state.completedSets,
+            requestedAffirmationIndex
+          ),
           lastSetFeedback: null,
           breatherEndsAt: null,
           restEndsAt: null,

@@ -941,12 +941,59 @@ describe('Session Complete & Banked payoff', () => {
     expect(state.workoutId).toBe('B');
     expect(state.sessionHistory).toHaveLength(1);
     expect(state.lastSession?.workoutId).toBe('A');
+    expect(state.lastSession?.affirmationIndex).toBe(0);
 
     await flushLedgerPersistence();
     const stored = await loadLifetimeLedger();
     expect(stored?.sessionsBanked).toBe(1);
     expect(stored?.sessionHistory).toHaveLength(1);
     expect(stored?.lastSession?.workoutId).toBe('A');
+    expect(stored?.lastSession?.affirmationIndex).toBe(0);
+  });
+
+  it('selects a no-repeat quote when ensureSessionCommitted commits an active session', async () => {
+    const previous = {
+      ...makePreviousSession('session-prev-quote', [
+        {
+          liftId: 'squat',
+          role: 'work',
+          ordinal: 1,
+          reps: 5,
+          targetWeightKg: 70,
+        },
+      ]),
+      affirmationIndex: 0,
+    };
+    resetStore({
+      phase: 'active',
+      battery: 'low',
+      workoutId: 'A',
+      targetWeightKg: 70,
+      completedSets: [
+        {
+          liftId: 'squat',
+          role: 'work',
+          ordinal: 1,
+          reps: 5,
+          targetWeightKg: 70,
+        },
+      ],
+      sessionsBanked: 1,
+      lifetimeBankKg: 350,
+      lastSession: previous,
+      sessionHistory: [previous],
+    });
+
+    await act(async () => {
+      useSessionStore.getState().ensureSessionCommitted();
+    });
+    const state = useSessionStore.getState();
+    expect(state.phase).toBe('banked');
+    expect(state.lastSession?.affirmationIndex).toBe(1);
+
+    await flushLedgerPersistence();
+    const stored = await loadLifetimeLedger();
+    expect(stored?.lastSession?.affirmationIndex).toBe(1);
   });
 
   it('re-persists an already-banked session as soon as Screen 5 opens', async () => {
@@ -1040,24 +1087,93 @@ describe('Session Complete & Banked payoff', () => {
       workoutId: 'A',
       nextUpWorkoutId: 'B',
       addedKg: 150,
+      affirmationIndex: 0,
     });
     expect(restored.lastSession?.completedSets).toHaveLength(1);
   });
 
-  it('randomizes the embedded affirmation per mount using the rotating pool', async () => {
+  it('persists the committed affirmation quote and avoids repeating it on the next banked session', async () => {
     const first = await renderScreen('light');
     await bankAfterWarmup(first);
     expect(first.getByTestId('affirmation-text')).toHaveTextContent(
       DOPAMINE_SNACKS[0]
     );
+    expect(useSessionStore.getState().lastSession?.affirmationIndex).toBe(0);
+    await flushLedgerPersistence();
+    expect((await loadLifetimeLedger())?.lastSession?.affirmationIndex).toBe(0);
     await first.unmount();
 
+    // Re-mounting with a different RNG keeps the committed quote (no swap).
     (Math.random as jest.Mock).mockReturnValue(0.9999);
-    const second = await renderScreen('light');
-    expect(second.getByTestId('banked-screen')).toBeTruthy();
+    const remounted = await renderScreen('light');
+    expect(remounted.getByTestId('banked-screen')).toBeTruthy();
     expect(
-      second.getByTestId('affirmation-text')
-    ).toHaveTextContent(DOPAMINE_SNACKS[DOPAMINE_SNACKS.length - 1]);
+      remounted.getByTestId('affirmation-text')
+    ).toHaveTextContent(DOPAMINE_SNACKS[0]);
+    expect(useSessionStore.getState().sessionsBanked).toBe(1);
+    await fireEvent.press(remounted.getByTestId('return-home-button'));
+
+    // Next session would randomly pick index 0 again, but avoids the previous quote.
+    (Math.random as jest.Mock).mockReturnValue(0);
+    await bankAfterWarmup(remounted);
+    expect(
+      remounted.getByTestId('affirmation-text')
+    ).toHaveTextContent(DOPAMINE_SNACKS[1]);
+    expect(useSessionStore.getState().lastSession?.affirmationIndex).toBe(1);
+    expect(
+      useSessionStore
+        .getState()
+        .sessionHistory.map((session) => session.affirmationIndex)
+    ).toEqual([0, 1]);
+  });
+
+  it('hydrates legacy banked sessions missing affirmationIndex and keeps a stable quote on remount', async () => {
+    const legacySets: CompletedSetRecord[] = [
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 1,
+        reps: 5,
+        targetWeightKg: 70,
+      },
+    ];
+    const legacySession = makePreviousSession(
+      'session-legacy-quote',
+      legacySets
+    );
+    expect(legacySession).not.toHaveProperty('affirmationIndex');
+    resetStore({
+      phase: 'banked',
+      battery: 'low',
+      workoutId: 'A',
+      targetWeightKg: 70,
+      completedSets: legacySets,
+      sessionsBanked: 1,
+      lifetimeBankKg: 350,
+      lastSession: legacySession,
+      sessionHistory: [legacySession],
+    });
+
+    const screen = await renderScreen('light');
+    const shown = nodeText(screen.getByTestId('affirmation-text'));
+    const shownIndex = DOPAMINE_SNACKS.findIndex((quote) => quote === shown);
+    expect(shownIndex).toBeGreaterThanOrEqual(0);
+
+    await flushLedgerPersistence();
+    const stored = await loadLifetimeLedger();
+    expect(stored?.lastSession?.affirmationIndex).toBe(shownIndex);
+    expect(useSessionStore.getState().lastSession?.affirmationIndex).toBe(
+      shownIndex
+    );
+
+    // Re-rendering (e.g. selecting effort) never swaps the banner quote.
+    await fireEvent.press(screen.getByTestId('effort-chip-easy'));
+    expect(screen.getByTestId('affirmation-text')).toHaveTextContent(shown);
+    await screen.unmount();
+
+    (Math.random as jest.Mock).mockReturnValue(0.9999);
+    const remounted = await renderScreen('light');
+    expect(remounted.getByTestId('affirmation-text')).toHaveTextContent(shown);
   });
 
   it('renders work-set hero details, NEW PR medallion, singular/plural counts, and advances Low Battery Squat to Bench press', async () => {
@@ -1526,6 +1642,7 @@ describe('Session Complete & Banked payoff', () => {
     expect(state.lifetimeBankKg).toBe(970);
     expect(state.lastSession?.addedKg).toBe(970);
     expect(state.lastSession?.completedSets).toHaveLength(5);
+    expect(state.lastSession?.affirmationIndex).toBe(0);
     expect(state.lastSession?.nextUpWorkoutId).toBe('B');
     expect(state.lastSession?.nextUpLabel).toBe(
       nextUpAfterWorkoutA

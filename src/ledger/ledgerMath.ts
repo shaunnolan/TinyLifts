@@ -80,6 +80,12 @@ export interface BankedSessionLog {
   addedKg: number;
   effort: EffortLevel | null;
   note: string;
+  /**
+   * Selected Screen 5 affirmation index, persisted when the session commits so
+   * re-mounting or reopening Screen 5 never swaps the banner. Optional for
+   * legacy records, which resolve stably without crashing.
+   */
+  affirmationIndex?: number;
   safeBonus: boolean;
   nextUpWorkoutId: WorkoutId;
   nextUpLabel: string;

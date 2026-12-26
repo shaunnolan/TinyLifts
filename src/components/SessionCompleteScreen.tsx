@@ -14,7 +14,12 @@ import {
   SurfaceCard,
 } from './ui';
 import { triggerVaultLockPayoff } from '../feedback/vaultLockFeedback';
-import { pickDopamineSnack } from '../ledger/dopamineSnacks';
+import {
+  DOPAMINE_SNACKS,
+  normalizeAffirmationIndex,
+  previousAffirmationIndex,
+  selectSessionAffirmationIndex,
+} from '../ledger/dopamineSnacks';
 import {
   buildNextUp,
   buildTopLiftSummary,
@@ -47,6 +52,7 @@ export function SessionCompleteScreen({
 }: SessionCompleteScreenProps = {}) {
   const { colors } = useTheme();
   const {
+    phase,
     programId,
     workoutId,
     battery,
@@ -69,12 +75,35 @@ export function SessionCompleteScreen({
     liftWeights,
   } = useSessionStore();
 
-  const [affirmation] = useState(() => pickDopamineSnack(random));
+  const [fallbackAffirmationIndex] = useState<number | null>(() => {
+    if (
+      phase === 'banked' &&
+      normalizeAffirmationIndex(lastSession?.affirmationIndex) !== null
+    ) {
+      return null;
+    }
+    const previousIndex =
+      phase === 'active'
+        ? previousAffirmationIndex(sessionHistory) ??
+          normalizeAffirmationIndex(lastSession?.affirmationIndex)
+        : previousAffirmationIndex(
+            sessionHistory,
+            phase === 'banked' ? lastSession?.id ?? null : null
+          );
+    return selectSessionAffirmationIndex({
+      previousIndex,
+      random: random ?? Math.random,
+    });
+  });
   const payoffPlayed = useRef(false);
 
   useEffect(() => {
-    ensureSessionCommitted();
-  }, [ensureSessionCommitted]);
+    ensureSessionCommitted(
+      fallbackAffirmationIndex === null
+        ? undefined
+        : { affirmationIndex: fallbackAffirmationIndex }
+    );
+  }, [ensureSessionCommitted, fallbackAffirmationIndex]);
 
   useEffect(() => {
     if (payoffPlayed.current) {
@@ -152,6 +181,14 @@ export function SessionCompleteScreen({
     () => getLastMissedWorkSet(effectiveCompletedSets),
     [effectiveCompletedSets]
   );
+  const committedAffirmationIndex =
+    phase === 'banked' && lastSession !== null
+      ? normalizeAffirmationIndex(lastSession.affirmationIndex)
+      : null;
+  const affirmationIndex =
+    committedAffirmationIndex ?? fallbackAffirmationIndex ?? 0;
+  const affirmation =
+    DOPAMINE_SNACKS[affirmationIndex] ?? DOPAMINE_SNACKS[0];
   const affirmationText = missedWorkSet
     ? formatVaultMissedRepAffirmation(missedWorkSet)
     : affirmation;

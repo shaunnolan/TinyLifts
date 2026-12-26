@@ -167,6 +167,23 @@ describe('Ledger persistence storage', () => {
       'achievedWeightKg'
     );
   });
+
+  it('hydrates optional affirmationIndex tolerantly, dropping missing or invalid values', () => {
+    const normalized = normalizeLifetimeLedger({
+      sessionHistory: [
+        { id: 'valid', affirmationIndex: 7, completedSets: [] },
+        { id: 'out-of-range', affirmationIndex: 99, completedSets: [] },
+        { id: 'wrong-type', affirmationIndex: '3', completedSets: [] },
+        { id: 'fractional', affirmationIndex: 2.5, completedSets: [] },
+        { id: 'legacy', completedSets: [] },
+      ],
+    });
+    expect(normalized.sessionHistory[0].affirmationIndex).toBe(7);
+    expect(normalized.sessionHistory[1]).not.toHaveProperty('affirmationIndex');
+    expect(normalized.sessionHistory[2]).not.toHaveProperty('affirmationIndex');
+    expect(normalized.sessionHistory[3]).not.toHaveProperty('affirmationIndex');
+    expect(normalized.sessionHistory[4]).not.toHaveProperty('affirmationIndex');
+  });
 });
 
 describe('Session store ledger + session log persistence', () => {

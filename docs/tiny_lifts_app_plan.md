@@ -317,12 +317,26 @@
    - Session context pill: e.g., `Low Battery session • Workout A`.
    - Title: `Workout banked.` (`28px` extra-bold Figtree, primary ink `#12161A` / `#F8FAFC`). **No subtitle.**
    - Directly below the title: soft green affirmation banner with a checkmark prefix and one rotating anti-shame affirmation (visual treatment in the style guide). Display **one** message only—never stack a separate missed-rep banner.
-     - **Default (all work sets hit 5 reps, or warm-up-only session):** Display one short rotating affirmation per session (e.g., *"Inertia: defeated. You got under the bar today. Future you says thanks."* or *"Even the smallest deposit earns interest. Banked. Go rest."*).
-     - **Missed work set:** Derive from the session's recorded *work-set* outcomes (never warm-ups, and never leftover banner state from Screen 3). Replace the rotating affirmation with end-of-session copy omitting `"Rest up"` (e.g., `Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover.`, using the most recent missed work set if more than one fell short).
+     - **Affirmation pool:** Exactly these 12 quotes, in order, live in `DOPAMINE_SNACKS` (aliased as `SESSION_AFFIRMATIONS`) in `src/copy/ledgerCopy.ts`:
+       1. `Inertia: defeated. You got under the bar today. Future you says thanks.`
+       2. `Even the smallest deposit earns interest. Banked. Go rest.`
+       3. `Showing up was the hard part. The rest is already saved.`
+       4. `Bar moved, session banked. Nothing else required today.`
+       5. `Consistency isn't all-or-nothing. Today counts.`
+       6. `Zero guilt, zero catch-up. Just one solid deposit in the vault.`
+       7. `You met your energy where it was and still lifted. Well banked.`
+       8. `Some days build strength; other days keep the habit warm. Both matter.`
+       9. `No chasing perfection — just another brick laid calmly.`
+       10. `Quiet progress is still progress. Take the rest.`
+       11. `You started, and that broke the hardest barrier. Logged and done.`
+       12. `Enough for today. Let recovery do the rest.`
+     - **Selection & persistence:** Pick one quote when the session commits (`completeCurrentSet` auto-bank, `bankSession` early exit, or `ensureSessionCommitted` on Screen 5 open), avoiding the immediately preceding banked session's quote index—if `previousIndex` would match, select from the remaining `pool.length - 1` entries (null/missing/invalid previous indices use the full pool; pools of length `<= 1` safely return index `0`). Persist the chosen index as optional `affirmationIndex` on the committed `BankedSessionLog` so re-mounting or reopening Screen 5 never swaps the banner mid-view. Legacy persisted sessions missing the field hydrate safely, resolve/backfill a stable quote on Screen 5 open without crashing or swapping on re-render/reopen.
+     - **Default (all work sets hit target reps, or warm-up-only session):** Display the committed rotating affirmation from the 12-quote pool.
+     - **Missed work set:** Derive from the session's recorded *work-set* outcomes only (never warm-ups, and never leftover banner state from Screen 3). Replace the rotating affirmation inside the same single banner with end-of-session copy omitting `"Rest up"` (e.g., `Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover.`, using the most recent missed work set if more than one fell short). Warm-up-only exits always keep the rotating pool quote.
    - No speaker/mute toggle in this header (there is no active timer or cue on Screen 5); keep the top row to the status pill so header controls never overlap. There is currently no settings gear or other header control on this screen.
 2. **Automatic Commit & Persistence:**
-   - Opening Screen 5 commits and persists the finished session immediately (ledger, session history, workout rotation, and progression) so force-closing the app never loses it.
-   - Opening Screen 5 is idempotent: re-opening/re-mounting re-persists without double-counting sessions or advancing the workout rotation twice.
+   - Opening Screen 5 commits and persists the finished session immediately (ledger, session history, workout rotation, progression, and the selected `affirmationIndex`) so force-closing the app never loses it.
+   - Opening Screen 5 is idempotent: re-opening/re-mounting re-persists without double-counting sessions, advancing the workout rotation twice, or swapping the committed affirmation quote.
    - Effort and quick note auto-save on selection/change and again before closing.
 3. **Multi-Sensory Payoff Trigger:**
    - Haptic: Dual resonant "vault lock" tactile pattern (respecting the saved mute/haptics preference).
@@ -455,6 +469,6 @@
   - Persist all logged sets to session history and the lifetime bank.
   - Advance the scheduled workout rotation (e.g., `Workout A` → `Workout B`).
   - Leave working weights unchanged for lifts whose work sets were not completed; do not count warm-ups or unattempted work sets toward the 3-session stall/deload counter.
-   - Show the normal rotating affirmation in the Screen 5 affirmation banner unless a logged *work* set fell short.
+   - Show the committed rotating affirmation (selected on commit, avoiding the previous banked session's quote, and persisted as `affirmationIndex`) in the Screen 5 affirmation banner unless a logged *work* set fell short; warm-up-only exits use the rotating pool.
   - Keep effort (`Easy | Solid | Grind`) unselected (`null`) by default.
 * **Single Commit:** Persist the banked session and advance the workout rotation exactly once per completed session—opening Screen 5 commits and re-persists idempotently, and the `Done` CTA never double-advances or double-counts.

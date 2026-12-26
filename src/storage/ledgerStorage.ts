@@ -6,6 +6,7 @@ import {
   LifetimeBankLedger,
   MAX_SESSION_HISTORY,
 } from '../ledger/ledgerMath';
+import { normalizeAffirmationIndex } from '../ledger/dopamineSnacks';
 import {
   BatteryLevel,
   CompletedSetRecord,
@@ -91,6 +92,8 @@ function sanitizeSession(value: unknown): BankedSessionLog | null {
         .filter((set): set is CompletedSetRecord => set !== null)
     : [];
 
+  const affirmationIndex = normalizeAffirmationIndex(value.affirmationIndex);
+
   return {
     id: typeof value.id === 'string' ? value.id : 'session',
     programId: oneOf(value.programId, PROGRAM_IDS, 'stronglifts-5x5'),
@@ -100,6 +103,7 @@ function sanitizeSession(value: unknown): BankedSessionLog | null {
     addedKg: Math.max(0, finiteNumber(value.addedKg)),
     effort: sanitizeEffort(value.effort),
     note: typeof value.note === 'string' ? value.note : '',
+    ...(affirmationIndex !== null ? { affirmationIndex } : {}),
     safeBonus: value.safeBonus === true,
     nextUpWorkoutId: oneOf(value.nextUpWorkoutId, WORKOUT_IDS, 'B'),
     nextUpLabel: typeof value.nextUpLabel === 'string' ? value.nextUpLabel : '',
