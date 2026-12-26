@@ -28,6 +28,8 @@ npm run android
 
 The `android` script runs `expo run:android`, which applies the local widget config plugin and installs a development build on the connected emulator/device. After installation, long-press the home screen → Widgets → Tiny Lifts to add the widget.
 
+Native CMake staging output is written to the gitignored `.cxx/` folder at the repository root (configured by `plugins/withAndroidCmakeObjectPath.js`) so long native object paths stay within Windows' path-length limit. After changing native config plugins, regenerate the Android project with `npx expo prebuild --platform android --no-install --clean`.
+
 ## Android releases
 
 Release builds run through [`.github/workflows/android-release.yml`](.github/workflows/android-release.yml) using Expo Prebuild and produce both a signed `.apk` (for sideloading) and a signed `.aab` (for Google Play), plus a `SHA256SUMS.txt` checksum file. Tag builds publish a GitHub Release; manual builds upload workflow artifacts and can optionally publish a GitHub Pre-release.
