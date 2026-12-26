@@ -66,7 +66,7 @@
 ### E. Pre-Work Set Breather & Exercise Transition Rest Card
 * **Timing:** Runs once between the **final warm-up set** and **`Work set 1`** of each lift whenever the lift has at least 1 warm-up set (skip if the effective working weight equals the configured bar weight and no warm-up sets apply, including below-bar weights clamped to the bar). Intermediate warm-up sets (`1` through `N − 1`) skip the rest screen entirely and advance straight to the next warm-up set on Screen 2.
   - This optional 60-second intra-lift breather is gated by the Pre-work Set Breather preference. The separate Exercise-to-Exercise Transition Rest Card below always appears after Station Shift and uses the normal work-set rest duration.
-* **Mechanism:** A short 60-second mental transition pause (45–60s range) before the first working set, styled in Screen 3's calm neutral card family (no amber/yellow theme) with a neutral top context pill, the global sound/cue toggle, a zero-padded `MM:SS` countdown in `Primary Ink`, and a quiet linear shrinking progress bar beneath the clock.
+* **Mechanism:** A short 60-second mental transition pause (45–60s range) before the first working set, styled in Screen 3's calm neutral card family (no amber/yellow theme) with a left-aligned neutral top context pill (no inline audio/mute toggle), a zero-padded `MM:SS` countdown in `Primary Ink`, and a quiet linear shrinking progress bar beneath the clock.
 * **Copy:** Present-tense instruction: *"Load up now, then catch your breath."* Quiet target context line: `Work set 1 • {reps} reps × {workingWeight} kg` (e.g., `Work set 1 • 5 reps × 70 kg`). Omit the internal `Delta preview` label and `Next change:` prefix.
 * **Live Delta Graphic:** Embed the shared §8 barbell sleeve SVG showing the transition from the final warm-up stack to `Work set 1`'s stack, solved against the active bar weight and plate inventory—slide-in animation (`320ms`, `cubic-bezier(0.16, 1, 0.3, 1)`, respecting reduced motion), prominent vector arrow (`←` or `→`), true Unicode minus (`−`), emerald new-plate span bracket, and the borderless `PlateChangeStrip` rows (Remove strip above Add strip on swaps, `Clear bar` + Add for 4+ plate strip-downs, or quiet `No plate change`). Suppress the quiet helper line beneath the strips on the breather because the target context line and live delta already communicate it; Screen 2 retains the helper-line inclusion/exclusion rules. For a default 70 kg Squat, the warm-up ramp is `30 × 5, 40 × 5, 50 × 3, 60 × 2` and the final warm-up stack is `[5, 5, 5, 5]` in Commercial default inventory; Work set 1 rebuilds a clean 70 kg stack (`[25]`): `clearBar` applies (no unchanged plates, 4 plates per side), so show the quiet `Clear bar` strip above `Each side` / the Add strip (`25`) and keep the emerald `←` arrow and span bracket, with no helper line.
 * **Invariant:** Warm-up sets are always strictly lighter than working sets, so the transition from the final warm-up to `Work set 1` always involves a weight increase.
@@ -94,7 +94,7 @@
   - *"Bar check: Are collars locked?"*
   - *"Focus: Where are your eyes looking on rep 1?"*
 * **Controls:**
-  - **Global sound/cue toggle:** Cycles `Sound + haptics` → `Haptics only` → `Silent` → `Sound + haptics` and syncs both ways with the persisted Settings `Feedback` setting (`Sound & haptics` | `Tactile only`). `Tactile only` / `Haptics only` mute audio cues while keeping haptics enabled; the legacy `Silent` state remains reachable through the cycle (Settings stays on `Tactile only`). Omitted on Screen 5.
+  - **No inline audio/mute toggle:** Audio/feedback preferences are managed solely in Settings (Screen A `Feedback`: `Sound & haptics` | `Tactile only`). The top row holds only the borderless status pill flush-left, with no inline sound/cue toggle.
   - **Rest adjustment (`+30s`):** Adds 30 seconds to the active rest countdown, up to a soft ceiling of `7:00` *(adjust to `5:00` if you prefer tighter sessions)*. At the ceiling, `+30s` disables quietly with no warning, toast, or guilt copy. Do **not** include a `−30s` decrement button.
   - **Skip action (`Skip rest`):** Immediately ends the rest interval and transitions straight to Screen 2 (Active set).
   - **Single-cue edge cases:** Tapping `Skip rest` before `0:30` cancels and suppresses any pending T-minus 30s audio or haptic cue so nothing triggers while un-racking. If `+30s` is tapped after the `0:30` cue has already fired, the cue does **not** repeat for small bumps; it only re-arms if remaining time is pushed strictly past `1:00`.
@@ -167,7 +167,7 @@
 * **Persistence & Defaults:** Settings persist locally on the device (AsyncStorage), hydrate before the app renders, and normalize corrupt or older payloads to valid defaults. Defaults are ready to lift immediately—no setup wall or onboarding gate—and Root Settings displays the quiet caption `Progress is saved on this device.`
 * **Schema & Defaults:**
   - `theme`: `light | dark | system`; default `system`. Applies immediately and persists; `system` follows the device color scheme (dark fallback).
-  - `feedback`: `sound_and_haptics | tactile_only`; default `sound_and_haptics`. `Tactile only` mutes audio cues while keeping haptics enabled; syncs both ways with the existing sound/mute toggle and cue cycle; persists immediately.
+  - `feedback`: `sound_and_haptics | tactile_only`; default `sound_and_haptics`. `Tactile only` mutes audio cues while keeping haptics enabled; persists immediately and is the sole audio/feedback control (no inline sound/mute toggle or cue cycle exists outside Settings).
   - `equipment.environment`: `commercial | home`; default `commercial`. Commercial and Home rack inventories persist independently, so switching preserves the other mode.
   - `equipment.barWeightKg`: Active bar weight used everywhere; default `20`. Derived from the selected preset or the last valid custom value.
   - `equipment.barWeightPreset`: `20 | 15 | 10 | custom`; default `20`.
@@ -175,8 +175,8 @@
   - `equipment.commercialPlates`: Default `[25, 20, 15, 10, 5, 2.5, 1.25]` (`0.5` off; unlimited pairs for each active size; an empty list means bar-only).
   - `equipment.homePlatePairs`: Default `{25: 0, 20: 1, 15: 0, 10: 1, 5: 1, 2.5: 1, 1.25: 1, 0.5: 0}` → `97.5 kg` max with a `20 kg` bar; `maxLoadKg = barWeightKg + Σ(size × 2 × pairs[size])`; each size accepts integer pairs `0–20`.
   - Gentle reminder flags: `heading-home`, `sneakers-on`, and `reengagement`; all default off and persist separately in `tiny-lifts/notification-preferences/v1`. Their controls live in Root Settings; preference, permission, and notification scheduling logic is unchanged.
-* **Settings Entry & Screens:** The Launch header gear (`Open settings`) opens Root Settings; the entry is shown on Launch only. Root Settings contains four sections in fixed order: three cards (Appearance, Feedback, Equipment & plates summary row) followed by the Gentle reminders section (section heading and subtitle above one inline three-row toggle card), plus the centered local-save caption. Equipment & plates contains three cards (Environment, Bar weight, Available plates); Cards 1 and 2 keep identical vertical starting positions when switching environments, and shorter viewports scroll vertically.
-* **Theme & Feedback Behavior:** Theme selection applies immediately across canvas, cards, text, controls, and status bar and persists. Feedback selection writes the persisted setting, active cue mode (`sound-and-haptics` / `haptics-only`), and legacy audio-mute state together; choosing either option unmutes, and the speaker/mute toggle switches between `Sound & haptics` and `Tactile only` both ways. The active-screen 3-state cue cycle (`Sound + haptics` → `Haptics only` → `Silent` → `Sound + haptics`) still works: entering `Haptics only` selects `Tactile only` in Settings, while entering `Silent` keeps `Tactile only` selected and audio muted so the legacy silent state remains reachable through the cycle without adding a third Settings option.
+* **Settings Entry & Screens:** The Launch header gear (`Open settings`) sits flush-right in the Launch header top row (no inline audio/mute toggle beside it) and opens Root Settings; the entry is shown on Launch only. Root Settings contains four sections in fixed order: three cards (Appearance, Feedback, Equipment & plates summary row) followed by the Gentle reminders section (section heading and subtitle above one inline three-row toggle card), plus the centered local-save caption. Equipment & plates contains three cards (Environment, Bar weight, Available plates); Cards 1 and 2 keep identical vertical starting positions when switching environments, and shorter viewports scroll vertically.
+* **Theme & Feedback Behavior:** Theme selection applies immediately across canvas, cards, text, controls, and status bar and persists. Feedback is the sole audio/feedback control: choosing `Tactile only` writes the persisted setting, active cue mode (`haptics-only`), and legacy audio-mute state together while keeping haptics enabled; choosing `Sound & haptics` restores `sound-and-haptics` and unmutes. All inline audio/mute toggles (Launch header beside Settings, Active Set, Pre-work Set Breather / Exercise Transition Rest Card, Rest Timer, and Station shift) are removed; Screen 5 has no header audio toggle either. The legacy `off` (silent) cue mode remains supported internally for backward compatibility but is not exposed as an inline UI control.
 * **Equipment Behavior:** All equipment changes persist and apply live to warm-ups, solvers, delta previews, labels, station shift, Screen 5 next-up, and the widget. Commercial gym defaults include every standard size except `0.5 kg`; each size can be toggled freely, including enabling `0.5 kg` or unticking every size for bar-only lifting. Home rack defaults allow one pair each of `20`, `10`, `5`, `2.5`, and `1.25 kg` (`97.5 kg` max with a `20 kg` bar); each size supports `0–20` pairs and updates max load live. Custom bar weight keeps the last valid value for calculations while input is invalid and shows the quiet note `Enter 0.5–50 kg` on invalid blur; the draft stays as typed (no snapping), and re-selecting `Custom` restores the last valid value. No setup is required before the first lift.
 * **Gentle Reminders Behavior:** Gentle reminders render only in Root Settings—never on Launch. The section heading is `Gentle reminders` (no `(optional)` suffix and no summary count) with subtitle `Tied to your routine. Zero pressure, no counts.` above one non-collapsible card with three rows: `Heading home?` / `A quiet question on the way home.`, `Sneakers on?` / `A gentle nudge before the day starts.`, and `Gentle check-in` / `A friendly hello after a few days off. No catch-up needed.` Each row has a pill toggle switch; there are no checkmarks, mint row fills, emerald row borders, chevrons, accordion rows, or nested borders. Toggling calls the existing notification preference store actions, requests permission when enabling, schedules or cancels notifications, and persists immediately; timing and permission behavior stay unchanged (no new time pickers).
 
@@ -195,7 +195,7 @@
    - Program context: `StrongLifts 5x5 • Workout A`
    - App branding: `Tiny Lifts`
    - Subtitle: *"Welcome back. Zero pressure today."*
-   - Settings entry: `48×48` gear button (`Open settings`) in the top row beside the global sound toggle; opens Root Settings. Shown on Launch only—never on Active Set, Breather, Rest, Station shift, or Screen 5.
+   - Settings entry: `48×48` gear button (`Open settings`) flush-right in the top row (the only top-right control; no inline audio/mute toggle sits beside it); opens Root Settings. Shown on Launch only—never on Active Set, Breather, Rest, Station shift, or Screen 5.
    - No homepage carryover card: do not render a `Last session banked` card, text line, banner, or placeholder between the greeting and Quick prep. The automatic Shame-Free Re-entry Card (§2.K) is the only conditional slot here: when active it renders directly below the greeting and directly above `Quick prep (optional) · 0/4`; when hidden it renders nothing with zero gap. Persisted session history, last-session effort/note, and `bankedAt` timestamps remain stored for Screen 5 and re-entry tier evaluation.
 2. **The 2-Minute Runway (Optional Prep):**
    - Optional and collapsed by default directly beneath the greeting (or directly beneath the active re-entry card slot; never below a carryover card or placeholder); never placed above the app title and never gates the first lift.
@@ -229,7 +229,7 @@
 
 ### Screen 2: Active Set (Work Set 1 Example)
 1. **Top Header:**
-   - `StrongLifts 5×5 • Workout A`
+   - `StrongLifts 5×5 • Workout A`, flush-left in the top row with no inline audio/mute toggle (audio preferences live solely in Settings).
    - Borderless active status pill (`Warm-up • Set 1 of 4` or `Work set • Set 1 of 5`) above the exercise heading (`Squat`); never prefix the pill with the lift name. Warm-up counters are per lift (`Warm-up • Set 1 of 4` resets for Lift 2 and Lift 3), and warm-up cards on every lift stay identical to Lift 1: neutral pill, `Smooth, controlled reps`, and no `Adjust` control (reserved for work sets). On work-set cards only, place the quiet borderless ghost `Adjust` trigger (pencil icon + `Adjust`, `13px` medium secondary ink, `>= 44px` target, `accessibilityLabel="Adjust working weight"`) flush right on the same row as the bold exercise heading; tapping opens `WeightAdjustSheet` single-lift mode (§2.M).
 2. **Primary Target:**
    - Giant display: `5 reps × 70 kg`
@@ -284,6 +284,7 @@
 7. **Rest Controls:**
    - `+30s` (adds 30 seconds up to the `7:00` soft ceiling; disables quietly at max; no `−30s` button).
    - `Skip rest` (cancels any pending T-minus 30s cue and returns immediately to Screen 2).
+   - No inline audio/mute toggle: the top row holds only the borderless status pill flush-left; audio/feedback preferences live solely in Settings (Screen A).
    - Layout and visual treatment are governed by the style guide.
 8. **Missed-Rep Feedback (Transient):**
    - Display **only** during rest immediately following a missed *work* set when at least one more work set remains.
@@ -294,7 +295,7 @@
 ### Screen 4: Station Shift & Transition
 1. **Context:** Moving between exercises (e.g., Squat → Bench press).
 2. **Header:**
-   - Context pill: `Station shift • Squat → Bench press`
+   - Context pill: `Station shift • Squat → Bench press`, flush-left in its top row with no inline audio/mute toggle.
    - Title: `Moving from Squat to Bench press`
 3. **Environment Segment Selector:** `[ Same rack ]` | `[ Separate station ]` (sticky single-select, Option A with no checkmark).
 4. **Contextual Action Plan (Following §2.G exercise-specific rules):**
@@ -319,7 +320,7 @@
    - Directly below the title: soft green affirmation banner with a checkmark prefix and one rotating anti-shame affirmation (visual treatment in the style guide). Display **one** message only—never stack a separate missed-rep banner.
      - **Default (all work sets hit 5 reps, or warm-up-only session):** Display one short rotating affirmation per session (e.g., *"Inertia: defeated. You got under the bar today. Future you says thanks."* or *"Even the smallest deposit earns interest. Banked. Go rest."*).
      - **Missed work set:** Derive from the session's recorded *work-set* outcomes (never warm-ups, and never leftover banner state from Screen 3). Replace the rotating affirmation with end-of-session copy omitting `"Rest up"` (e.g., `Gravity won a rep today — {logged} of 5 logged. Same weight next time; bank it and recover.`, using the most recent missed work set if more than one fell short).
-   - No speaker/mute toggle in this header (there is no active timer or cue on Screen 5); keep the top row to the status pill so header controls never overlap. There is currently no settings gear or other header control on this screen.
+   - No audio/mute toggle in this header—all inline audio/mute toggles are removed app-wide and audio preferences live solely in Settings; keep the top row to the status pill alone so header controls never overlap. There is currently no settings gear or other header control on this screen.
 2. **Automatic Commit & Persistence:**
    - Opening Screen 5 commits and persists the finished session immediately (ledger, session history, workout rotation, and progression) so force-closing the app never loses it.
    - Opening Screen 5 is idempotent: re-opening/re-mounting re-persists without double-counting sessions or advancing the workout rotation twice.
@@ -365,7 +366,7 @@
 1. **Entry & Navigation:** Opened from the Launch header gear button (`Open settings`); Launch-only entry. Left back chevron (`Go back`) returns to Launch. Headline: `Settings`.
 2. **Sections (four in fixed order; card tokens in style guide §5.13 and §5.16):**
    - **Appearance:** segmented `Light | Dark | System`; default `System`. Applies the selected theme immediately across the app and persists; Option A selected styling, no checkmarks.
-   - **Feedback:** segmented `Sound & haptics | Tactile only`; default `Sound & haptics`. `Tactile only` mutes audio cues while keeping haptics enabled; syncs both ways with the sound/mute toggle and 3-state cue cycle; persists immediately; Option A selected styling, no checkmarks.
+   - **Feedback:** segmented `Sound & haptics | Tactile only`; default `Sound & haptics`. `Tactile only` mutes audio cues while keeping haptics enabled; persists immediately; the sole audio/feedback control app-wide (no inline sound/mute toggles or cue cycle outside Settings); Option A selected styling, no checkmarks.
    - **Equipment & plates:** tappable navigation row with a right chevron and live muted one-line summary; opens Screen B. Exact summary formats (`fmtKg` strips trailing `.0`):
      - `Commercial gym · {fmtKg(barWeightKg)} kg bar · down to {smallestActive} kg` — default `Commercial gym · 20 kg bar · down to 1.25 kg`; enabling `0.5 kg` updates it to `down to 0.5 kg`.
      - `Commercial gym · {fmtKg(barWeightKg)} kg bar · bar only` — when no commercial plate sizes are active.
@@ -446,7 +447,7 @@
 * "Safe Bonus" allows only 1 designated 3-minute assistance movement, preventing a 90-minute exhaustion crash.
 
 ### D. Audio & Haptic Disruption
-* Provide a direct global sound/cue toggle on Launch and active screens (Screen 5 has no active timer, so it omits the toggle). It cycles `Sound + haptics` → `Haptics only` → `Silent` → `Sound + haptics` and syncs both ways with the persisted Settings `Feedback` setting (`Sound & haptics | Tactile only`; `Tactile only` mutes audio while keeping haptics enabled). Theme and feedback persist locally on the device and apply immediately.
+* Audio/feedback preferences live solely in Settings (`Feedback`: `Sound & haptics | Tactile only`; `Tactile only` mutes audio while keeping haptics enabled). All inline audio/mute toggles are removed from Launch (beside Settings), Active Set, Pre-work Set Breather / Exercise Transition Rest Card, Rest Timer, Station shift, and Screen 5; there is no inline 3-state cue cycle. Theme and feedback persist locally on the device and apply immediately.
 * Audio cues must not disrupt background music or headphone playback.
 
 ### E. Early Exit & Workout Rotation

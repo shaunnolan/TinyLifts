@@ -342,10 +342,6 @@ export function formatRunwayPillLabel(
     : `Quick prep (optional) · ${completed}/${total}`;
 }
 
-export function formatMuteToggleLabel(feedbackMuted: boolean): string {
-  return feedbackMuted ? 'Turn sound on' : 'Mute sound';
-}
-
 export function formatLogRepsAccessibilityLabel(reps: number): string {
   return `Log ${reps} ${reps === 1 ? 'rep' : 'reps'}`;
 }

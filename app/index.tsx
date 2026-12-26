@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AdjustWeightTrigger } from '../src/components/AdjustWeightTrigger';
 import { BarbellSleeve } from '../src/components/BarbellSleeve';
 import { BatterySelector } from '../src/components/BatterySelector';
-import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
 import { PlateChangeStrip } from '../src/components/PlateChangeStrip';
@@ -278,11 +277,10 @@ function ActiveSetScreen() {
           </View>
         }
       >
-        <View style={styles.topRow}>
+        <View testID="active-set-top-row" style={styles.statusRow}>
           <StatusPill
             label={formatProgramWorkoutPill(plan.programName, workoutId)}
           />
-          <CueModeToggle />
         </View>
 
         {emptyBarPrimerCue ? (
@@ -446,14 +444,11 @@ export default function EmptyBarSmokeScreen() {
   return (
     <ScreenContainer testID="launch-screen">
       <View style={styles.header}>
-        <View style={styles.topRow}>
+        <View testID="launch-header-top-row" style={styles.topRow}>
           <StatusPill
             label={formatProgramWorkoutPill(plan.programName, workoutId)}
           />
-          <View style={styles.topRowActions}>
-            <SettingsEntryButton />
-            <CueModeToggle />
-          </View>
+          <SettingsEntryButton />
         </View>
         <AppText variant="h1">{ACTIVE_SET_COPY.appName}</AppText>
         <AppText variant="body-md" color="secondary">
@@ -510,9 +505,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  topRowActions: {
+  statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-start',
     gap: 8,
   },
   headingRow: {

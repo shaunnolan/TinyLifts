@@ -41,7 +41,6 @@ import { usePreferencesStore } from '../store/preferencesStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { fontFamilies, radii, spacing } from '../theme/tokens';
 import { AppText, ScreenContainer, StatusPill, SurfaceCard } from './ui';
-import { CueModeToggle } from './CueModeToggle';
 import { RestControls } from './RestControls';
 
 const TICK_INTERVAL_MS = 250;
@@ -178,11 +177,10 @@ export function RestTimerScreen() {
 
   return (
     <ScreenContainer testID="rest-timer-screen">
-      <View style={styles.topRow}>
+      <View testID="rest-top-row" style={styles.topRow}>
         <StatusPill
           label={formatRestStatusLabel(upcomingSet.liftName)}
         />
-        <CueModeToggle />
       </View>
 
       {showMissedRepNotice && lastSetFeedback ? (
@@ -323,7 +321,7 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     gap: 8,
   },
   timerCard: {

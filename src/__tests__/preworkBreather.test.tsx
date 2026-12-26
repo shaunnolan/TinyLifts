@@ -32,6 +32,7 @@ import {
 import {
   BREATHER_COPY,
   BREATHER_SKIP_LABEL,
+  CUE_MODE_META,
   DELTA_PREVIEW_CAPTION,
   REST_EXTEND_LABEL,
   REST_SKIP_LABEL,
@@ -65,9 +66,17 @@ const initialMetrics = {
 const baseTime = Date.parse('2026-01-01T00:00:00.000Z');
 const createAudioPlayerMock = ExpoAudio.createAudioPlayer as jest.Mock;
 
-async function renderScreen(theme: 'light' | 'dark' = 'light') {
+async function renderScreen(
+  theme: 'light' | 'dark' = 'light',
+  width = 390
+) {
   return render(
-    <SafeAreaProvider initialMetrics={initialMetrics}>
+    <SafeAreaProvider
+      initialMetrics={{
+        ...initialMetrics,
+        frame: { ...initialMetrics.frame, width },
+      }}
+    >
       <ThemeProvider initialPreference={theme}>
         <EmptyBarSmokeScreen />
       </ThemeProvider>
@@ -238,7 +247,7 @@ describe('Pre-work set breather', () => {
 
       const palette = theme === 'light' ? lightPalette : darkPalette;
       const screen = await renderScreen(theme);
-      const { getByTestId, getByText } = screen;
+      const { getByTestId, getByText, queryByTestId } = screen;
 
       const cardStyle = flattenedStyle(getByTestId('breather-card'));
       expect(cardStyle.backgroundColor).toBe(palette.card);
@@ -287,8 +296,51 @@ describe('Pre-work set breather', () => {
       );
       expect(pillStyle.borderWidth).toBe(0);
       expect(getByText(formatBreatherStatusLabel('Squat'))).toBeTruthy();
-      expect(getByTestId('cue-mode-toggle')).toBeTruthy();
+      const topRow = getByTestId('breather-top-row');
+      expect(flattenedStyle(topRow)).toMatchObject({
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+      });
+      expect(topRow.children).toHaveLength(1);
+      expect(queryByTestId('cue-mode-toggle')).toBeNull();
+      expect(queryByTestId('feedback-mute-toggle')).toBeNull();
 
+      screen.unmount();
+    }
+  );
+
+  it.each([
+    ['light', 360],
+    ['light', 390],
+    ['dark', 360],
+    ['dark', 390],
+  ] as const)(
+    'keeps the breather status pill flush-left with no inline audio/mute toggle in %s at %spx',
+    async (theme, width) => {
+      jest.useFakeTimers();
+      jest.setSystemTime(baseTime);
+      resetStore({
+        phase: 'breather',
+        completedSets: completedLowSquatWarmups(),
+        loadedPlatesPerSideKg: [5, 5, 5, 5],
+        breatherEndsAt: baseTime + BREATHER_DURATION_MS,
+      });
+
+      const screen = await renderScreen(theme, width);
+      const row = screen.getByTestId('breather-top-row');
+      expect(flattenedStyle(row)).toMatchObject({
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+      });
+      expect(row.children).toHaveLength(1);
+      expect(within(row).getByTestId('breather-context-pill')).toBeTruthy();
+      expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+      expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
+      for (const meta of Object.values(CUE_MODE_META)) {
+        expect(screen.queryByLabelText(meta.accessibilityLabel)).toBeNull();
+      }
       screen.unmount();
     }
   );
