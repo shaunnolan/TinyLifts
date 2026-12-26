@@ -5,7 +5,7 @@ Tiny Lifts is an ADHD-friendly strength-training app built with Expo + React Nat
 
 ## Project status
 
-Implemented flows include Launch & energy triage (2-Minute Runway, battery selector, Empty Bar Contract with first-set preview, and the automatic tiered Shame-Free Re-entry Card with its multi-lift weight sheet), the active set with universal scaled warm-up ramps on every lift, LIFO plate loading (including the quiet `Clear bar` collapse), and work-set `Adjust` single-lift sheet, the Pre-Work Set Breather and Exercise Transition Rest Card, Rest Timer, Station Shift, Session Complete & Lifetime Vault, Settings (including the inline Gentle reminders toggle card) and Equipment & plates, the Android home-screen widget, and local notification scheduling.
+Implemented flows include Launch & energy triage (2-Minute Runway, battery selector, Empty Bar Contract with first-set preview, and the automatic tiered Shame-Free Re-entry Card with its multi-lift weight sheet), the active set with universal scaled warm-up ramps on every lift, LIFO plate loading (including the quiet `Clear bar` collapse), and work-set `Adjust` single-lift sheet, the always-on Pre-Work Set Breather and Exercise Transition Rest Card, Rest Timer, Station Shift, Session Complete & Lifetime Vault, Settings (including the inline Gentle reminders toggle card and feature-flagged Reset local data action) and Equipment & plates, the Android home-screen widget, and local notification scheduling.
 
 The documents below are the product/design specification. Check the code, tests, and GitHub Issues/PRs for the latest implementation state and open decisions.
 
@@ -70,3 +70,7 @@ npx jest --runInBand src/__tests__/<affected>.test.tsx
 ```
 
 Run the full Jest suite once at handoff for broad changes; skip Jest for docs-only changes. See [`docs/copy_and_testing_guide.md`](docs/copy_and_testing_guide.md) for copy and test policy, and [`AGENTS.md`](AGENTS.md)/[`docs/project_context.md`](docs/project_context.md) for worktree setup and the code map.
+
+### Feature flags
+
+`Reset local data` in Root Settings is gated by `EXPO_PUBLIC_ENABLE_RESET_LOCAL_DATA` (`'true'`/`'1'` enable, `'false'`/`'0'` disable; unset/empty/invalid defaults to enabled for the current testing phase). Set the env var to `false` in production builds or flip `RESET_LOCAL_DATA_DEFAULT_ENABLED` in `src/config/featureFlags.ts` to disable it by default; the getter marks the seam for a future runtime/dynamic override.

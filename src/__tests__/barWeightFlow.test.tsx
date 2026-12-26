@@ -651,8 +651,7 @@ describe('Bar weight and plate profile flow', () => {
     expect(sleeve.queryByTestId('sleeve-note')).toBeNull();
   });
 
-  it('renders the settings entry only on Launch, never on Active or Rest', async () => {
-    usePreferencesStore.setState({ preworkBreatherEnabled: false });
+  it('renders the settings entry only on Launch, never on Active, Breather, or Rest', async () => {
     resetStore({ battery: 'low' });
     const equipmentConfig = applyEquipment();
     const state = useSessionStore.getState();
@@ -682,6 +681,21 @@ describe('Bar weight and plate profile flow', () => {
     for (let index = 0; index < warmupCount; index += 1) {
       await fireEvent.press(screen.getByTestId('done-reps-button'));
     }
+    expect(useSessionStore.getState().phase).toBe('breather');
+    expect(screen.getByTestId('breather-screen')).toBeTruthy();
+    expect(
+      screen.queryByLabelText(SETTINGS_OPEN_ACCESSIBILITY_LABEL)
+    ).toBeNull();
+    expect(screen.queryByTestId('settings-entry-button')).toBeNull();
+    expect(screen.getByTestId('cue-mode-toggle')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('breather-skip-button'));
+    expect(screen.getByTestId('active-set-screen')).toBeTruthy();
+    expect(
+      screen.queryByLabelText(SETTINGS_OPEN_ACCESSIBILITY_LABEL)
+    ).toBeNull();
+    expect(screen.getByTestId('cue-mode-toggle')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('done-reps-button'));
     expect(useSessionStore.getState().phase).toBe('rest');
     expect(screen.getByTestId('rest-timer-screen')).toBeTruthy();
     expect(

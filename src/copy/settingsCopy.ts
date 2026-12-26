@@ -18,6 +18,27 @@ export const APPEARANCE_TITLE = 'Appearance';
 export const FEEDBACK_TITLE = 'Feedback';
 export const EQUIPMENT_ROW_TITLE = 'Equipment & plates';
 export const SAVED_LOCALLY_CAPTION = 'Progress is saved on this device.';
+export const RESET_LOCAL_DATA_ROW_LABEL = 'Reset local data';
+export const RESET_LOCAL_DATA_TITLE = 'Reset local data?';
+export const RESET_LOCAL_DATA_BODY =
+  "Clears saved workouts, weights, equipment, and settings on this device. This can't be undone.";
+export const RESET_LOCAL_DATA_CANCEL_LABEL = 'Cancel';
+export const RESET_LOCAL_DATA_CONFIRM_LABEL = 'Reset data';
+export const RESET_LOCAL_DATA_ROW_ACCESSIBILITY_LABEL =
+  RESET_LOCAL_DATA_ROW_LABEL;
+export const RESET_LOCAL_DATA_CLOSE_ACCESSIBILITY_LABEL = 'Close';
+export const RESET_LOCAL_DATA_CLOSE_GLYPH = '×';
+
+export const RESET_LOCAL_DATA_COPY = {
+  rowLabel: RESET_LOCAL_DATA_ROW_LABEL,
+  rowAccessibilityLabel: RESET_LOCAL_DATA_ROW_ACCESSIBILITY_LABEL,
+  title: RESET_LOCAL_DATA_TITLE,
+  body: RESET_LOCAL_DATA_BODY,
+  cancel: RESET_LOCAL_DATA_CANCEL_LABEL,
+  confirm: RESET_LOCAL_DATA_CONFIRM_LABEL,
+  closeAccessibilityLabel: RESET_LOCAL_DATA_CLOSE_ACCESSIBILITY_LABEL,
+  closeGlyph: RESET_LOCAL_DATA_CLOSE_GLYPH,
+} as const;
 export const EQUIPMENT_ENVIRONMENT_TITLE = 'Environment';
 export const BAR_WEIGHT_TITLE = 'Bar weight';
 export const WEIGHT_UNIT_LABEL = 'kg';
@@ -106,6 +127,7 @@ export const SETTINGS_COPY = {
   feedbackTitle: FEEDBACK_TITLE,
   equipmentRowTitle: EQUIPMENT_ROW_TITLE,
   savedLocallyCaption: SAVED_LOCALLY_CAPTION,
+  resetLocalData: RESET_LOCAL_DATA_COPY,
   environmentTitle: EQUIPMENT_ENVIRONMENT_TITLE,
   barWeightTitle: BAR_WEIGHT_TITLE,
   customWeightLabel: CUSTOM_WEIGHT_LABEL,
