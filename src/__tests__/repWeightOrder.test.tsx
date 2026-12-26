@@ -59,6 +59,7 @@ describe('Rep × weight ordering', () => {
   });
 
   it('uses reps × weight on the launch card and active set display', async () => {
+    resetStore({ liftWeights: { squat: 70 } });
     const screen = await renderScreen();
 
     expect(screen.getByText(formatRepsWeight(5, 30))).toBeTruthy();

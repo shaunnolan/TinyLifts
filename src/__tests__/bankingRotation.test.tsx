@@ -58,6 +58,8 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     battery: 'full',
     targetWeightKg: 20,
     liftWeights: {},
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     lifetimeBankKg: 0,
     completedSets: [],
@@ -117,9 +119,9 @@ describe('Bank today routing and workout rotation', () => {
     expect(
       screen.getByText(
         formatActiveSetPill(LIFT_NAMES.squat, {
-          role: 'warmup',
+          role: 'work',
           ordinal: 1,
-          totalInRole: 4,
+          totalInRole: 5,
         })
       )
     ).toBeTruthy();
@@ -138,9 +140,16 @@ describe('Bank today routing and workout rotation', () => {
   });
 
   it('banks a Low Battery warm-up-only session into Screen 5, advances Workout A to B once, and persists effort/note without duplicating', async () => {
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     const screen = await renderScreen();
-    const expectedNextUpLabel = buildNextUp('stronglifts-5x5', 'A').label;
+    const expectedNextUpLabel = buildNextUp(
+      'stronglifts-5x5',
+      'A',
+      undefined,
+      undefined,
+      20,
+      { liftWeights: { squat: 70 } }
+    ).label;
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
     await fireEvent.press(screen.getByTestId('done-reps-button'));
@@ -202,7 +211,7 @@ describe('Bank today routing and workout rotation', () => {
     expect(banked.sessionsBanked).toBe(1);
     expect(banked.lifetimeBankKg).toBe(150);
     expect(banked.sessionHistory).toHaveLength(1);
-    expect(banked.liftWeights).toEqual({});
+    expect(banked.liftWeights).toEqual({ squat: 70 });
     expect(banked.pendingDeloads).toEqual([]);
     expect(banked.lastSetFeedback).toBeNull();
     expect(banked.lastSession).toMatchObject({
@@ -269,7 +278,7 @@ describe('Bank today routing and workout rotation', () => {
   });
 
   it('cycles workout rotation across warm-up-only sessions without touching weights or stall counts', () => {
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
 
     for (let session = 1; session <= 3; session += 1) {
       useSessionStore.getState().startEmptyBar();
@@ -279,7 +288,7 @@ describe('Bank today routing and workout rotation', () => {
       const state = useSessionStore.getState();
       expect(state.phase).toBe('banked');
       expect(state.sessionHistory).toHaveLength(session);
-      expect(state.liftWeights).toEqual({});
+      expect(state.liftWeights).toEqual({ squat: 70 });
       expect(state.pendingDeloads).toEqual([]);
       expect(state.workoutId).toBe(session % 2 === 1 ? 'B' : 'A');
       useSessionStore.getState().resetToLaunch();
@@ -289,16 +298,11 @@ describe('Bank today routing and workout rotation', () => {
     }
   });
 
-  it('advances rotation once when the final scheduled set auto-banks', async () => {
+  it('advances rotation once when finishing the reduced-session batteryChoice', async () => {
     resetStore({ battery: 'low' });
     const screen = await renderScreen();
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
-    for (let ordinal = 1; ordinal <= 4; ordinal += 1) {
-      await fireEvent.press(screen.getByTestId('done-reps-button'));
-    }
-    expect(screen.getByTestId('breather-screen')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('breather-skip-button'));
     expect(
       screen.getByText(
         formatActiveSetPill(LIFT_NAMES.squat, {
@@ -309,6 +313,12 @@ describe('Bank today routing and workout rotation', () => {
       )
     ).toBeTruthy();
     await fireEvent.press(screen.getByTestId('done-reps-button'));
+
+    // Low battery never auto-banks: explicit finish from the choice screen.
+    expect(screen.getByTestId('battery-choice-screen')).toBeTruthy();
+    expect(useSessionStore.getState().sessionsBanked).toBe(0);
+    expect(useSessionStore.getState().workoutId).toBe('A');
+    await fireEvent.press(screen.getByTestId('battery-choice-finish-button'));
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
     expect(useSessionStore.getState().workoutId).toBe('B');

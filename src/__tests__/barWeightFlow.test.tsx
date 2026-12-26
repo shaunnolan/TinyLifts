@@ -104,7 +104,11 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'low',
     targetWeightKg: 20,
-    liftWeights: {},
+    // Explicit 70 kg Squat fixture keeps the 7 kg bar ramp / 70 kg work
+    // stack scenarios loaded; StrongLifts day-one defaults are bar-relative.
+    liftWeights: { squat: 70 },
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     lifetimeBankKg: 0,
     completedSets: [],
@@ -456,6 +460,8 @@ describe('Bar weight and plate profile flow', () => {
     expect(workSleeve.queryByTestId('delta-add-span')).toBeNull();
 
     await fireEvent.press(getByTestId('done-reps-button'));
+    expect(getByTestId('battery-choice-screen')).toBeTruthy();
+    await fireEvent.press(getByTestId('battery-choice-finish-button'));
     expect(getByTestId('banked-screen')).toBeTruthy();
     expect(
       screen.queryByLabelText(SETTINGS_OPEN_ACCESSIBILITY_LABEL)

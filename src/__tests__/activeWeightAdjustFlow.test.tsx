@@ -279,7 +279,7 @@ describe('Active work-set Adjust trigger and single-lift sheet flow', () => {
   ] as const)(
     'shows the quiet Adjust trigger only on work sets and opens the single-lift sheet in %s at %spx',
     async (theme, width) => {
-      resetStore();
+      resetStore({ liftWeights: { squat: 70 } });
       usePreferencesStore.setState({ preworkBreatherEnabled: true });
       const screen = await renderScreen(theme, width);
       const palette = theme === 'light' ? lightPalette : darkPalette;
@@ -350,7 +350,7 @@ describe('Active work-set Adjust trigger and single-lift sheet flow', () => {
 
       await fireEvent.press(screen.getByTestId('weight-adjust-cancel-button'));
       expect(screen.queryByTestId('weight-adjust-sheet')).toBeNull();
-      expect(useSessionStore.getState().liftWeights).toEqual({});
+      expect(useSessionStore.getState().liftWeights).toEqual({ squat: 70 });
       expect(screen.getByText(formatRepsWeight(5, 70))).toBeTruthy();
 
       // Rest screen: no Adjust.
@@ -424,6 +424,7 @@ describe('Active work-set Adjust trigger and single-lift sheet flow', () => {
 
   it('applies weight to the current and remaining uncompleted sets, updates sleeve/plates/diff live, and preserves completed sets and Screen 5 math', async () => {
     const { config } = seedActiveAtFirstWorkSet({
+      liftWeights: { squat: 70 },
       dismissedReentryForSessionId: 'session-keep',
     });
     const screen = await renderScreen();
@@ -714,7 +715,7 @@ describe('Active work-set Adjust trigger and single-lift sheet flow', () => {
     const expectUnchanged = () => {
       expect(screen.queryByTestId('weight-adjust-sheet')).toBeNull();
       expect(useSessionStore.getState().liftWeights).toEqual({});
-      expect(screen.getByText(formatRepsWeight(5, 70))).toBeTruthy();
+      expect(screen.getByText(formatRepsWeight(5, 20))).toBeTruthy();
     };
 
     await openSheet();
@@ -740,5 +741,34 @@ describe('Active work-set Adjust trigger and single-lift sheet flow', () => {
     await fireEvent.press(screen.getByTestId('weight-adjust-minus'));
     await fireEvent(screen.getByTestId('weight-adjust-modal'), 'requestClose');
     expectUnchanged();
+  });
+
+  it('resets the stall count only when single-lift Adjust actually changes the target weight', async () => {
+    seedActiveAtFirstWorkSet({
+      liftWeights: { squat: 70, 'bench-press': 40 },
+    });
+    useSessionStore.setState({
+      stallCounts: { squat: 2, 'bench-press': 1, deadlift: 2 },
+    });
+    const screen = await renderScreen();
+
+    await fireEvent.press(screen.getByTestId('adjust-weight-button'));
+    await fireEvent.press(screen.getByTestId('weight-adjust-minus'));
+    await fireEvent.press(screen.getByTestId('weight-adjust-apply-button'));
+
+    expect(useSessionStore.getState().liftWeights.squat).toBe(67.5);
+    expect(useSessionStore.getState().stallCounts).toEqual({
+      'bench-press': 1,
+      deadlift: 2,
+    });
+
+    // Re-applying the same weight is a no-op save that preserves the streak.
+    await fireEvent.press(screen.getByTestId('adjust-weight-button'));
+    await fireEvent.press(screen.getByTestId('weight-adjust-apply-button'));
+    expect(useSessionStore.getState().liftWeights.squat).toBe(67.5);
+    expect(useSessionStore.getState().stallCounts).toEqual({
+      'bench-press': 1,
+      deadlift: 2,
+    });
   });
 });

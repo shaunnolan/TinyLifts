@@ -42,7 +42,7 @@ const completedSquatRampAndWork: CompletedSetRecord[] = [
 ];
 
 describe('Android widget next-action model', () => {
-  it('formats the launch action as the first warm-up set', () => {
+  it('formats the launch action as the bar-relative empty-bar first set', () => {
     expect(buildWidgetSnapshot(source())).toEqual({
       brand: WIDGET_BRAND,
       nextLabel: DEFAULT_WIDGET_NEXT_LABEL,
@@ -158,6 +158,69 @@ describe('Android widget next-action model', () => {
     const snapshot = buildWidgetSnapshot(source({ phase: 'banked' }));
     expect(snapshot.nextLabel).toBe(
       formatWidgetNextAction('Squat', 5, 20, true)
+    );
+  });
+
+  it('treats the reduced-session batteryChoice phase as in progress', () => {
+    // A completed low-battery plan (default 20 kg Squat work set) falls back
+    // to the next scheduled workout preview until the lifter chooses.
+    const snapshot = buildWidgetSnapshot(
+      source({
+        phase: 'batteryChoice',
+        battery: 'low',
+        completedSets: [
+          { liftId: 'squat', role: 'work', ordinal: 1, reps: 5 },
+        ],
+      })
+    );
+    expect(snapshot.nextLabel).toBe(
+      formatWidgetNextAction('Squat', 5, 20, true)
+    );
+  });
+
+  it('shows the extended full-plan next set after keepGoing sets sessionExtended', () => {
+    const liftWeights = {
+      squat: 70,
+      'bench-press': 20,
+      'barbell-row': 20,
+    };
+    const halfPlanDone: CompletedSetRecord[] = [
+      ...[1, 2, 3, 4].map((ordinal) => ({
+        liftId: 'squat' as const,
+        role: 'warmup' as const,
+        ordinal,
+        reps: ordinal === 4 ? 2 : 5,
+      })),
+      ...[1, 2, 3].map((ordinal) => ({
+        liftId: 'squat' as const,
+        role: 'work' as const,
+        ordinal,
+        reps: 5,
+      })),
+      ...[1, 2, 3].map((ordinal) => ({
+        liftId: 'bench-press' as const,
+        role: 'work' as const,
+        ordinal,
+        reps: 5,
+      })),
+      ...[1, 2, 3].map((ordinal) => ({
+        liftId: 'barbell-row' as const,
+        role: 'work' as const,
+        ordinal,
+        reps: 5,
+      })),
+    ];
+    const snapshot = buildWidgetSnapshot(
+      source({
+        phase: 'active',
+        battery: 'half',
+        sessionExtended: true,
+        liftWeights,
+        completedSets: halfPlanDone,
+      })
+    );
+    expect(snapshot.nextLabel).toBe(
+      formatWidgetNextAction('Squat', 5, 70, false)
     );
   });
 

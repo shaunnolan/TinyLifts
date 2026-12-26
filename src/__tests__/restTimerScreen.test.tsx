@@ -63,6 +63,10 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'full',
     targetWeightKg: 20,
+    // Explicit loaded working weight so the rest delta fixtures use the
+    // generated warm-up ramp (StrongLifts day-one defaults sit at the bar).
+    liftWeights: { squat: 70 },
+    sessionExtended: false,
     sessionsBanked: 0,
     completedSets: [],
     completedRunwaySteps: [],

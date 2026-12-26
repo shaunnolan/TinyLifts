@@ -187,7 +187,7 @@ describe('Universal warm-ups for every exercise', () => {
     });
     expect(
       withoutOverrides.exercises.map((exercise) => exercise.warmUpSets)
-    ).toEqual([4, 0, 0]);
+    ).toEqual([0, 0, 2]);
 
     const sets = expandPlanSets(plan, liftWeights);
     const benchWarmups = sets.filter(
@@ -433,11 +433,11 @@ describe('Universal warm-ups for every exercise', () => {
       screen.getByText(
         formatFirstSetCardTitle(
           LIFT_NAMES.squat,
-          FIRST_SET_LABELS.firstWarmup
+          FIRST_SET_LABELS.emptyBar
         )
       )
     ).toBeTruthy();
-    expect(screen.getByText(formatRepsWeight(5, 30))).toBeTruthy();
+    expect(screen.getByText(formatRepsWeight(5, 20))).toBeTruthy();
   });
 
   it('applies the same scaled ramp to Lift 2 and Lift 3 sets in sequence', () => {

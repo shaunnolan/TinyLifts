@@ -69,7 +69,10 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'low',
     targetWeightKg: 20,
-    liftWeights: {},
+    // Explicit 70 kg Squat so the ramp/clearBar sleeve scenarios stay loaded.
+    liftWeights: { squat: 70 },
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     completedSets: [],
     restEndsAt: null,

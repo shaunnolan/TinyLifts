@@ -65,7 +65,11 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'low',
     targetWeightKg: 20,
-    liftWeights: {},
+    // Explicit 70 kg Squat fixture preserves the generated warm-up ramp
+    // scenarios; StrongLifts day-one defaults sit at the bar.
+    liftWeights: { squat: 70 },
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     completedSets: [],
     restEndsAt: null,
@@ -378,6 +382,10 @@ describe('Low Battery warm-up flow', () => {
     expect(queryByTestId('empty-bar-primer-cue')).toBeNull();
 
     await fireEvent.press(getByTestId('done-reps-button'));
+
+    expect(getByTestId('battery-choice-screen')).toBeTruthy();
+    expect(useSessionStore.getState().phase).toBe('batteryChoice');
+    await fireEvent.press(getByTestId('battery-choice-finish-button'));
 
     expect(getByTestId('banked-screen')).toBeTruthy();
     expect(getByTestId('hero-volume-delta')).toHaveTextContent(
