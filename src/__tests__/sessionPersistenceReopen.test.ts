@@ -12,6 +12,7 @@ import {
   flushRestCueNotificationQueue,
 } from '../notifications/restCueNotification';
 import { getRestRemainingMs, REST_DURATION_MS } from '../rest/restTimer';
+import { REST_MISSED_REP_HEADLINE } from '../copy/progressionCopy';
 import { DEFAULT_EFFORT_LEVEL } from '../ledger/ledgerMath';
 import { getCurrentPlannedSet } from '../program/programEngine';
 import {
@@ -443,7 +444,7 @@ describe('Active session persistence and reopen behavior', () => {
           role: 'work',
           actualReps: 3,
           targetReps: 5,
-          message: 'Gravity won that rep — set logged. Rest up for the next one.',
+          message: REST_MISSED_REP_HEADLINE,
         },
         lastSetUndo: {
           context: 'rest',

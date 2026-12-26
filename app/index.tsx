@@ -495,7 +495,12 @@ export default function EmptyBarSmokeScreen() {
   }
 
   if (phase === 'batteryChoice') {
-    return <BatteryChoiceScreen />;
+    return (
+      <>
+        <BatteryChoiceScreen />
+        {pauseSheet}
+      </>
+    );
   }
 
   if (phase === 'banked') {

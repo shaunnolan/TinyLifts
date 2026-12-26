@@ -168,6 +168,12 @@ describe('Back-button decision matrix and safe-exit store actions', () => {
       })
     ).toEqual({ kind: 'pause-sheet' });
     expect(
+      resolveSessionBackDecision({
+        phase: 'batteryChoice',
+        completedSets: set(1),
+      })
+    ).toEqual({ kind: 'pause-sheet' });
+    expect(
       resolveSessionBackDecision({ phase: 'banked', completedSets: set(2) })
     ).toEqual({ kind: 'finish-session-complete' });
   });

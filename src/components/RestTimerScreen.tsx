@@ -63,6 +63,7 @@ export function RestTimerScreen() {
     programId,
     workoutId,
     battery,
+    sessionExtended,
     liftWeights,
     completedSets,
     loadedPlatesPerSideKg,
@@ -92,15 +93,27 @@ export function RestTimerScreen() {
         programId,
         workoutId,
         battery,
+        sessionExtended,
         equipmentConfig,
         liftWeights,
       }),
-    [programId, workoutId, battery, equipmentConfig, liftWeights]
+    [
+      programId,
+      workoutId,
+      battery,
+      sessionExtended,
+      equipmentConfig,
+      liftWeights,
+    ]
   );
   const upcomingSet = useMemo(
     () => getCurrentPlannedSet(plan, completedSets, liftWeights),
     [plan, completedSets, liftWeights]
   );
+  // Only rest after a completed work set uses the T-minus 30s single cue.
+  // The legacy final-warm-up rest fallback stays silent.
+  const isWorkSetRest =
+    completedSets[completedSets.length - 1]?.role === 'work';
 
   useEffect(() => {
     // Cold/resume guard: if the scheduled notification's cue time already
@@ -172,7 +185,7 @@ export function RestTimerScreen() {
     if (phase !== 'rest' || !restEndsAt) {
       return;
     }
-    if (cueMode === 'off' || restCuePlayed) {
+    if (!isWorkSetRest || cueMode === 'off' || restCuePlayed) {
       scheduledCueModeRef.current = null;
       if (restCueScheduledFor !== null) {
         void cancelRestCueNotification();
@@ -195,6 +208,7 @@ export function RestTimerScreen() {
         restCuePlayed,
         restCueScheduledFor: modeChanged ? null : restCueScheduledFor,
         now: nowMs,
+        isWorkSetRest,
       })
     ) {
       return;
@@ -219,6 +233,7 @@ export function RestTimerScreen() {
     restEndsAt,
     restCuePlayed,
     restCueScheduledFor,
+    isWorkSetRest,
     cueMode,
     markRestCueScheduled,
     clearRestCueScheduled,
@@ -240,7 +255,7 @@ export function RestTimerScreen() {
     const currentWeightKg =
       lastCompleted?.targetWeightKg ?? barWeightKg;
     const nextWeightKg = selectSetWeightKg(
-      { liftWeights, equipmentConfig },
+      { programId, liftWeights, equipmentConfig },
       upcomingSet
     );
     return buildDeltaPreview({
@@ -256,6 +271,7 @@ export function RestTimerScreen() {
   }, [
     upcomingSet,
     completedSets,
+    programId,
     liftWeights,
     loadedPlatesPerSideKg,
     equipmentConfig,
@@ -270,7 +286,7 @@ export function RestTimerScreen() {
       finishRest();
       return;
     }
-    if (isSingleCueDue(remainingMs) && !restCuePlayed) {
+    if (isWorkSetRest && isSingleCueDue(remainingMs) && !restCuePlayed) {
       markRestCuePlayed();
       void triggerSingleCue(cueMode);
     }
@@ -279,6 +295,7 @@ export function RestTimerScreen() {
     restEndsAt,
     remainingMs,
     restCuePlayed,
+    isWorkSetRest,
     cueMode,
     finishRest,
     markRestCuePlayed,

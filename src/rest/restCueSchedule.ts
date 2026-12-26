@@ -17,6 +17,12 @@ export interface RestCueScheduleInput {
   restCuePlayed: boolean;
   restCueScheduledFor?: number | null;
   now: number;
+  /**
+   * False when the active rest follows a warm-up (legacy final-warm-up rest
+   * fallback) rather than a completed work set. Defaults to true so callers
+   * that only model Screen 3 work-set rest keep working.
+   */
+  isWorkSetRest?: boolean;
 }
 
 /** Wall-clock timestamp when the T-minus 30s cue should fire. */
@@ -41,6 +47,9 @@ export function getRestCueRemainingMs(
  */
 export function shouldScheduleRestCue(input: RestCueScheduleInput): boolean {
   if (input.phase !== 'rest') {
+    return false;
+  }
+  if (input.isWorkSetRest === false) {
     return false;
   }
   const { restEndsAt, now } = input;

@@ -16,6 +16,7 @@ import {
 } from '../notifications/restCueNotification';
 import {
   expandPlanSets,
+  generateWarmupRamp,
   generateSessionPlan,
 } from '../program/programEngine';
 import { getRestCueTargetAt } from '../rest/restCueSchedule';
@@ -340,5 +341,36 @@ describe('Timer screen T-minus 30s local cue wiring', () => {
     expect(mockedSchedule).not.toHaveBeenCalled();
     expect(restCueCancelCount()).toBe(0);
     await transition.unmount();
+  });
+
+  it('stays silent on the legacy final-warm-up rest fallback', async () => {
+    const completedWarmups = generateWarmupRamp(70).map((step, index) => ({
+      liftId: 'squat' as const,
+      role: 'warmup' as const,
+      ordinal: index + 1,
+      reps: step.reps,
+      targetReps: step.reps,
+      targetWeightKg: step.weightKg,
+    }));
+    resetStore({
+      phase: 'rest',
+      battery: 'full',
+      liftWeights: { squat: 70 },
+      completedSets: completedWarmups,
+      loadedPlatesPerSideKg: [5, 5, 5, 5],
+      restEndsAt: baseTime + 40_000,
+      restDurationMs: REST_DURATION_MS,
+    });
+    const screen = await renderScreen();
+    await act(async () => {
+      await flushRestCueNotificationQueue();
+      jest.advanceTimersByTime(10_250);
+    });
+    expect(screen.getByTestId('rest-timer-screen')).toBeTruthy();
+    expect(mockedSchedule).not.toHaveBeenCalled();
+    expect(vibrateSpy).not.toHaveBeenCalled();
+    expect(createAudioPlayerMock).not.toHaveBeenCalled();
+    expect(useSessionStore.getState().restCuePlayed).toBe(false);
+    expect(useSessionStore.getState().restCueScheduledFor).toBeNull();
   });
 });

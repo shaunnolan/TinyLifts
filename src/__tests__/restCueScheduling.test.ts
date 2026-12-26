@@ -197,6 +197,12 @@ describe('Drift-free rest cue scheduling and cancellation', () => {
     expect(
       shouldScheduleRestCue({
         ...base,
+        isWorkSetRest: false,
+      })
+    ).toBe(false);
+    expect(
+      shouldScheduleRestCue({
+        ...base,
         restCueScheduledFor: getRestCueTargetAt(base.restEndsAt),
       })
     ).toBe(false);

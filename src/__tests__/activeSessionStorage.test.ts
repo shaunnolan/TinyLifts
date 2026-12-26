@@ -25,6 +25,8 @@ const workSetOne = {
   reps: 5,
   targetReps: 5,
   targetWeightKg: 70,
+  achievedWeightKg: 70,
+  batteryMode: 'full' as const,
 };
 
 function sampleSnapshot(

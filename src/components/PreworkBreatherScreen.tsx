@@ -69,6 +69,7 @@ export function PreworkBreatherScreen() {
     programId,
     workoutId,
     battery,
+    sessionExtended,
     liftWeights,
     completedSets,
     loadedPlatesPerSideKg,
@@ -86,10 +87,18 @@ export function PreworkBreatherScreen() {
         programId,
         workoutId,
         battery,
+        sessionExtended,
         equipmentConfig,
         liftWeights,
       }),
-    [programId, workoutId, battery, equipmentConfig, liftWeights]
+    [
+      programId,
+      workoutId,
+      battery,
+      sessionExtended,
+      equipmentConfig,
+      liftWeights,
+    ]
   );
   const upcomingSet = useMemo(
     () => getCurrentPlannedSet(plan, completedSets, liftWeights),
@@ -109,7 +118,7 @@ export function PreworkBreatherScreen() {
     const currentWeightKg =
       lastCompleted?.targetWeightKg ?? barWeightKg;
     const nextWeightKg = selectSetWeightKg(
-      { liftWeights, equipmentConfig },
+      { programId, liftWeights, equipmentConfig },
       upcomingSet
     );
     const deltaPreviewInput = {
@@ -133,6 +142,7 @@ export function PreworkBreatherScreen() {
     isTransitionRest,
     lastCompleted,
     completedSets,
+    programId,
     liftWeights,
     loadedPlatesPerSideKg,
     equipmentConfig,

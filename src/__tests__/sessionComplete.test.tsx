@@ -1800,6 +1800,26 @@ describe('Session Complete & Banked payoff', () => {
     ).toBeTruthy();
     // 5 × 30 kg + 5 × 40 kg, counted at each set’s logged warm-up load.
     expect(useSessionStore.getState().lastSession?.addedKg).toBe(350);
+
+    // Re-opening Screen 5 re-persists idempotently without double-counting.
+    await screen.unmount();
+    const remounted = await renderScreen('light');
+    expect(remounted.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(350)
+    );
+    expect(remounted.getByTestId('hero-lifetime-total')).toHaveTextContent(
+      formatWeightKgLabel(350)
+    );
+    expect(remounted.getByTestId('lifetime-sessions-count')).toHaveTextContent(
+      '1'
+    );
+    await flushLedgerPersistence();
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(350);
+    expect(useSessionStore.getState().sessionsBanked).toBe(1);
+    expect(await loadLifetimeLedger()).toMatchObject({
+      lifetimeBankKg: 350,
+      sessionsBanked: 1,
+    });
   });
 
   it('renders missed-rep work sets as a comma-joined row without slash fractions', async () => {

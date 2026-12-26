@@ -27,6 +27,7 @@ import {
   SINGLE_CUE_SUBTEXT,
 } from '../copy/restCopy';
 import { resetSingleCueFeedbackForTests } from '../rest/restCueFeedback';
+import { generateWarmupRamp } from '../program/programEngine';
 import {
   REST_DURATION_MS,
   REST_MAX_DURATION_MS,
@@ -111,6 +112,31 @@ const nextSetAfterWarmup = {
   role: 'warmup' as const,
   ordinal: 2,
   totalInRole: 4,
+};
+
+const afterWorkSet = [
+  ...generateWarmupRamp(70).map((step, index) => ({
+    liftId: 'squat' as const,
+    role: 'warmup' as const,
+    ordinal: index + 1,
+    reps: step.reps,
+    targetReps: step.reps,
+    targetWeightKg: step.weightKg,
+  })),
+  {
+    liftId: 'squat' as const,
+    role: 'work' as const,
+    ordinal: 1,
+    reps: 5,
+    targetReps: 5,
+    targetWeightKg: 70,
+  },
+];
+
+const nextSetAfterWorkSet = {
+  role: 'work' as const,
+  ordinal: 2,
+  totalInRole: 5,
 };
 
 function latestPlayer() {
@@ -201,7 +227,7 @@ describe('Rest Timer screen', () => {
     jest.setSystemTime(baseTime);
     resetStore({
       phase: 'rest',
-      completedSets: afterWarmup,
+      completedSets: afterWorkSet,
       restEndsAt: baseTime + REST_DURATION_MS,
       restCuePlayed: false,
     });
@@ -240,7 +266,7 @@ describe('Rest Timer screen', () => {
     jest.setSystemTime(baseTime);
     resetStore({
       phase: 'rest',
-      completedSets: afterWarmup,
+      completedSets: afterWorkSet,
       restEndsAt: baseTime + 35_000,
       restCuePlayed: false,
     });
@@ -268,7 +294,7 @@ describe('Rest Timer screen', () => {
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
     expect(screen.queryByTestId('single-cue-alert')).toBeNull();
     expect(
-      screen.getByText(formatActiveSetPill('Squat', nextSetAfterWarmup))
+      screen.getByText(formatActiveSetPill('Squat', nextSetAfterWorkSet))
     ).toBeTruthy();
     expect(vibrateSpy.mock.calls.length).toBe(vibrationCountAtCue);
     expect(player.play.mock.calls.length).toBe(audioPlayCountAtCue);
@@ -282,7 +308,7 @@ describe('Rest Timer screen', () => {
     usePreferencesStore.setState({ cueMode: 'haptics-only' });
     resetStore({
       phase: 'rest',
-      completedSets: afterWarmup,
+      completedSets: afterWorkSet,
       restEndsAt: baseTime + 31_000,
       restCuePlayed: false,
     });
@@ -653,7 +679,7 @@ describe('Rest Timer screen', () => {
     jest.setSystemTime(baseTime);
     resetStore({
       phase: 'rest',
-      completedSets: afterWarmup,
+      completedSets: afterWorkSet,
       restEndsAt: baseTime + 35_000,
       restCuePlayed: false,
     });
@@ -691,7 +717,7 @@ describe('Rest Timer screen', () => {
     jest.setSystemTime(baseTime);
     resetStore({
       phase: 'rest',
-      completedSets: afterWarmup,
+      completedSets: afterWorkSet,
       restEndsAt: baseTime + 5_000,
       restCuePlayed: false,
     });

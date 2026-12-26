@@ -152,6 +152,11 @@ describe('Lightweight single-set Undo', () => {
     const beforeSet = useSessionStore.getState();
     const preSetPlates = [...beforeSet.loadedPlatesPerSideKg];
     const completedBefore = [...beforeSet.completedSets];
+    expect(completedBefore.length).toBeGreaterThan(0);
+    expect(completedBefore[0]).toMatchObject({
+      achievedWeightKg: expect.any(Number),
+      batteryMode: 'half',
+    });
 
     useSessionStore.getState().completeCurrentSet(5);
     const restState = useSessionStore.getState();
@@ -167,6 +172,11 @@ describe('Lightweight single-set Undo', () => {
       },
       previousLoadedPlatesPerSideKg: preSetPlates,
       liveProgressionDelta: null,
+    });
+    expect(restState.completedSets[restState.completedSets.length - 1]).toMatchObject({
+      targetWeightKg: 70,
+      achievedWeightKg: 70,
+      batteryMode: 'half',
     });
     expect(restState.loadedPlatesPerSideKg).not.toEqual(preSetPlates);
     const targetAt = getRestCueTargetAt(restState.restEndsAt!);
