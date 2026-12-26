@@ -286,6 +286,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
     ...overrides,
   });
 }

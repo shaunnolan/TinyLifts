@@ -84,6 +84,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     loadedPlatesPerSideKg: [],
     restEndsAt: null,
     restCuePlayed: false,
+    restCueScheduledFor: null,
+    lastSetUndo: null,
+    savedActiveSession: null,
     ...overrides,
   });
 }

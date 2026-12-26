@@ -48,6 +48,9 @@ function resetStore() {
     runwayExpanded: false,
     restEndsAt: null,
     restCuePlayed: false,
+    restCueScheduledFor: null,
+    lastSetUndo: null,
+    savedActiveSession: null,
   });
 }
 

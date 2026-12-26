@@ -8,10 +8,15 @@ import {
   formatEmptyBarReadySubtext,
   formatStationContextPill,
 } from '../copy/format';
+import { formatUndoLinkForSet } from '../copy/recoveryCopy';
 import { STATION_SHIFT_COPY } from '../copy/stationShiftCopy';
-import { useSessionStore } from '../store/sessionStore';
+import {
+  selectUndoableSet,
+  useSessionStore,
+} from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { fontFamilies, radii, spacing, touchTargets } from '../theme/tokens';
+import { InlineUndoLink } from './InlineUndoLink';
 import {
   AppText,
   PrimaryButton,
@@ -38,6 +43,8 @@ export function StationShiftScreen() {
   const continueStationShift = useSessionStore(
     (state) => state.continueStationShift
   );
+  const undoLastSet = useSessionStore((state) => state.undoLastSet);
+  const undoableSet = useSessionStore(selectUndoableSet);
 
   const plan = useMemo(() => {
     if (!pendingStationShift) {
@@ -76,6 +83,13 @@ export function StationShiftScreen() {
             label={plan.ctaLabel}
             onPress={continueStationShift}
           />
+          {undoableSet ? (
+            <InlineUndoLink
+              testID="station-shift-undo-button"
+              label={formatUndoLinkForSet(undoableSet.set)}
+              onPress={undoLastSet}
+            />
+          ) : null}
         </View>
       }
     >

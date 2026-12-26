@@ -65,6 +65,9 @@ describe('Empty Bar smoke path', () => {
       completedSets: [],
       restEndsAt: null,
       restCuePlayed: false,
+      lastSetUndo: null,
+      restCueScheduledFor: null,
+      savedActiveSession: null,
       equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     });
   });

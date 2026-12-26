@@ -14,6 +14,9 @@ function resetRestState(overrides: Record<string, unknown> = {}) {
     restEndsAt: baseTime + REST_DURATION_MS,
     restDurationMs: REST_DURATION_MS,
     restCuePlayed: false,
+    restCueScheduledFor: null,
+    lastSetUndo: null,
+    savedActiveSession: null,
     ...overrides,
   });
 }

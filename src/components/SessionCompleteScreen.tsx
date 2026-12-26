@@ -1,5 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { BackHandler, Keyboard, StyleSheet, View } from 'react-native';
 import { AffirmationBanner } from './sessionComplete/AffirmationBanner';
 import { EffortLogger } from './sessionComplete/EffortLogger';
 import { ForwardMomentumBridgeCard } from './sessionComplete/ForwardMomentumBridgeCard';
@@ -68,12 +74,14 @@ export function SessionCompleteScreen({
     setEffort,
     setSessionNote,
     toggleSafeBonus,
-    resetToLaunch,
+    completeSessionAndReturnToLaunch,
     equipmentConfig,
     liftWeights,
   } = useSessionStore();
 
   const [affirmation] = useState(() => pickDopamineSnack(random));
+  const [noteFocused, setNoteFocused] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const payoffPlayed = useRef(false);
 
   useEffect(() => {
@@ -97,11 +105,42 @@ export function SessionCompleteScreen({
     });
   }, []);
 
-  const handleDone = () => {
-    // Persist the latest effort/note snapshot before clearing Screen 5 state.
-    ensureSessionCommitted();
-    resetToLaunch();
-  };
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener('keyboardDidShow', () =>
+      setKeyboardVisible(true)
+    );
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardVisible(false);
+    });
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
+
+  const handleDone = useCallback(() => {
+    // Persist the latest effort/note snapshot before clearing Screen 5 state,
+    // matching Done exactly for idempotent commit and rotation behavior.
+    completeSessionAndReturnToLaunch();
+  }, [completeSessionAndReturnToLaunch]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        if (noteFocused || keyboardVisible) {
+          // First back dismisses the open quick-note keyboard.
+          Keyboard.dismiss();
+          setNoteFocused(false);
+          setKeyboardVisible(false);
+          return true;
+        }
+        handleDone();
+        return true;
+      }
+    );
+    return () => subscription.remove();
+  }, [noteFocused, keyboardVisible, handleDone]);
 
   const effectiveCompletedSets = useMemo(
     () =>
@@ -260,6 +299,7 @@ export function SessionCompleteScreen({
         note={sessionNote}
         onSelectEffort={setEffort}
         onChangeNote={setSessionNote}
+        onNoteFocusChange={setNoteFocused}
       />
 
       {battery === 'full' ? (

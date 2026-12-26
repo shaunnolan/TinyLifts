@@ -20,6 +20,8 @@ export interface EffortLoggerProps {
   note: string;
   onSelectEffort: (effort: EffortLevel | null) => void;
   onChangeNote: (note: string) => void;
+  /** Optional focus observer so Screen 5 back can dismiss the keyboard first. */
+  onNoteFocusChange?: (focused: boolean) => void;
 }
 
 export function EffortLogger({
@@ -27,6 +29,7 @@ export function EffortLogger({
   note,
   onSelectEffort,
   onChangeNote,
+  onNoteFocusChange,
 }: EffortLoggerProps) {
   const { colors } = useTheme();
 
@@ -93,6 +96,8 @@ export function EffortLogger({
         placeholderTextColor={colors.inkMuted}
         value={note}
         onChangeText={onChangeNote}
+        onFocus={() => onNoteFocusChange?.(true)}
+        onBlur={() => onNoteFocusChange?.(false)}
         style={[
           styles.noteInput,
           {

@@ -111,6 +111,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     stationEnvironment: 'same-rack',
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
     equipmentConfig: equipmentConfig(),
     ...overrides,
   });
