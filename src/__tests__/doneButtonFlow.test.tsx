@@ -50,6 +50,9 @@ function setLaunchState(
     stationEnvironment: 'same-rack',
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
     equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
   });
 }

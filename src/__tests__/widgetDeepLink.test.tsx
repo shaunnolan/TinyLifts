@@ -34,6 +34,9 @@ function resetStores() {
     restEndsAt: null,
     restDurationMs: 0,
     restCuePlayed: false,
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
   });
   useNotificationPreferencesStore.setState({
     anchors: { 'heading-home': false, 'sneakers-on': false },

@@ -35,6 +35,7 @@ import {
   cancelRestCueNotification,
   scheduleRestCueNotification,
 } from '../notifications/restCueNotification';
+import { formatUndoLinkForSet } from '../copy/recoveryCopy';
 import { getCurrentPlannedSet } from '../program/programEngine';
 import {
   formatRestMissedRepDetail,
@@ -43,11 +44,13 @@ import {
 import {
   selectSessionPlan,
   selectSetWeightKg,
+  selectUndoableSet,
   useSessionStore,
 } from '../store/sessionStore';
 import { usePreferencesStore } from '../store/preferencesStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { fontFamilies, radii, spacing } from '../theme/tokens';
+import { InlineUndoLink } from './InlineUndoLink';
 import { AppText, ScreenContainer, StatusPill, SurfaceCard } from './ui';
 import { CueModeToggle } from './CueModeToggle';
 import { RestControls } from './RestControls';
@@ -75,8 +78,10 @@ export function RestTimerScreen() {
     markRestCuePlayed,
     markRestCueScheduled,
     clearRestCueScheduled,
+    undoLastSet,
     equipmentConfig,
   } = useSessionStore();
+  const undoableSet = useSessionStore(selectUndoableSet);
   const cueMode = usePreferencesStore((state) => state.cueMode);
   const [now, setNow] = useState(() => Date.now());
   const wasBackgroundedRef = useRef(false);
@@ -376,6 +381,14 @@ export function RestTimerScreen() {
           </AppText>
         </View>
       </SurfaceCard>
+
+      {undoableSet ? (
+        <InlineUndoLink
+          testID="rest-undo-button"
+          label={formatUndoLinkForSet(undoableSet.set)}
+          onPress={undoLastSet}
+        />
+      ) : null}
 
       <View testID="delta-preview">
         <SurfaceCard>

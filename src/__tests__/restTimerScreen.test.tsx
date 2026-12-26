@@ -70,6 +70,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     restEndsAt: null,
     restDurationMs: REST_DURATION_MS,
     restCuePlayed: false,
+    restCueScheduledFor: null,
+    lastSetUndo: null,
+    savedActiveSession: null,
     equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     ...overrides,
   });

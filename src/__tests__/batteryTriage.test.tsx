@@ -141,6 +141,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     restCuePlayed: false,
     lastSession: null,
     sessionHistory: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
     ...overrides,
   });
 }

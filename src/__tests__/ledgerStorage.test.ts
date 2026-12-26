@@ -36,6 +36,9 @@ function resetStore() {
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
   });
 }
 

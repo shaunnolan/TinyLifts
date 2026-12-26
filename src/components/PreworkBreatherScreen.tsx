@@ -31,9 +31,11 @@ import {
 } from '../rest/deltaPreview';
 import { REST_DURATION_MS } from '../rest/restTimer';
 import { getPlateChange } from '../solver/plateSolver';
+import { formatUndoLinkForSet } from '../copy/recoveryCopy';
 import {
   selectSessionPlan,
   selectSetWeightKg,
+  selectUndoableSet,
   useSessionStore,
 } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
@@ -41,6 +43,7 @@ import { fontFamilies } from '../theme/tokens';
 import { BarbellSleeve } from './BarbellSleeve';
 import { CueModeToggle } from './CueModeToggle';
 import { EmptyBarSleeve } from './EmptyBarSleeve';
+import { InlineUndoLink } from './InlineUndoLink';
 import { PlateChangeStrip } from './PlateChangeStrip';
 import {
   AppText,
@@ -72,8 +75,10 @@ export function PreworkBreatherScreen() {
     loadedPlatesPerSideKg,
     breatherEndsAt,
     finishBreather,
+    undoLastSet,
     equipmentConfig,
   } = useSessionStore();
+  const undoableSet = useSessionStore(selectUndoableSet);
   const [now, setNow] = useState(() => Date.now());
 
   const plan = useMemo(
@@ -205,15 +210,24 @@ export function PreworkBreatherScreen() {
     <ScreenContainer
       testID={isTransitionRest ? 'transition-rest-screen' : 'breather-screen'}
       footer={
-        <PrimaryButton
-          testID="breather-skip-button"
-          label={
-            isTransitionRest
-              ? formatExerciseTransitionCtaLabel(upcomingSet.liftName)
-              : BREATHER_CTA_LABEL
-          }
-          onPress={finishBreather}
-        />
+        <View style={styles.footerActions}>
+          <PrimaryButton
+            testID="breather-skip-button"
+            label={
+              isTransitionRest
+                ? formatExerciseTransitionCtaLabel(upcomingSet.liftName)
+                : BREATHER_CTA_LABEL
+            }
+            onPress={finishBreather}
+          />
+          {!isTransitionRest && undoableSet ? (
+            <InlineUndoLink
+              testID="breather-undo-button"
+              label={formatUndoLinkForSet(undoableSet.set)}
+              onPress={undoLastSet}
+            />
+          ) : null}
+        </View>
       }
     >
       <View style={styles.topRow}>
@@ -317,6 +331,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  footerActions: {
+    gap: 4,
   },
   cardBody: {
     alignItems: 'center',
