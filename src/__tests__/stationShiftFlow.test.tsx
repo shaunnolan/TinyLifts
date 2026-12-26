@@ -126,8 +126,15 @@ describe('Station Shift flow', () => {
   });
 
   it('shows Station Shift after finishing a lift, updates with environment toggle, persists preference, and syncs the next stack', async () => {
-    const plan = generateSessionPlan('stronglifts-5x5', 'A', 'half');
-    const squatSets = expandPlanSets(plan).filter(
+    const liftWeights = { squat: 70 };
+    const plan = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'half',
+      undefined,
+      liftWeights
+    );
+    const squatSets = expandPlanSets(plan, liftWeights).filter(
       (set) => set.liftId === 'squat'
     );
     const completedBeforeShift = squatSets.slice(0, -1).map((set) => ({
@@ -140,6 +147,7 @@ describe('Station Shift flow', () => {
     resetStore({
       phase: 'active',
       battery: 'half',
+      liftWeights,
       completedSets: completedBeforeShift,
       loadedPlatesPerSideKg: [25],
     });

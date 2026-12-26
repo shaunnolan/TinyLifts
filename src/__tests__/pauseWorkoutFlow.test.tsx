@@ -2,7 +2,13 @@ import React from 'react';
 import { BackHandler, Keyboard, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
-import { act, fireEvent, render, within } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  within,
+} from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import {
@@ -80,9 +86,9 @@ function installBackHandlerSpy() {
     }) as never);
 }
 
-function pressHardwareBack(): boolean {
+async function pressHardwareBack(): Promise<boolean> {
   let handled = false;
-  act(() => {
+  await act(async () => {
     for (let index = backHandlers.length - 1; index >= 0; index -= 1) {
       if (backHandlers[index]()) {
         handled = true;
@@ -481,7 +487,8 @@ describe('Android back handling across session screens', () => {
     jest.clearAllMocks();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await cleanup();
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
@@ -491,7 +498,7 @@ describe('Android back handling across session screens', () => {
     expect(screen.getByTestId('launch-screen')).toBeTruthy();
     expect(backHandlers.length).toBeGreaterThan(0);
 
-    expect(pressHardwareBack()).toBe(false);
+    expect(await pressHardwareBack()).toBe(false);
     expect(screen.queryByTestId('pause-workout-modal')).toBeNull();
     expect(useSessionStore.getState().phase).toBe('launch');
   });
@@ -505,7 +512,7 @@ describe('Android back handling across session screens', () => {
     expect(await loadActiveSession()).not.toBeNull();
     mockedCancel.mockClear();
 
-    expect(pressHardwareBack()).toBe(true);
+    expect(await pressHardwareBack()).toBe(true);
     await flushAll();
 
     const state = useSessionStore.getState();
@@ -534,7 +541,7 @@ describe('Android back handling across session screens', () => {
   });
 
   it('opens the calm Pause workout sheet on Screen 2 with >=1 set; Keep lifting, backdrop, and requestClose leave state untouched', async () => {
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
     const completedBefore = [
@@ -544,7 +551,7 @@ describe('Android back handling across session screens', () => {
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
     expect(screen.queryByTestId('pause-workout-modal')).toBeNull();
 
-    expect(pressHardwareBack()).toBe(true);
+    expect(await pressHardwareBack()).toBe(true);
     expect(screen.getByTestId('pause-workout-modal')).toBeTruthy();
     expect(screen.getByTestId('pause-workout-sheet')).toBeTruthy();
     expect(
@@ -582,7 +589,7 @@ describe('Android back handling across session screens', () => {
     expect(useSessionStore.getState().phase).toBe('active');
 
     // Backdrop dismisses as Keep lifting.
-    expect(pressHardwareBack()).toBe(true);
+    expect(await pressHardwareBack()).toBe(true);
     expect(screen.getByTestId('pause-workout-modal')).toBeTruthy();
     await fireEvent.press(
       screen.getByTestId('pause-workout-backdrop', {
@@ -595,7 +602,7 @@ describe('Android back handling across session screens', () => {
     );
 
     // Escape / hardware back through Modal requestClose = Keep lifting.
-    expect(pressHardwareBack()).toBe(true);
+    expect(await pressHardwareBack()).toBe(true);
     expect(screen.getByTestId('pause-workout-modal')).toBeTruthy();
     await fireEvent(screen.getByTestId('pause-workout-modal'), 'requestClose');
     expect(screen.queryByTestId('pause-workout-modal')).toBeNull();
@@ -605,9 +612,9 @@ describe('Android back handling across session screens', () => {
     );
 
     // Hardware back while the sheet is open also behaves as Keep lifting.
-    expect(pressHardwareBack()).toBe(true);
+    expect(await pressHardwareBack()).toBe(true);
     expect(screen.getByTestId('pause-workout-modal')).toBeTruthy();
-    expect(pressHardwareBack()).toBe(true);
+    expect(await pressHardwareBack()).toBe(true);
     expect(screen.queryByTestId('pause-workout-modal')).toBeNull();
     expect(useSessionStore.getState().phase).toBe('active');
     expect(useSessionStore.getState().completedSets).toEqual(
@@ -630,23 +637,23 @@ describe('Android back handling across session screens', () => {
     async (_label, screenTestId, battery, seedKind) => {
       if (seedKind === 'breather') {
         usePreferencesStore.setState({ preworkBreatherEnabled: true });
-        resetStore({ battery: 'low' });
+        resetStore({ battery: 'low', liftWeights: { squat: 70 } });
         useSessionStore.getState().startEmptyBar();
         advanceToSetIndex(finalWarmupIndexFor('squat'));
         useSessionStore.getState().completeCurrentSet();
       } else if (seedKind === 'rest') {
         usePreferencesStore.setState({ preworkBreatherEnabled: false });
-        resetStore({ battery: 'half' });
+        resetStore({ battery: 'half', liftWeights: { squat: 70 } });
         useSessionStore.getState().startEmptyBar();
         advanceToSetIndex(firstWorkSetIndexFor('squat'));
         useSessionStore.getState().completeCurrentSet(5);
       } else if (seedKind === 'stationShift') {
-        resetStore({ battery: 'half' });
+        resetStore({ battery: 'half', liftWeights: { squat: 70 } });
         useSessionStore.getState().startEmptyBar();
         advanceToSetIndex(lastLiftSetIndex('squat'));
         useSessionStore.getState().completeCurrentSet(5);
       } else {
-        resetStore({ battery: 'half' });
+        resetStore({ battery: 'half', liftWeights: { squat: 70 } });
         useSessionStore.getState().startEmptyBar();
         advanceToSetIndex(lastLiftSetIndex('squat'));
         useSessionStore.getState().completeCurrentSet(5);
@@ -661,7 +668,7 @@ describe('Android back handling across session screens', () => {
       await flushAll();
       expect(screen.getByTestId(screenTestId)).toBeTruthy();
 
-      expect(pressHardwareBack()).toBe(true);
+      expect(await pressHardwareBack()).toBe(true);
       expect(screen.getByTestId('pause-workout-modal')).toBeTruthy();
       await fireEvent.press(screen.getByTestId('pause-keep-lifting-button'));
 
@@ -672,7 +679,7 @@ describe('Android back handling across session screens', () => {
       expect(state.completedSets).toEqual(completedBefore);
       expect(state.restEndsAt).toBe(restEndsAtBefore);
       expect(state.breatherEndsAt).toBe(breatherEndsAtBefore);
-      screen.unmount();
+      await screen.unmount();
     }
   );
 
@@ -685,7 +692,7 @@ describe('Android back handling across session screens', () => {
     );
     mockedCancel.mockClear();
 
-    expect(pressHardwareBack()).toBe(true);
+    expect(await pressHardwareBack()).toBe(true);
     expect(screen.getByTestId('pause-workout-modal')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('pause-keep-lifting-button'));
     await flushAll();
@@ -713,7 +720,7 @@ describe('Android back handling across session screens', () => {
     const platesBefore = [...stateBefore.loadedPlatesPerSideKg];
     mockedCancel.mockClear();
 
-    expect(pressHardwareBack()).toBe(true);
+    expect(await pressHardwareBack()).toBe(true);
     expect(screen.getByTestId('pause-workout-modal')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('pause-save-leave-button'));
     await flushAll();
@@ -761,7 +768,7 @@ describe('Android back handling across session screens', () => {
     const restEndsAtBefore = before.restEndsAt;
     mockedCancel.mockClear();
 
-    expect(pressHardwareBack()).toBe(true);
+    expect(await pressHardwareBack()).toBe(true);
     expect(screen.getByTestId('pause-workout-modal')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('pause-discard-button'));
     expect(screen.getByTestId('pause-workout-title')).toHaveTextContent(
@@ -785,7 +792,7 @@ describe('Android back handling across session screens', () => {
     expect(await loadActiveSession()).not.toBeNull();
 
     // Reopen and confirm Discard.
-    expect(pressHardwareBack()).toBe(true);
+    expect(await pressHardwareBack()).toBe(true);
     await fireEvent.press(screen.getByTestId('pause-discard-button'));
     expect(screen.getByTestId('pause-workout-confirm-actions')).toBeTruthy();
     await fireEvent.press(
@@ -825,7 +832,7 @@ describe('Android back handling across session screens', () => {
   });
 
   it('keeps Bank today & head home unchanged: banks immediately when >=1 set is logged', async () => {
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     const screen = await renderScreen('light');
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
     await fireEvent.press(screen.getByTestId('done-reps-button'));
@@ -850,7 +857,7 @@ describe('Android back handling across session screens', () => {
     resetStore({ battery: 'low' });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
-    useSessionStore.getState().bankSession();
+    useSessionStore.getState().finishReducedSession();
     await flushAll();
     const screen = await renderScreen('light');
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
@@ -866,7 +873,7 @@ describe('Android back handling across session screens', () => {
     // Blur is not needed here: the note is not focused in this test.
     expect(screen.queryByTestId('pause-workout-modal')).toBeNull();
 
-    expect(pressHardwareBack()).toBe(true);
+    expect(await pressHardwareBack()).toBe(true);
     await flushAll();
 
     expect(screen.queryByTestId('banked-screen')).toBeNull();
@@ -899,14 +906,14 @@ describe('Android back handling across session screens', () => {
     expect(state.workoutId).toBe('B');
     expect(state.sessionHistory).toHaveLength(1);
     // Back on Launch keeps default behavior.
-    expect(pressHardwareBack()).toBe(false);
+    expect(await pressHardwareBack()).toBe(false);
   });
 
   it('Screen 5 Done CTA matches back behavior (same flush and Launch return)', async () => {
     resetStore({ battery: 'low' });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
-    useSessionStore.getState().bankSession();
+    useSessionStore.getState().finishReducedSession();
     await flushAll();
     const screen = await renderScreen('light');
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
@@ -928,7 +935,7 @@ describe('Android back handling across session screens', () => {
     resetStore({ battery: 'low' });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
-    useSessionStore.getState().bankSession();
+    useSessionStore.getState().finishReducedSession();
     await flushAll();
     const screen = await renderScreen('light');
     const dismissSpy = jest
@@ -938,7 +945,7 @@ describe('Android back handling across session screens', () => {
 
     await fireEvent(noteInput, 'focus');
     await fireEvent.changeText(noteInput, 'Note while focused');
-    expect(pressHardwareBack()).toBe(true);
+    expect(await pressHardwareBack()).toBe(true);
     expect(dismissSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
     expect(screen.queryByTestId('launch-screen')).toBeNull();
@@ -949,7 +956,7 @@ describe('Android back handling across session screens', () => {
     expect(state.workoutId).toBe('B');
 
     await fireEvent(noteInput, 'blur');
-    expect(pressHardwareBack()).toBe(true);
+    expect(await pressHardwareBack()).toBe(true);
     await flushAll();
     expect(screen.getByTestId('launch-screen')).toBeTruthy();
     expect(screen.queryByTestId('banked-screen')).toBeNull();

@@ -66,6 +66,8 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     battery: 'full',
     targetWeightKg: 20,
     liftWeights: {},
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     lifetimeBankKg: 0,
     completedSets: [],
@@ -518,7 +520,7 @@ describe('Drift-free rest cue scheduling and cancellation', () => {
   });
 
   it('cancels the pending cue when the final set auto-banks into Screen 5', async () => {
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     for (let guard = 0; guard < 8; guard += 1) {
       const state = useSessionStore.getState();
@@ -538,6 +540,14 @@ describe('Drift-free rest cue scheduling and cancellation', () => {
     await flushRestCueNotificationQueue();
     mockedCancel.mockClear();
     useSessionStore.getState().completeCurrentSet();
+    await flushRestCueNotificationQueue();
+    await flushActiveSessionPersistence();
+    expect(useSessionStore.getState().phase).toBe('batteryChoice');
+    expect(mockedCancel).toHaveBeenCalledWith(
+      REST_CUE_NOTIFICATION_IDENTIFIER
+    );
+
+    useSessionStore.getState().finishReducedSession();
     await flushRestCueNotificationQueue();
     await flushActiveSessionPersistence();
     expect(useSessionStore.getState().phase).toBe('banked');

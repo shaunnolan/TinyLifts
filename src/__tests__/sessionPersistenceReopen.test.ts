@@ -58,6 +58,8 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     battery: 'full',
     targetWeightKg: 20,
     liftWeights: {},
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     lifetimeBankKg: 0,
     completedSets: [],
@@ -154,7 +156,7 @@ describe('Active session persistence and reopen behavior', () => {
   });
 
   it('persists after start, every set, phase transitions, +30s, Skip rest, single-lift adjust, Save & leave, and clears on Discard/Screen 5', async () => {
-    resetStore({ battery: 'half' });
+    resetStore({ battery: 'half', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     await flushAll();
     let snap = await loadActiveSession();
@@ -265,7 +267,7 @@ describe('Active session persistence and reopen behavior', () => {
     expect(await loadActiveSession()).toBeNull();
 
     // Screen 5 commit clears the snapshot and cancels pending cues.
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
     await flushAll();
@@ -289,7 +291,7 @@ describe('Active session persistence and reopen behavior', () => {
 
   it('auto-resumes a fresh (<24h) saved session into its exact phase, set, and remaining countdown', async () => {
     usePreferencesStore.setState({ preworkBreatherEnabled: false });
-    resetStore({ battery: 'half' });
+    resetStore({ battery: 'half', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     advanceToWorkSetOneActive();
     useSessionStore.getState().completeCurrentSet(5);
@@ -331,7 +333,7 @@ describe('Active session persistence and reopen behavior', () => {
   });
 
   it('treats the exact 24-hour boundary as stale and exposes the saved session instead of auto-resuming', async () => {
-    resetStore({ battery: 'half' });
+    resetStore({ battery: 'half', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
     await flushAll();
@@ -489,7 +491,7 @@ describe('Active session persistence and reopen behavior', () => {
   });
 
   it('silently catches up an expired Pre-work Set Breather by committing Work set 1 target plates', async () => {
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     for (let guard = 0; guard < 8; guard += 1) {
       if (useSessionStore.getState().phase === 'breather') {
@@ -530,7 +532,7 @@ describe('Active session persistence and reopen behavior', () => {
   it('silently catches up an expired exercise transition rest card without pre-committing Lift N+1 plates', async () => {
     resetStore({
       battery: 'full',
-      liftWeights: { 'bench-press': 70 },
+      liftWeights: { squat: 70, 'bench-press': 70 },
     });
     useSessionStore.getState().startEmptyBar();
     for (let guard = 0; guard < 120; guard += 1) {
@@ -621,7 +623,7 @@ describe('Active session persistence and reopen behavior', () => {
   });
 
   it('resumes and discards a stale Launch unfinished-workout session without changing history or rotation', async () => {
-    resetStore({ battery: 'half' });
+    resetStore({ battery: 'half', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
     await flushAll();
@@ -680,7 +682,7 @@ describe('Active session persistence and reopen behavior', () => {
 
   it('Save & leave persists an active rest session as-is and Resume restores or silently catches it up', async () => {
     usePreferencesStore.setState({ preworkBreatherEnabled: false });
-    resetStore({ battery: 'half' });
+    resetStore({ battery: 'half', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     advanceToWorkSetOneActive();
     useSessionStore.getState().completeCurrentSet(5);
@@ -713,7 +715,7 @@ describe('Active session persistence and reopen behavior', () => {
       buildWidgetSnapshot(
         selectSessionStateForWidget(useSessionStore.getState())
       ).nextLabel
-    ).toBe(buildDefaultWidgetSnapshot().nextLabel);
+    ).toBe(formatWidgetNextAction('Squat', 5, 30, false));
 
     expect(useSessionStore.getState().resumeSavedSession()).toBe(true);
     await flushAll();
@@ -756,7 +758,7 @@ describe('Active session persistence and reopen behavior', () => {
   });
 
   it('flushes Screen 5 effort/note and closes idempotently without a guard sheet', async () => {
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
     useSessionStore.getState().bankSession();

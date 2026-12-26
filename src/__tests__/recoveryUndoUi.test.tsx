@@ -2,7 +2,13 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
-import { act, fireEvent, render, within } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  within,
+} from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import {
@@ -162,7 +168,8 @@ describe('Recovery Undo links in rendered UI', () => {
     jest.clearAllMocks();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await cleanup();
     jest.useRealTimers();
   });
 
@@ -337,7 +344,7 @@ describe('Recovery Undo links in rendered UI', () => {
 
   it('shows Undo on the intra-lift Pre-work Set Breather after the final warm-up and persists the undo', async () => {
     usePreferencesStore.setState({ preworkBreatherEnabled: true });
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     const plan = plannedSets();
     const squatWarmups = plan
@@ -491,7 +498,7 @@ describe('Recovery Undo links in rendered UI', () => {
   it('omits Undo on intermediate warm-ups, final-warm-up rest fallback, transition rest, and Screen 5', async () => {
     // Intermediate warm-up advances straight to Screen 2 with no Undo link.
     usePreferencesStore.setState({ preworkBreatherEnabled: false });
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     const screen = await renderScreen('light');
     await fireEvent.press(screen.getByTestId('done-reps-button'));
@@ -503,7 +510,7 @@ describe('Recovery Undo links in rendered UI', () => {
     expect(screen.queryByTestId('breather-undo-button')).toBeNull();
     expect(screen.queryByTestId('station-shift-undo-button')).toBeNull();
     expect(screen.queryByText(/Undo/)).toBeNull();
-    screen.unmount();
+    await screen.unmount();
 
     // Final warm-up rest fallback (breather preference off) has no Undo link.
     const plan = plannedSets();
@@ -511,7 +518,7 @@ describe('Recovery Undo links in rendered UI', () => {
       .map((set, index) => ({ set, index }))
       .filter(({ set }) => set.liftId === 'squat' && set.role === 'warmup');
     const finalWarmup = warmupSets[warmupSets.length - 1];
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     advanceToSetIndex(finalWarmup.index);
     const fallbackRest = await renderScreen('light');
@@ -522,7 +529,7 @@ describe('Recovery Undo links in rendered UI', () => {
     expect(selectUndoableSet(useSessionStore.getState())).toBeNull();
     expect(fallbackRest.queryByTestId('rest-undo-button')).toBeNull();
     expect(fallbackRest.queryByText(/Undo/)).toBeNull();
-    fallbackRest.unmount();
+    await fallbackRest.unmount();
 
     // Station Shift -> Exercise Transition Rest Card has no Undo link.
     resetStore({ battery: 'half' });
@@ -545,7 +552,7 @@ describe('Recovery Undo links in rendered UI', () => {
     expect(selectUndoableSet(useSessionStore.getState())).toBeNull();
     expect(shiftScreen.queryByTestId('breather-undo-button')).toBeNull();
     expect(shiftScreen.queryByText(/Undo/)).toBeNull();
-    shiftScreen.unmount();
+    await shiftScreen.unmount();
 
     // Screen 5 session complete has no Undo affordance.
     resetStore({ battery: 'low', restCuePlayed: false });
@@ -557,6 +564,11 @@ describe('Recovery Undo links in rendered UI', () => {
     advanceToSetIndex(workIndex);
     const bankedScreen = await renderScreen('light');
     await fireEvent.press(bankedScreen.getByTestId('done-reps-button'));
+    await flushSessionAsync();
+    expect(bankedScreen.getByTestId('battery-choice-screen')).toBeTruthy();
+    await fireEvent.press(
+      bankedScreen.getByTestId('battery-choice-finish-button')
+    );
     await flushSessionAsync();
     expect(useSessionStore.getState().phase).toBe('banked');
     expect(bankedScreen.getByTestId('banked-screen')).toBeTruthy();
@@ -575,7 +587,7 @@ describe('Recovery Undo links in rendered UI', () => {
       ['light', 390],
     ] as const) {
       usePreferencesStore.setState({ preworkBreatherEnabled: false });
-      resetStore({ battery: 'low' });
+      resetStore({ battery: 'half' });
       useSessionStore.getState().startEmptyBar();
       const plan = plannedSets();
       const workIndex = plan.findIndex(
@@ -599,7 +611,7 @@ describe('Recovery Undo links in rendered UI', () => {
       const textStyle = flattenedStyle(screen.getByText(label));
       expect(textStyle.color).toBe(UNDO_LINK_COLORS[theme].undoInk);
       expect(textStyle.fontVariant).toContain('tabular-nums');
-      screen.unmount();
+      await screen.unmount();
     }
   });
 });

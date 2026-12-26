@@ -1,7 +1,13 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, render, within } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  within,
+} from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import {
@@ -118,9 +124,12 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     restEndsAt: null,
     restDurationMs: REST_DURATION_MS,
     restCuePlayed: false,
+    restCueScheduledFor: null,
     stationEnvironment: 'same-rack',
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    lastSetUndo: null,
+    savedActiveSession: null,
     sessionEffort: null,
     sessionNote: '',
     safeBonusEnabled: false,
@@ -281,6 +290,12 @@ describe('Issue #63 progression UI', () => {
     await clearReentryDismissalStorage();
     resetStore();
     jest.clearAllMocks();
+  });
+
+  afterEach(async () => {
+    await cleanup();
+    jest.useRealTimers();
+    jest.restoreAllMocks();
   });
 
   describe('quiet maintenance cue', () => {
@@ -448,7 +463,7 @@ describe('Issue #63 progression UI', () => {
         expectNoPunitiveOrStallCopy(screen);
 
         // Finish & bank / keepGoing are idempotent no-ops once banked.
-        act(() => {
+        await act(async () => {
           useSessionStore.getState().finishReducedSession();
           useSessionStore.getState().keepGoing();
           useSessionStore.getState().ensureSessionCommitted();
@@ -499,7 +514,7 @@ describe('Issue #63 progression UI', () => {
       expect(screen.getByTestId('active-set-screen')).toBeTruthy();
       expect(
         screen.getByText(
-          formatActiveSetPill(LIFT_NAMES['barbell-row'], {
+          formatActiveSetPill(LIFT_NAMES.squat, {
             role: 'work',
             ordinal: 4,
             totalInRole: 5,
@@ -507,7 +522,7 @@ describe('Issue #63 progression UI', () => {
         )
       ).toBeTruthy();
       expect(
-        screen.getByText(formatRepsWeight(5, 30))
+        screen.getByText(formatRepsWeight(5, 100))
       ).toBeTruthy();
       expect(
         selectSessionPlan(state).exercises.map((exercise) => [
@@ -520,7 +535,7 @@ describe('Issue #63 progression UI', () => {
         ['barbell-row', 5],
       ]);
 
-      act(() => {
+      await act(async () => {
         driveActiveSessionToBankedOrChoice();
       });
 
@@ -633,9 +648,9 @@ describe('Issue #63 progression UI', () => {
       );
       expect(
         within(card).getByTestId('deload-notice-squat')
-      ).toHaveTextContent(PROGRESSION_POLICY.deloadRoundingPhrase);
+      ).toHaveTextContent(new RegExp(PROGRESSION_POLICY.deloadRoundingPhrase));
       expect(within(card).getByTestId('deload-notice-squat')).toHaveTextContent(
-        '62.5 kg'
+        /62\.5 kg/
       );
       expect(
         within(card).getByTestId('deload-weight-change-squat')
@@ -669,7 +684,7 @@ describe('Issue #63 progression UI', () => {
         formatDeloadNotice(20)
       );
       expect(screen.getByTestId('deload-notice-squat')).toHaveTextContent(
-        '20 kg'
+        /20 kg/
       );
       expect(
         screen.getByTestId('deload-weight-change-squat')

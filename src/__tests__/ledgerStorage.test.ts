@@ -28,6 +28,9 @@ function resetStore() {
     liftWeights: {},
     stallCounts: {},
     sessionExtended: false,
+    lastSetUndo: null,
+    savedActiveSession: null,
+    restCueScheduledFor: null,
     restEndsAt: null,
     breatherEndsAt: null,
     restCuePlayed: false,
@@ -42,9 +45,6 @@ function resetStore() {
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
-    lastSetUndo: null,
-    restCueScheduledFor: null,
-    savedActiveSession: null,
   });
 }
 
@@ -277,6 +277,15 @@ describe('Session store ledger + session log persistence', () => {
   });
 
   it('persists a banked workout and restores it across a simulated restart', async () => {
+    useSessionStore.setState({ liftWeights: { squat: 70 } });
+    const expectedNextUpLabel = buildNextUp(
+      'stronglifts-5x5',
+      'A',
+      undefined,
+      undefined,
+      20,
+      { liftWeights: { squat: 70 } }
+    ).label;
     const store = useSessionStore.getState();
     store.startEmptyBar();
     useSessionStore.getState().completeCurrentSet(); // warm-up 5 × 30 = 150 kg
@@ -296,7 +305,7 @@ describe('Session store ledger + session log persistence', () => {
       effort: 'grind',
       note: 'Last rep was a grind',
       nextUpWorkoutId: 'B',
-      nextUpLabel: buildNextUp('stronglifts-5x5', 'A').label,
+      nextUpLabel: expectedNextUpLabel,
       completedSets: [
         { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
       ],
@@ -315,13 +324,22 @@ describe('Session store ledger + session log persistence', () => {
     expect(hydrated.lastSession?.effort).toBe('grind');
     expect(hydrated.lastSession?.note).toBe('Last rep was a grind');
     expect(hydrated.lastSession?.nextUpLabel).toBe(
-      buildNextUp('stronglifts-5x5', 'A').label
+      expectedNextUpLabel
     );
     expect(hydrated.lastSession?.completedSets).toHaveLength(1);
     expect(hydrated.sessionHistory).toHaveLength(1);
   });
 
   it('accumulates lifetime bank and sessions across consecutive sessions', async () => {
+    useSessionStore.setState({ liftWeights: { squat: 70 } });
+    const expectedNextUpLabel = buildNextUp(
+      'stronglifts-5x5',
+      'B',
+      undefined,
+      undefined,
+      20,
+      { liftWeights: { squat: 70 } }
+    ).label;
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
     useSessionStore.getState().finishRest();
@@ -344,7 +362,7 @@ describe('Session store ledger + session log persistence', () => {
     expect(state.lastSession?.workoutId).toBe('B');
     expect(state.lastSession?.nextUpWorkoutId).toBe('A');
     expect(state.lastSession?.nextUpLabel).toBe(
-      buildNextUp('stronglifts-5x5', 'B').label
+      expectedNextUpLabel
     );
 
     resetStore();
@@ -434,6 +452,8 @@ describe('Session store ledger + session log persistence', () => {
       }
     }
     useSessionStore.getState().completeCurrentSet();
+    expect(useSessionStore.getState().phase).toBe('batteryChoice');
+    useSessionStore.getState().finishReducedSession();
     await flushLedgerPersistence();
 
     const state = useSessionStore.getState();
@@ -467,6 +487,7 @@ describe('Session store ledger + session log persistence', () => {
     expect(useSessionStore.getState().sessionsBanked).toBe(2);
 
     useSessionStore.getState().startEmptyBar();
+    useSessionStore.setState({ liftWeights: { squat: 70 } });
     useSessionStore.getState().completeCurrentSet();
     useSessionStore.getState().finishRest();
     useSessionStore.getState().bankSession();

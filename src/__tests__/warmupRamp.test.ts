@@ -204,13 +204,32 @@ describe('Warm-up ramp scaling', () => {
   });
 
   it('keeps the exact same primary-lift warm-up ramp across Low, Half, and Full Battery', () => {
-    const low = generateSessionPlan('stronglifts-5x5', 'A', 'low');
-    const half = generateSessionPlan('stronglifts-5x5', 'A', 'half');
-    const full = generateSessionPlan('stronglifts-5x5', 'A', 'full');
+    const weights = { squat: 70 };
+    const low = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'low',
+      undefined,
+      weights
+    );
+    const half = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'half',
+      undefined,
+      weights
+    );
+    const full = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'full',
+      undefined,
+      weights
+    );
 
     const warmups = (plan: typeof full) =>
-      expandPlanSets(plan)
-        .filter((set) => set.role === 'warmup')
+      expandPlanSets(plan, weights)
+        .filter((set) => set.liftId === 'squat' && set.role === 'warmup')
         .map((set) => ({
           liftId: set.liftId,
           ordinal: set.ordinal,
@@ -299,7 +318,7 @@ describe('Warm-up ramp scaling', () => {
   });
 
   it('omits warm-ups on secondary lifts whose working weight is at or below the bar', () => {
-    const weights = { 'bench-press': 20, 'barbell-row': 15 };
+    const weights = { squat: 70, 'bench-press': 20, 'barbell-row': 15 };
     const plan = generateSessionPlan(
       'stronglifts-5x5',
       'A',
@@ -331,7 +350,11 @@ describe('Warm-up ramp scaling', () => {
   it('uses the full ramp when a working-weight override changes the load', () => {
     const low = generateSessionPlan('stronglifts-5x5', 'A', 'low');
     const full = generateSessionPlan('stronglifts-5x5', 'A', 'full');
-    const weights = { squat: 100 };
+    const weights = {
+      squat: 100,
+      'bench-press': 20,
+      'barbell-row': 20,
+    };
 
     const lowWarmups = expandPlanSets(low, weights).filter(
       (set) => set.role === 'warmup'
@@ -346,14 +369,21 @@ describe('Warm-up ramp scaling', () => {
   });
 
   it('resolves each warm-up set target weight from its ordinal without battery input', () => {
+    const weights = { squat: 70 };
     const ramp = generateWarmupRamp(70);
     ramp.forEach((step, index) => {
       expect(
-        getSetTargetWeightKg({ liftId: 'squat', role: 'warmup', ordinal: index + 1 })
+        getSetTargetWeightKg(
+          { liftId: 'squat', role: 'warmup', ordinal: index + 1 },
+          weights
+        )
       ).toBe(step.weightKg);
     });
     expect(
-      getSetTargetWeightKg({ liftId: 'squat', role: 'work', ordinal: 1 })
+      getSetTargetWeightKg(
+        { liftId: 'squat', role: 'work', ordinal: 1 },
+        weights
+      )
     ).toBe(70);
   });
 
@@ -396,8 +426,15 @@ describe('Warm-up ramp scaling', () => {
   });
 
   it('progresses through every warm-up set before work sets', () => {
-    const plan = generateSessionPlan('stronglifts-5x5', 'A', 'low');
-    const sets = expandPlanSets(plan);
+    const weights = { squat: 70 };
+    const plan = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'low',
+      undefined,
+      weights
+    );
+    const sets = expandPlanSets(plan, weights);
     expect(sets.map((set) => [set.role, set.ordinal, set.reps, set.weightKg])).toEqual([
       ['warmup', 1, 5, 30],
       ['warmup', 2, 5, 40],
@@ -413,7 +450,9 @@ describe('Warm-up ramp scaling', () => {
       reps: number;
     }> = [];
     for (const set of sets) {
-      expect(getCurrentPlannedSet(plan, completed)?.key).toBe(set.key);
+      expect(getCurrentPlannedSet(plan, completed, weights)?.key).toBe(
+        set.key
+      );
       completed.push({
         liftId: 'squat',
         role: set.role,
@@ -421,7 +460,7 @@ describe('Warm-up ramp scaling', () => {
         reps: set.reps,
       });
     }
-    expect(getCurrentPlannedSet(plan, completed)).toBeNull();
+    expect(getCurrentPlannedSet(plan, completed, weights)).toBeNull();
   });
 
   describe('optional empty-bar primer cue', () => {

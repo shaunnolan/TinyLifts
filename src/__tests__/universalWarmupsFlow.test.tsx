@@ -171,7 +171,7 @@ describe('Universal warm-ups for every exercise', () => {
 
   it('derives per-lift warm-up counts and counters from actual working weights', () => {
     const config = equipmentConfig();
-    const liftWeights = { 'bench-press': 70, 'barbell-row': 60 };
+    const liftWeights = { squat: 70, 'bench-press': 70, 'barbell-row': 60 };
     const plan = selectSessionPlan({
       programId: 'stronglifts-5x5',
       workoutId: 'A',

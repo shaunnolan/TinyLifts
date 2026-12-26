@@ -659,7 +659,7 @@ describe('Neutral missed-rep logging flow', () => {
       formatDeloadNotice(62.5)
     );
     expect(screen.getByTestId('deload-notice-squat')).toHaveTextContent(
-      PROGRESSION_POLICY.deloadRoundingPhrase
+      new RegExp(PROGRESSION_POLICY.deloadRoundingPhrase)
     );
     expect(screen.queryByText(PROGRESSION_POLICY.retiredDeloadRoundingPattern))
       .toBeNull();

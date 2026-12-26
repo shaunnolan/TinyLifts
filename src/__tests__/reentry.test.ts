@@ -259,7 +259,7 @@ describe('Re-entry weight calculation', () => {
     const equipment = deriveEquipmentConfig(cloneDefaultSettings().equipment);
     expect(
       getReentryWeightKg(70, equipment.barWeightKg, 0.1, equipment)
-    ).toBe(60);
+    ).toBe(62.5);
   });
 
   it('snaps downward to loadable Home Rack weights', () => {

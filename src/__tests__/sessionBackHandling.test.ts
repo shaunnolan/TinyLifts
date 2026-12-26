@@ -45,6 +45,8 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     battery: 'full',
     targetWeightKg: 20,
     liftWeights: {},
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     lifetimeBankKg: 0,
     completedSets: [],
@@ -201,7 +203,7 @@ describe('Back-button decision matrix and safe-exit store actions', () => {
   });
 
   it('saves and leaves an active session with logged sets, then resumes it exactly', async () => {
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
     const beforeLeave = useSessionStore.getState();
@@ -235,7 +237,7 @@ describe('Back-button decision matrix and safe-exit store actions', () => {
       buildWidgetSnapshot(
         selectSessionStateForWidget(useSessionStore.getState())
       ).nextLabel
-    ).toBe(buildDefaultWidgetSnapshot().nextLabel);
+    ).toBe(formatWidgetNextAction('Squat', 5, 30, false));
 
     expect(useSessionStore.getState().resumeSavedSession()).toBe(true);
     await flushAll();
@@ -278,7 +280,7 @@ describe('Back-button decision matrix and safe-exit store actions', () => {
       buildWidgetSnapshot(
         selectSessionStateForWidget(useSessionStore.getState())
       ).nextLabel
-    ).toBe(buildDefaultWidgetSnapshot().nextLabel);
+    ).toBe(formatWidgetNextAction('Squat', 5, 30, false));
 
     // Discard from a resting state clears timers/feedback/undo/cues too.
     resetStore({ battery: 'half' });
@@ -317,7 +319,7 @@ describe('Back-button decision matrix and safe-exit store actions', () => {
   });
 
   it('matches Done from Screen 5: flushes effort/note and closes idempotently with no guard sheet', async () => {
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
     useSessionStore.getState().bankSession();

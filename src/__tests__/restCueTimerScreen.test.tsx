@@ -2,7 +2,12 @@ import React from 'react';
 import { AppState, Vibration } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as ExpoAudio from 'expo-audio';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+} from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import {
@@ -130,7 +135,8 @@ describe('Timer screen T-minus 30s local cue wiring', () => {
     resetStore();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await cleanup();
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
@@ -188,7 +194,7 @@ describe('Timer screen T-minus 30s local cue wiring', () => {
       REST_CUE_NOTIFICATION_IDENTIFIER
     );
     expect(mockedSchedule).not.toHaveBeenCalled();
-    screen.unmount();
+    await screen.unmount();
   });
 
   it('never schedules a local cue at or inside the final 30s or for an expired rest', async () => {
@@ -207,7 +213,7 @@ describe('Timer screen T-minus 30s local cue wiring', () => {
       await flushRestCueNotificationQueue();
     });
     expect(mockedSchedule).not.toHaveBeenCalled();
-    insideWindow.unmount();
+    await insideWindow.unmount();
 
     resetStore({
       phase: 'rest',
@@ -225,7 +231,7 @@ describe('Timer screen T-minus 30s local cue wiring', () => {
     });
     expect(mockedSchedule).not.toHaveBeenCalled();
     expect(useSessionStore.getState().phase).toBe('active');
-    expired.unmount();
+    await expired.unmount();
   });
 
   it('does not cancel the pending cue merely on backgrounding/screen lock', async () => {
@@ -256,7 +262,7 @@ describe('Timer screen T-minus 30s local cue wiring', () => {
     expect(useSessionStore.getState().restCueScheduledFor).toBe(
       getRestCueTargetAt(baseTime + REST_DURATION_MS)
     );
-    screen.unmount();
+    await screen.unmount();
   });
 
   it('suppresses a duplicate in-app cue when returning inside the final 30s after the local cue was due', async () => {
@@ -295,7 +301,7 @@ describe('Timer screen T-minus 30s local cue wiring', () => {
     expect(useSessionStore.getState().restCueScheduledFor).toBeNull();
     expect(vibrateSpy).not.toHaveBeenCalled();
     expect(createAudioPlayerMock).not.toHaveBeenCalled();
-    screen.unmount();
+    await screen.unmount();
   });
 
   it('never schedules the T-minus cue on the Pre-work Set Breather or the exercise transition rest card', async () => {
@@ -317,7 +323,7 @@ describe('Timer screen T-minus 30s local cue wiring', () => {
     expect(mockedSchedule).not.toHaveBeenCalled();
     expect(vibrateSpy).not.toHaveBeenCalled();
     expect(createAudioPlayerMock).not.toHaveBeenCalled();
-    breather.unmount();
+    await breather.unmount();
 
     resetStore({
       phase: 'breather',
@@ -333,6 +339,6 @@ describe('Timer screen T-minus 30s local cue wiring', () => {
     expect(transition.getByTestId('transition-rest-screen')).toBeTruthy();
     expect(mockedSchedule).not.toHaveBeenCalled();
     expect(restCueCancelCount()).toBe(0);
-    transition.unmount();
+    await transition.unmount();
   });
 });

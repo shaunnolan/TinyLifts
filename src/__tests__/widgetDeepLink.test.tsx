@@ -101,6 +101,7 @@ describe('Widget deep links', () => {
   });
 
   it('preserves in-progress session state when already active', () => {
+    useSessionStore.setState({ liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
     const before = useSessionStore.getState();

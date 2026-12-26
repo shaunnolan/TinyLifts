@@ -3,7 +3,13 @@ import { StyleSheet, Vibration } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ExpoAudio from 'expo-audio';
 import * as Notifications from 'expo-notifications';
-import { act, fireEvent, render, within } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  within,
+} from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
 import { UNFINISHED_WORKOUT_CARD_MIN_TOUCH_HEIGHT } from '../components/UnfinishedWorkoutCard';
@@ -38,6 +44,7 @@ import {
   type PersistedActiveSession,
 } from '../session/activeSession';
 import { usePreferencesStore } from '../store/preferencesStore';
+import type { WorkingWeightsKg } from '../program/liftWeights';
 import {
   hydrateActiveSessionFromStorage,
   selectSessionStateForWidget,
@@ -133,19 +140,23 @@ function flattenedStyle(node: { props: { style?: unknown } }) {
   >;
 }
 
-function plannedSets(battery: BatteryLevel = 'half'): PlannedSet[] {
+function plannedSets(
+  battery: BatteryLevel = 'half',
+  workingWeights: WorkingWeightsKg = {}
+): PlannedSet[] {
   return expandPlanSets(
-    generateSessionPlan('stronglifts-5x5', 'A', battery),
-    {}
+    generateSessionPlan('stronglifts-5x5', 'A', battery, undefined, workingWeights),
+    workingWeights
   );
 }
 
 function completedThrough(
   predicate: (set: PlannedSet) => boolean,
-  battery: BatteryLevel = 'half'
+  battery: BatteryLevel = 'half',
+  workingWeights: WorkingWeightsKg = {}
 ): CompletedSetRecord[] {
   const result: CompletedSetRecord[] = [];
-  for (const set of plannedSets(battery)) {
+  for (const set of plannedSets(battery, workingWeights)) {
     result.push({
       liftId: set.liftId,
       role: set.role,
@@ -344,7 +355,8 @@ describe('Launch Unfinished workout card & hydration', () => {
     jest.clearAllMocks();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await cleanup();
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
@@ -444,7 +456,7 @@ describe('Launch Unfinished workout card & hydration', () => {
     expect(greetingIndex).toBeGreaterThanOrEqual(0);
     expect(cardIndex).toBeGreaterThan(greetingIndex);
     expect(runwayIndex).toBeGreaterThan(cardIndex);
-    screen.unmount();
+    await screen.unmount();
   });
 
   it('places the card below the Shame-Free Re-entry Card and above Quick prep, and renders nothing when absent', async () => {
@@ -476,7 +488,7 @@ describe('Launch Unfinished workout card & hydration', () => {
     expect(reentryIndex).toBeGreaterThan(greetingIndex);
     expect(unfinishedIndex).toBeGreaterThan(reentryIndex);
     expect(runwayIndex).toBeGreaterThan(unfinishedIndex);
-    both.unmount();
+    await both.unmount();
 
     // Hidden card contributes no wrapper or gap.
     resetStore();
@@ -488,7 +500,7 @@ describe('Launch Unfinished workout card & hydration', () => {
     expect(hiddenOrder.indexOf('#runway-pill')).toBeGreaterThan(
       hiddenOrder.indexOf('Welcome back. Zero pressure today.')
     );
-    hidden.unmount();
+    await hidden.unmount();
   });
 
   it('Resume restores the exact saved phase, set, undo marker, and remaining countdown', async () => {
@@ -532,7 +544,7 @@ describe('Launch Unfinished workout card & hydration', () => {
       completedSets: snapshot.completedSets,
       loadedPlatesPerSideKg: [25],
     });
-    screen.unmount();
+    await screen.unmount();
   });
 
   it('Resume applies silent catch-up when the saved timer expired while closed', async () => {
@@ -602,7 +614,7 @@ describe('Launch Unfinished workout card & hydration', () => {
       lastSetUndo: null,
       completedSets,
     });
-    screen.unmount();
+    await screen.unmount();
   });
 
   it('Discard clears the persisted session, cues, and card without touching history, weights, or rotation', async () => {
@@ -650,7 +662,7 @@ describe('Launch Unfinished workout card & hydration', () => {
     expect(state.completedSets).toEqual([]);
     expect(state.restEndsAt).toBeNull();
     expect(state.lastSetUndo).toBeNull();
-    screen.unmount();
+    await screen.unmount();
   });
 
   it('Discard on an empty ledger refreshes the widget to the Launch preview', async () => {
@@ -673,11 +685,11 @@ describe('Launch Unfinished workout card & hydration', () => {
       ).nextLabel
     ).toBe(buildDefaultWidgetSnapshot().nextLabel);
     expect(await loadActiveSession()).toBeNull();
-    screen.unmount();
+    await screen.unmount();
   });
 
   it('shows the Launch card after Save & leave and reopens the saved session on Resume', async () => {
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
     const completedBefore = [
@@ -715,7 +727,7 @@ describe('Launch Unfinished workout card & hydration', () => {
     expect(state.phase).toBe('active');
     expect(state.completedSets).toEqual(completedBefore);
     expect(state.savedActiveSession).toBeNull();
-    screen.unmount();
+    await screen.unmount();
   });
 
   it('auto-resumes fresh (<24h) snapshots with the exact checked phase and countdown', async () => {
@@ -744,11 +756,12 @@ describe('Launch Unfinished workout card & hydration', () => {
     expect(screen.getByTestId('rest-timer-display')).toHaveTextContent(
       formatRestTime(75_000)
     );
-    screen.unmount();
+    await screen.unmount();
   });
 
   it('auto-resumes a fresh snapshot with an expired breather silently onto Work set 1 with committed plates', async () => {
-    const squatSets = plannedSets('low').filter(
+    const liftWeights = { squat: 70 };
+    const squatSets = plannedSets('low', liftWeights).filter(
       (set) => set.liftId === 'squat'
     );
     const squatWarmups = squatSets.filter((set) => set.role === 'warmup');
@@ -758,11 +771,13 @@ describe('Launch Unfinished workout card & hydration', () => {
         set.liftId === 'squat' &&
         set.role === lastWarmup.role &&
         set.ordinal === lastWarmup.ordinal,
-      'low'
+      'low',
+      liftWeights
     );
     const fresh = makeSnapshot({
       phase: 'breather',
       battery: 'low',
+      liftWeights,
       lastActiveAt: baseTime - 120_000,
       completedSets,
       loadedPlatesPerSideKg: [5, 5, 5, 5],
@@ -799,7 +814,7 @@ describe('Launch Unfinished workout card & hydration', () => {
       breatherEndsAt: null,
       loadedPlatesPerSideKg: [25],
     });
-    screen.unmount();
+    await screen.unmount();
   });
 
   it.each([
@@ -855,12 +870,12 @@ describe('Launch Unfinished workout card & hydration', () => {
         ).color
       ).toBe(palette.inkSecondary);
       expectRecoveryTonePolicy(collectCardText(screen.toJSON()).join(' '));
-      screen.unmount();
+      await screen.unmount();
     }
   );
 
   it('persists snapshots supplied through hydration identical to the store snapshot shape', async () => {
-    resetStore({ battery: 'low' });
+    resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     useSessionStore.getState().completeCurrentSet();
     const built = buildActiveSessionSnapshot(
@@ -868,6 +883,7 @@ describe('Launch Unfinished workout card & hydration', () => {
       baseTime - 1_000
     );
     expect(built).not.toBeNull();
+    await flushAll();
     resetStore();
     await AsyncStorage.setItem(
       ACTIVE_SESSION_STORAGE_KEY,

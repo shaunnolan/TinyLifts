@@ -99,7 +99,7 @@ describe('Program engine', () => {
           reps: 5,
         });
 
-        const sets = expandPlanSets(plan);
+        const sets = expandPlanSets(plan, { squat: 70 });
         expect(sets.map((s) => [s.liftName, s.role, s.ordinal, s.reps])).toEqual([
           [LIFT_NAMES.squat, 'warmup', 1, 5],
           [LIFT_NAMES.squat, 'warmup', 2, 5],
@@ -362,10 +362,11 @@ describe('Program engine', () => {
         'A',
         'full',
         { barWeightKg: 20 },
-        { 'bench-press': 20, 'barbell-row': 15 }
+        { squat: 70, 'bench-press': 20, 'barbell-row': 15 }
       );
       expect(plan.exercises.map((e) => e.warmUpSets)).toEqual([4, 0, 0]);
       const sets = expandPlanSets(plan, {
+        squat: 70,
         'bench-press': 20,
         'barbell-row': 15,
       });

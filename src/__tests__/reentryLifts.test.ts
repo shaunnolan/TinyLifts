@@ -80,6 +80,9 @@ describe('Re-entry program lift helpers', () => {
     const allBar = getReentryProgramSuggestions('stronglifts-5x5', {
       liftWeights: {
         squat: 20,
+        'bench-press': 20,
+        'barbell-row': 20,
+        'overhead-press': 20,
         deadlift: 20,
       },
       equipmentConfig: config,
