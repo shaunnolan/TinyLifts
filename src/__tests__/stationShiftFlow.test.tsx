@@ -9,6 +9,7 @@ import {
   formatActiveSetPill,
   formatEmptyBarReadySubtext,
   formatRepsWeight,
+  formatRoundedWeightNote,
   formatRestStatusLabel,
   formatStationContextPill,
   formatStationCtaLabel,
@@ -26,10 +27,17 @@ import {
 } from '../copy/restCopy';
 import { CHECKMARK } from '../copy/launchCopy';
 import {
+  DEFAULT_APP_SETTINGS,
+  deriveEquipmentConfig,
+} from '../settings/settings';
+import {
   STATION_SHIFT_COPY,
   STATION_SHIFT_POLICY,
 } from '../copy/stationShiftCopy';
-import { describePlatesForUnload } from '../program/stationShift';
+import {
+  describePlatesForUnload,
+  describePlatesPerSide,
+} from '../program/stationShift';
 import {
   expandPlanSets,
   generateSessionPlan,
@@ -75,6 +83,7 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     loadedPlatesPerSideKg: [],
     restEndsAt: null,
     restCuePlayed: false,
+    equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     ...overrides,
   });
 }
@@ -90,8 +99,6 @@ const squatLabel = sentenceCaseLiftName('squat');
 const benchPressLabel = sentenceCaseLiftName('bench-press');
 const overheadPressLabel = sentenceCaseLiftName('overhead-press');
 const barbellRowLabel = sentenceCaseLiftName('barbell-row');
-const lowerFirst = (value: string) =>
-  value.charAt(0).toLowerCase() + value.slice(1);
 
 const bannedStepPhrasePattern = new RegExp(
   STATION_SHIFT_POLICY.bannedStepPhrases.join('|'),
@@ -105,6 +112,8 @@ const benchMentionPattern = new RegExp(
   STATION_SHIFT_POLICY.benchMentionTerm,
   'i'
 );
+const separateStationBannedPattern =
+  STATION_SHIFT_POLICY.bannedSeparateStationPattern;
 
 describe('Station Shift flow', () => {
   beforeEach(async () => {
@@ -230,7 +239,7 @@ describe('Station Shift flow', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        STATION_SHIFT_COPY.steps.weightDropUnloadAll(
+        STATION_SHIFT_COPY.steps.removeAllToTree(
           describePlatesForUnload([25])
         )
       )
@@ -243,6 +252,8 @@ describe('Station Shift flow', () => {
           reps: 5,
           weightKg: 20,
           isEmptyBar: true,
+          role: 'work',
+          ordinal: 1,
         })
       )
     ).toBeTruthy();
@@ -294,6 +305,22 @@ describe('Station Shift flow', () => {
     expect(
       screen.queryByText(STATION_SHIFT_COPY.setup.rollBenchIntoRack)
     ).toBeNull();
+    expect(
+      screen.getByText(
+        STATION_SHIFT_COPY.directives.separateStation.moveToStationForEmptyTarget(
+          STATION_SHIFT_COPY.stations.bench
+        )
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        STATION_SHIFT_COPY.steps.unloadSourceBar(
+          'squat bar',
+          describePlatesForUnload([25])
+        )
+      )
+    ).toBeTruthy();
+    expect(screen.queryByText(separateStationBannedPattern)).toBeNull();
     expect(useSessionStore.getState().stationEnvironment).toBe(
       'separate-station'
     );
@@ -405,32 +432,51 @@ describe('Station Shift flow', () => {
     const screen = await renderScreen();
     expect(screen.getByTestId('station-shift-screen')).toBeTruthy();
     expect(
-      screen.getByText(STATION_SHIFT_COPY.directives.directTransferSame)
+      screen.getByText(STATION_SHIFT_COPY.directives.floorPlatform)
     ).toBeTruthy();
     expect(
       screen.getByText(
-        STATION_SHIFT_COPY.setup.moveToStation(lowerFirst(barbellRowLabel))
+        STATION_SHIFT_COPY.steps.unloadSourceBarCompletely(
+          'bench bar',
+          describePlatesForUnload([10])
+        )
       )
     ).toBeTruthy();
+    expect(
+      screen.getByText(
+        STATION_SHIFT_COPY.steps.platformSeparate('barbell row')
+      )
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(STATION_SHIFT_COPY.setup.clearBenchFromRack)
+    ).toBeNull();
     expect(
       screen.getByText(
         formatStationStatusLine({
           liftName: barbellRowLabel,
           reps: 5,
-          weightKg: 40,
-          isEmptyBar: false,
+          weightKg: 20,
+          isEmptyBar: true,
+          role: 'warmup',
+          ordinal: 1,
         })
       )
     ).toBeTruthy();
-    expect(screen.queryByTestId('station-next-subtext')).toBeNull();
+    expect(screen.getByTestId('station-next-subtext')).toHaveTextContent(
+      formatEmptyBarReadySubtext(20)
+    );
     expect(screen.queryByText(legacyPhrasePattern)).toBeNull();
+    expect(screen.queryByText(separateStationBannedPattern)).toBeNull();
     expect(
       screen.getByText(formatStationCtaLabel(barbellRowLabel))
     ).toBeTruthy();
     expect(screen.getByTestId('station-step-type-1').props.children).toBe(
+      STATION_SHIFT_COPY.stepKindLabels.unload
+    );
+    expect(screen.getByTestId('station-step-type-2').props.children).toBe(
       STATION_SHIFT_COPY.stepKindLabels.setup
     );
-    expect(screen.queryByTestId('station-step-2')).toBeNull();
+    expect(screen.queryByTestId('station-step-3')).toBeNull();
     expect(screen.queryByText(/J-cup|safeties/i)).toBeNull();
 
     await fireEvent.press(
@@ -627,5 +673,62 @@ describe('Station Shift flow', () => {
       flattenedStyle(screen.getByTestId('continue-station-shift-button'))
         .backgroundColor
     ).toBe(darkPalette.accentPrimary);
+  });
+
+  it('renders a custom 7 kg bar with nearest-available achieved weight everywhere and no hardcoded 20 kg', async () => {
+    const config7 = deriveEquipmentConfig({
+      ...DEFAULT_APP_SETTINGS.equipment,
+      barWeightKg: 7,
+      barWeightPreset: 'custom',
+      customBarWeightKg: 7,
+    });
+    resetStore({
+      phase: 'stationShift',
+      equipmentConfig: config7,
+      loadedPlatesPerSideKg: [],
+      // Workout A has no deadlift, so this seeded pending target is used as-is.
+      pendingStationShift: {
+        fromLiftId: 'squat',
+        toLiftId: 'deadlift',
+        fromWeightKg: 7,
+        toWeightKg: 26,
+        nextReps: 5,
+        nextSetRole: 'warmup',
+        nextSetOrdinal: 1,
+      },
+    });
+
+    const screen = await renderScreen();
+    const deadliftLabel = sentenceCaseLiftName('deadlift');
+
+    expect(screen.getByTestId('station-shift-screen')).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatStationStatusLine({
+          liftName: deadliftLabel,
+          reps: 5,
+          weightKg: 27,
+          isEmptyBar: false,
+          role: 'warmup',
+          ordinal: 1,
+        })
+      )
+    ).toBeTruthy();
+    expect(screen.getByTestId('station-next-rounded-note')).toHaveTextContent(
+      formatRoundedWeightNote(27, 26)
+    );
+    expect(
+      screen.getByText(STATION_SHIFT_COPY.steps.rackBarAlreadyEmpty(7))
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        STATION_SHIFT_COPY.steps.addOnGroundBar(
+          describePlatesPerSide([10]),
+          27,
+          'deadlift'
+        )
+      )
+    ).toBeTruthy();
+    expect(screen.queryByText(/20 kg/)).toBeNull();
   });
 });

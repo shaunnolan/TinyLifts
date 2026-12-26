@@ -1,4 +1,4 @@
-import { formatRepsWeight } from './format';
+import { formatRepsWeight, formatSetSlotLabel } from './format';
 
 export const REST_SNACKS = [
   'Mobility snack: 3 deep bodyweight hip hinges',
@@ -41,10 +41,7 @@ export interface ExerciseTransitionTargetLineInput {
 export function formatExerciseTransitionTargetLine(
   input: ExerciseTransitionTargetLineInput
 ): string {
-  const setLabel =
-    input.role === 'warmup'
-      ? `Warm-up ${input.ordinal}`
-      : `Work set ${input.ordinal}`;
+  const setLabel = formatSetSlotLabel(input.role, input.ordinal);
   return `${setLabel} • ${formatRepsWeight(input.reps, input.weightKg)}`;
 }
 

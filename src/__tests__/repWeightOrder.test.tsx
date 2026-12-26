@@ -12,6 +12,10 @@ import {
   DEFAULT_APP_SETTINGS,
   deriveEquipmentConfig,
 } from '../settings/settings';
+import {
+  expandPlanSets,
+  generateSessionPlan,
+} from '../program/programEngine';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 
@@ -80,6 +84,8 @@ describe('Rep × weight ordering', () => {
         fromWeightKg: 70,
         toWeightKg: 20,
         nextReps: 5,
+        nextSetRole: 'work',
+        nextSetOrdinal: 1,
       },
     });
 
@@ -92,6 +98,8 @@ describe('Rep × weight ordering', () => {
           reps: 5,
           weightKg: 20,
           isEmptyBar: true,
+          role: 'work',
+          ordinal: 1,
         })
       )
     ).toBeTruthy();
@@ -99,30 +107,55 @@ describe('Rep × weight ordering', () => {
   });
 
   it('uses reps × weight for weighted station shift summaries', async () => {
+    const plan = generateSessionPlan('stronglifts-5x5', 'B', 'full');
+    const sets = expandPlanSets(plan);
+    const deadliftIndex = sets.findIndex(
+      (set) => set.liftId === 'deadlift'
+    );
+    const completedSets = sets.slice(0, deadliftIndex).map((set) => ({
+      liftId: set.liftId,
+      role: set.role,
+      ordinal: set.ordinal,
+      reps: set.reps,
+      targetReps: set.reps,
+      targetWeightKg: set.weightKg,
+    }));
+    const deadliftFirstSet = sets[deadliftIndex];
     resetStore({
       phase: 'stationShift',
-      loadedPlatesPerSideKg: [20, 5],
+      workoutId: 'B',
+      completedSets,
+      loadedPlatesPerSideKg: [],
       pendingStationShift: {
-        fromLiftId: 'squat',
+        fromLiftId: 'overhead-press',
         toLiftId: 'deadlift',
-        fromWeightKg: 70,
-        toWeightKg: 60,
-        nextReps: 5,
+        fromWeightKg: 20,
+        toWeightKg: deadliftFirstSet.weightKg,
+        nextReps: deadliftFirstSet.reps,
+        nextSetRole: deadliftFirstSet.role,
+        nextSetOrdinal: deadliftFirstSet.ordinal,
+        nextSetTotalInRole: deadliftFirstSet.totalInRole,
       },
     });
 
     const screen = await renderScreen();
 
+    expect(deadliftFirstSet.role).toBe('warmup');
+    expect(deadliftFirstSet.ordinal).toBe(1);
+    expect(deadliftFirstSet.weightKg).toBe(25);
     expect(
       screen.getByText(
         formatStationStatusLine({
           liftName: sentenceCaseLiftName('deadlift'),
-          reps: 5,
-          weightKg: 60,
+          reps: deadliftFirstSet.reps,
+          weightKg: deadliftFirstSet.weightKg,
           isEmptyBar: false,
+          role: deadliftFirstSet.role,
+          ordinal: deadliftFirstSet.ordinal,
         })
       )
     ).toBeTruthy();
-    expect(screen.queryByText(/60 kg × 5/)).toBeNull();
+    expect(screen.getByText('Next: Deadlift — Warm-up 1 (5 reps × 25 kg)')).toBeTruthy();
+    expect(screen.queryByText(/25 kg × 5/)).toBeNull();
   });
 });
