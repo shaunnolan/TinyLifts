@@ -83,7 +83,17 @@ const impactAsyncMock = Haptics.impactAsync as jest.Mock;
 const createAudioPlayerMock = ExpoAudio.createAudioPlayer as jest.Mock;
 const setAudioModeAsyncMock = ExpoAudio.setAudioModeAsync as jest.Mock;
 
-const nextUpAfterWorkoutA = buildNextUp('stronglifts-5x5', 'A').label;
+// Explicit loaded Squat fixture for the legacy ramp/warm-up scenarios in this
+// suite (StrongLifts day-one defaults are bar-relative).
+const FIXTURE_LIFT_WEIGHTS = { squat: 70 };
+const nextUpAfterWorkoutA = buildNextUp(
+  'stronglifts-5x5',
+  'A',
+  undefined,
+  undefined,
+  20,
+  { liftWeights: FIXTURE_LIFT_WEIGHTS }
+).label;
 const LIGHT_BANNER_BORDER = '#A7F3D0';
 const AFFIRMATION_TEXT_COLOR = {
   light: '#065F46',
@@ -261,7 +271,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'full',
     targetWeightKg: 20,
-    liftWeights: {},
+    liftWeights: FIXTURE_LIFT_WEIGHTS,
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     lifetimeBankKg: 0,
     completedSets: [],
@@ -952,6 +964,7 @@ describe('Session Complete & Banked payoff', () => {
     resetStore({
       phase: 'banked',
       workoutId: 'B',
+      liftWeights: {},
       sessionsBanked: 1,
       lifetimeBankKg: 100,
       completedSets,
@@ -978,6 +991,7 @@ describe('Session Complete & Banked payoff', () => {
     expect(await loadProgressionState()).toEqual({
       version: 1,
       liftWeights: {},
+      stallCounts: {},
       pendingDeloads: [],
     });
     const state = useSessionStore.getState();
@@ -1481,6 +1495,11 @@ describe('Session Complete & Banked payoff', () => {
 
     await fireEvent.press(screen.getByTestId('done-reps-button'));
     await flushLedgerPersistence();
+
+    // Low battery never auto-banks: finish from the reduced-session choice.
+    expect(screen.getByTestId('battery-choice-screen')).toBeTruthy();
+    expect(useSessionStore.getState().phase).toBe('batteryChoice');
+    await fireEvent.press(screen.getByTestId('battery-choice-finish-button'));
 
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
     const bankedState = useSessionStore.getState();

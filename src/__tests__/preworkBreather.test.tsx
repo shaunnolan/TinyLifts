@@ -42,6 +42,7 @@ import {
   expandPlanSets,
   generateSessionPlan,
 } from '../program/programEngine';
+import type { WorkingWeightsKg } from '../program/liftWeights';
 import { REST_MISSED_REP_HEADLINE } from '../program/progression';
 import { buildBreatherDeltaPreview } from '../rest/deltaPreview';
 import {
@@ -91,7 +92,10 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'low',
     targetWeightKg: 20,
-    liftWeights: {},
+    // Explicit 70 kg Squat fixture for the 60→70 kg breather ramp scenario.
+    liftWeights: { squat: 70 },
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     completedSets: [],
     lastSetFeedback: null,
@@ -106,9 +110,17 @@ function resetStore(overrides: Record<string, unknown> = {}) {
   });
 }
 
-function completedLowSquatWarmups() {
-  const plan = generateSessionPlan('stronglifts-5x5', 'A', 'low');
-  return expandPlanSets(plan)
+function completedLowSquatWarmups(
+  liftWeights: WorkingWeightsKg = { squat: 70 }
+) {
+  const plan = generateSessionPlan(
+    'stronglifts-5x5',
+    'A',
+    'low',
+    undefined,
+    liftWeights
+  );
+  return expandPlanSets(plan, liftWeights)
     .filter((set) => set.role === 'warmup')
     .map((set) => ({
       liftId: set.liftId,
@@ -356,9 +368,16 @@ describe('Pre-work set breather', () => {
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
 
-    const plan = generateSessionPlan('stronglifts-5x5', 'A', 'low');
-    const warmupCount = expandPlanSets(plan).filter(
-      (set) => set.role === 'warmup'
+    const fixtureWeights = { squat: 70 };
+    const plan = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'low',
+      undefined,
+      fixtureWeights
+    );
+    const warmupCount = expandPlanSets(plan, fixtureWeights).filter(
+      (set) => set.liftId === 'squat' && set.role === 'warmup'
     ).length;
     for (let index = 0; index < warmupCount; index += 1) {
       await fireEvent.press(getByTestId('done-reps-button'));
@@ -446,6 +465,8 @@ describe('Pre-work set breather', () => {
     expectSettledWorkSetSleeve(screen, [25]);
 
     await fireEvent.press(getByTestId('done-reps-button'));
+    expect(getByTestId('battery-choice-screen')).toBeTruthy();
+    await fireEvent.press(getByTestId('battery-choice-finish-button'));
     expect(getByTestId('banked-screen')).toBeTruthy();
   });
 
@@ -455,9 +476,16 @@ describe('Pre-work set breather', () => {
     const { getByTestId, getByText } = screen;
 
     await fireEvent.press(getByTestId('start-empty-bar-button'));
-    const plan = generateSessionPlan('stronglifts-5x5', 'A', 'half');
-    const warmupCount = expandPlanSets(plan).filter(
-      (set) => set.role === 'warmup'
+    const fixtureWeights = { squat: 70 };
+    const plan = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'half',
+      undefined,
+      fixtureWeights
+    );
+    const warmupCount = expandPlanSets(plan, fixtureWeights).filter(
+      (set) => set.liftId === 'squat' && set.role === 'warmup'
     ).length;
     for (let index = 0; index < warmupCount; index += 1) {
       await fireEvent.press(getByTestId('done-reps-button'));
@@ -611,14 +639,23 @@ describe('Pre-work set breather', () => {
     expect(queryByTestId('delta-add-span')).toBeNull();
 
     await fireEvent.press(getByTestId('done-reps-button'));
+    expect(getByTestId('battery-choice-screen')).toBeTruthy();
+    await fireEvent.press(getByTestId('battery-choice-finish-button'));
     expect(getByTestId('banked-screen')).toBeTruthy();
   });
 
   it('falls back to the standard rest timer when the breather preference is disabled', async () => {
     usePreferencesStore.setState({ preworkBreatherEnabled: false });
     const screen = await renderScreen();
-    const plan = generateSessionPlan('stronglifts-5x5', 'A', 'low');
-    const warmupCount = expandPlanSets(plan).filter(
+    const fixtureWeights = { squat: 70 };
+    const plan = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'low',
+      undefined,
+      fixtureWeights
+    );
+    const warmupCount = expandPlanSets(plan, fixtureWeights).filter(
       (set) => set.role === 'warmup'
     ).length;
 

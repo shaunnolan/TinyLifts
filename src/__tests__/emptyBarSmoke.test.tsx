@@ -56,6 +56,11 @@ describe('Empty Bar smoke path', () => {
       workoutId: 'A',
       battery: 'full',
       targetWeightKg: 20,
+      // Explicit loaded working weight so this smoke test exercises the
+      // generated warm-up ramp (StrongLifts day-one defaults sit at the bar).
+      liftWeights: { squat: 70 },
+      stallCounts: {},
+      sessionExtended: false,
       sessionsBanked: 0,
       completedSets: [],
       restEndsAt: null,

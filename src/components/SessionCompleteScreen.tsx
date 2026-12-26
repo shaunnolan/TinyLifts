@@ -31,6 +31,10 @@ import {
   formatSessionCompletePill,
 } from '../copy/format';
 import { SESSION_COMPLETE_COPY } from '../copy/sessionCompleteCopy';
+import {
+  DELOAD_NOTICE_COPY,
+  formatDeloadNotice,
+} from '../copy/progressionCopy';
 import { resolveEffectiveCueMode } from '../rest/restCueConfig';
 import { useSessionStore } from '../store/sessionStore';
 import { usePreferencesStore } from '../store/preferencesStore';
@@ -216,13 +220,26 @@ export function SessionCompleteScreen({
           testID={`deload-message-${deload.liftId}`}
         >
           <View style={styles.deloadStack}>
-            <AppText variant="caption" color="secondary">
-              {SESSION_COMPLETE_COPY.nextSessionCaption}
+            <AppText
+              testID={`deload-caption-${deload.liftId}`}
+              variant="caption"
+              color="secondary"
+            >
+              {DELOAD_NOTICE_COPY.caption}
             </AppText>
-            <AppText variant="body-md" color="primary">
-              {deload.message}
+            <AppText
+              testID={`deload-notice-${deload.liftId}`}
+              variant="body-md"
+              color="primary"
+            >
+              {formatDeloadNotice(deload.newWeightKg)}
             </AppText>
-            <AppText variant="body-sm" color="secondary" tabular>
+            <AppText
+              testID={`deload-weight-change-${deload.liftId}`}
+              variant="body-sm"
+              color="secondary"
+              tabular
+            >
               {formatDeloadWeightChange(
                 deload.liftName,
                 deload.previousWeightKg,

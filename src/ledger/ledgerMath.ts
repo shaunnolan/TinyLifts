@@ -15,6 +15,7 @@ import {
   getWorkingWeightKg,
   WorkingWeightsKg,
 } from '../program/liftWeights';
+import type { LiftLogEntry } from '../program/progression';
 import {
   CARRYOVER_COPY,
   EFFORT_COPY,
@@ -78,6 +79,11 @@ export interface BankedSessionLog {
   workoutId: WorkoutId;
   battery: BatteryLevel;
   completedSets: CompletedSetRecord[];
+  /**
+   * Per-lift progression log added for issue #63. Optional so legacy session
+   * records missing batteryMode/outcome load safely without migration.
+   */
+  liftLogs?: LiftLogEntry[];
   addedKg: number;
   effort: EffortLevel | null;
   note: string;
@@ -213,7 +219,10 @@ export function buildNextUp(
     : defaultEquipment.platePairLimits;
   const plannedWorkWeightKg = roundPlateWeight(
     Math.max(
-      getWorkingWeightKg(liftId, options.liftWeights),
+      getWorkingWeightKg(liftId, options.liftWeights, {
+        programId,
+        barWeightKg: barWeight,
+      }),
       barWeight
     )
   );

@@ -20,6 +20,7 @@ import {
   BATTERY_ORDER,
   LIFT_NAMES,
 } from '../program/programEngine';
+import { getDefaultWorkingWeightKg } from '../program/liftWeights';
 import { runwaySteps, useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { darkPalette, fontFamilies, lightPalette } from '../theme/tokens';
@@ -135,6 +136,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'full',
     targetWeightKg: 20,
+    liftWeights: {},
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     completedSets: [],
     restEndsAt: null,
@@ -212,10 +216,15 @@ describe('Battery Level triage', () => {
     expect(getByText(BATTERY_META.full.detail)).toBeTruthy();
 
     // First-set card stays present alongside the battery selector.
+    const defaultSquatKg = getDefaultWorkingWeightKg('squat', {
+      programId: 'stronglifts-5x5',
+      barWeightKg: 20,
+    });
+    expect(defaultSquatKg).toBe(20);
     expect(
-      getByText(formatFirstSetCardTitle(LIFT_NAMES.squat, FIRST_SET_LABELS.firstWarmup))
+      getByText(formatFirstSetCardTitle(LIFT_NAMES.squat, FIRST_SET_LABELS.emptyBar))
     ).toBeTruthy();
-    expect(getByText(formatRepsWeight(5, 30))).toBeTruthy();
+    expect(getByText(formatRepsWeight(5, defaultSquatKg))).toBeTruthy();
     expect(getByText(ACTIVE_SET_COPY.firstSetContract)).toBeTruthy();
     const startButton = getByTestId('start-empty-bar-button');
     expect(within(startButton).getByText(ACTIVE_SET_COPY.startFirstSet)).toBeTruthy();
@@ -364,7 +373,9 @@ describe('Battery Level triage', () => {
   });
 
   it('keeps the Active Set screen free of energy check-ins and ignores mid-session battery changes', async () => {
-    resetStore({ battery: 'full' });
+    // Explicit loaded working weight keeps the warm-up card flow (no rest
+    // screen between warm-up sets) while exercising mid-session battery locks.
+    resetStore({ battery: 'full', liftWeights: { squat: 70 } });
     const { getByTestId, getByText, queryByTestId, queryByText } =
       await renderScreen();
 

@@ -319,7 +319,7 @@ describe('Equipment math', () => {
     expect(
       getSetTargetWeightKg(
         { liftId: 'squat', role: 'warmup', ordinal: 1 },
-        undefined,
+        { squat: 70 },
         7,
         options
       )
@@ -327,11 +327,20 @@ describe('Equipment math', () => {
     expect(
       getSetTargetWeightKg(
         { liftId: 'squat', role: 'work', ordinal: 1 },
-        undefined,
+        { squat: 70 },
         7,
         options
       )
     ).toBe(70);
+    // Day-one StrongLifts defaults are bar-relative (squat = bar = 7 kg).
+    expect(
+      getSetTargetWeightKg(
+        { liftId: 'squat', role: 'work', ordinal: 1 },
+        undefined,
+        7,
+        options
+      )
+    ).toBe(7);
   });
 
   it('threads equipment options through programEngine and clamps work weights to the bar', () => {
@@ -371,12 +380,12 @@ describe('Equipment math', () => {
     expect(
       sets.find((set) => set.liftId === 'barbell-row' && set.role === 'work')
         ?.weightKg
-    ).toBe(25);
+    ).toBe(35);
     expect(
       sets.find((set) => set.liftId === 'squat' && set.role === 'work')
         ?.weightKg
-    ).toBe(70);
-    expect(getCurrentPlannedSet(plan, [])?.weightKg).toBe(30);
+    ).toBe(25);
+    expect(getCurrentPlannedSet(plan, [])?.weightKg).toBe(25);
     expect(getWorkingWeightKg('bench-press')).toBe(20);
 
     availablePlatesKg.push(999);
@@ -403,7 +412,7 @@ describe('Equipment math', () => {
       expandPlanSets(defaultPlan)
         .filter((set) => set.role === 'warmup')
         .map((set) => set.weightKg)
-    ).toEqual([30, 40, 50, 60]);
+    ).toEqual([]);
   });
 
   it('clamps below-bar work targets without mutating overrides', () => {
@@ -479,7 +488,7 @@ describe('Equipment math', () => {
       minimumWeightKg: 20,
       incrementKg: 5,
     });
-    expect(incremented.liftWeights.squat).toBe(65);
+    expect(incremented.liftWeights.squat).toBe(62.5);
   });
 
   it('handles targets above the home max load gracefully during warm-up', () => {
@@ -640,7 +649,8 @@ describe('Equipment math', () => {
       'A',
       undefined,
       undefined,
-      7
+      7,
+      { liftWeights: { squat: 70 } }
     );
     expect(next.weightKg).toBe(27);
     expect(next.label).toBe(
@@ -653,13 +663,16 @@ describe('Equipment math', () => {
       })
     );
     expect(next.label).toContain('First warm-up (5 × 27 kg)');
-    expect(buildNextUp('stronglifts-5x5', 'A').weightKg).toBe(30);
+    expect(buildNextUp('stronglifts-5x5', 'A').weightKg).toBe(20);
     expect(
-      buildNextUp('stronglifts-5x5', 'A', undefined, undefined, Number.NaN)
-        .weightKg
+      buildNextUp('stronglifts-5x5', 'A', undefined, undefined, Number.NaN, {
+        liftWeights: { squat: 70 },
+      }).weightKg
     ).toBe(30);
     expect(
-      buildNextUp('stronglifts-5x5', 'A', undefined, undefined, 0).weightKg
+      buildNextUp('stronglifts-5x5', 'A', undefined, undefined, 0, {
+        liftWeights: { squat: 70 },
+      }).weightKg
     ).toBe(30);
   });
 
@@ -674,7 +687,7 @@ describe('Equipment math', () => {
       programId: 'stronglifts-5x5' as const,
       workoutId: 'A' as const,
       battery: 'full' as const,
-      liftWeights: {},
+      liftWeights: { squat: 70 },
       completedSets: [],
     };
     expect(
@@ -706,8 +719,13 @@ describe('Equipment math', () => {
     );
     expect(
       selectSetWeightKg(state, { liftId: 'squat', role: 'work', ordinal: 1 })
-    ).toBe(70);
+    ).toBe(20);
 
+    useSessionStore.setState({
+      liftWeights: { squat: 70 },
+      stallCounts: {},
+      sessionExtended: false,
+    });
     useSessionStore.getState().startEmptyBar();
     for (let guard = 0; guard < 12; guard += 1) {
       const current = useSessionStore.getState();

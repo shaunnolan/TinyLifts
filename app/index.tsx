@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AdjustWeightTrigger } from '../src/components/AdjustWeightTrigger';
 import { BarbellSleeve } from '../src/components/BarbellSleeve';
+import { BatteryChoiceScreen } from '../src/components/BatteryChoiceScreen';
 import { BatterySelector } from '../src/components/BatterySelector';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
@@ -71,6 +72,7 @@ function ActiveSetScreen() {
     resetToLaunch,
     equipmentConfig,
     applyWeightAdjustments,
+    sessionExtended,
   } = useSessionStore();
   const [showRepGrid, setShowRepGrid] = useState(false);
   const [adjustSheetOpen, setAdjustSheetOpen] = useState(false);
@@ -83,8 +85,9 @@ function ActiveSetScreen() {
         battery,
         equipmentConfig,
         liftWeights,
+        sessionExtended,
       }),
-    [programId, workoutId, battery, equipmentConfig, liftWeights]
+    [programId, workoutId, battery, equipmentConfig, liftWeights, sessionExtended]
   );
   const currentSet = useMemo(
     () => getCurrentPlannedSet(plan, completedSets, liftWeights),
@@ -110,12 +113,15 @@ function ActiveSetScreen() {
   };
   const barWeightKg = equipmentConfig.barWeightKg;
   const currentWeightKg = currentSet
-    ? selectSetWeightKg({ liftWeights, equipmentConfig }, currentSet)
+    ? selectSetWeightKg({ liftWeights, equipmentConfig, programId }, currentSet)
     : barWeightKg;
   const currentWorkBaselineKg = currentSet
     ? roundPlateWeight(
         Math.max(
-          getWorkingWeightKg(currentSet.liftId, liftWeights),
+          getWorkingWeightKg(currentSet.liftId, liftWeights, {
+            programId,
+            barWeightKg,
+          }),
           barWeightKg
         )
       )
@@ -156,7 +162,7 @@ function ActiveSetScreen() {
       return null;
     }
     const workingWeightKg = selectSetWeightKg(
-      { liftWeights, equipmentConfig },
+      { liftWeights, equipmentConfig, programId },
       { liftId: currentSet.liftId, role: 'work', ordinal: 1 }
     );
     const warmups = generateWarmupRamp(workingWeightKg, {
@@ -403,6 +409,10 @@ export default function EmptyBarSmokeScreen() {
     return <StationShiftScreen />;
   }
 
+  if (phase === 'batteryChoice') {
+    return <BatteryChoiceScreen />;
+  }
+
   if (phase === 'banked') {
     return <BankedScreen />;
   }
@@ -417,7 +427,7 @@ export default function EmptyBarSmokeScreen() {
   const barWeightKg = equipmentConfig.barWeightKg;
   const firstExercise = plan.exercises[0];
   const firstWorkWeightKg = selectSetWeightKg(
-    { liftWeights, equipmentConfig },
+    { liftWeights, equipmentConfig, programId },
     { liftId: firstExercise.liftId, role: 'work', ordinal: 1 }
   );
   const firstSet = getFirstSetPreview({

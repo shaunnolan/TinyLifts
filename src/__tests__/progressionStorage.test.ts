@@ -18,6 +18,7 @@ describe('Progression persistence storage', () => {
     const state = {
       version: 1 as const,
       liftWeights: { squat: 62.5 },
+      stallCounts: { deadlift: 2 },
       pendingDeloads: [
         {
           liftId: 'squat' as const,
@@ -36,6 +37,23 @@ describe('Progression persistence storage', () => {
       JSON.stringify(state)
     );
     expect(await loadProgressionState()).toEqual(state);
+  });
+
+  it('loads legacy payloads missing stallCounts without throwing', async () => {
+    await AsyncStorage.setItem(
+      PROGRESSION_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        liftWeights: { squat: 90 },
+        pendingDeloads: [],
+      })
+    );
+    expect(await loadProgressionState()).toEqual({
+      version: 1,
+      liftWeights: { squat: 90 },
+      stallCounts: {},
+      pendingDeloads: [],
+    });
   });
 
   it('returns null for missing or corrupt payloads', async () => {

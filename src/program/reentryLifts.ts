@@ -23,6 +23,7 @@ export interface ReentryLiftSuggestionInput {
   liftWeights: WorkingWeightsKg;
   equipmentConfig: EquipmentConfig;
   dropPct: number;
+  programId?: ProgramId;
 }
 
 /**
@@ -62,7 +63,10 @@ export function getReentryLiftSuggestion(
   input: ReentryLiftSuggestionInput
 ): ReentryLiftSuggestion {
   const currentWeightKg = Math.max(
-    getWorkingWeightKg(liftId, input.liftWeights),
+    getWorkingWeightKg(liftId, input.liftWeights, {
+      programId: input.programId,
+      barWeightKg: input.equipmentConfig.barWeightKg,
+    }),
     input.equipmentConfig.barWeightKg
   );
   const suggestedWeightKg = getReentryWeightKg(
@@ -79,6 +83,6 @@ export function getReentryProgramSuggestions(
   input: ReentryLiftSuggestionInput
 ): ReentryLiftSuggestion[] {
   return getReentryLiftIds(programId).map((liftId) =>
-    getReentryLiftSuggestion(liftId, input)
+    getReentryLiftSuggestion(liftId, { ...input, programId })
   );
 }

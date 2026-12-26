@@ -48,7 +48,10 @@ import {
   type ProgramId,
   type WorkoutId,
 } from '../program/programEngine';
-import { getReentryWeightKg } from '../program/reentry';
+import {
+  getReentryWeightKg,
+  getWeightAdjustStepsKg,
+} from '../program/reentry';
 import {
   getWorkingWeightKg,
   type WorkingWeightsKg,
@@ -270,7 +273,10 @@ function expectedAdjustments(
   const weights: Record<string, number> = {};
   for (const liftId of programUniqueLiftIds(programId)) {
     const currentWeightKg = Math.max(
-      getWorkingWeightKg(liftId, liftWeights),
+      getWorkingWeightKg(liftId, liftWeights, {
+        programId,
+        barWeightKg: config.barWeightKg,
+      }),
       config.barWeightKg
     );
     weights[liftId] = getReentryWeightKg(
@@ -472,7 +478,7 @@ describe('Homepage Shame-Free Re-entry Card', () => {
   ] as const)(
     'uses the shared light/dark palette, typography, and touch targets in %s at %spx',
     async (theme, width) => {
-      seedReentry({ days: 21 });
+      seedReentry({ days: 21, liftWeights: { squat: 70 } });
       const screen = await renderLaunch(theme, width);
       const palette = theme === 'light' ? lightPalette : darkPalette;
       const colors = REENTRY_CARD_COLORS[theme];
@@ -564,20 +570,20 @@ describe('Homepage Shame-Free Re-entry Card', () => {
   );
 
   it('shows the opening-lift preview line with fmtKg and omits it when unchanged', async () => {
-    seedReentry({ days: 21 });
+    seedReentry({ days: 21, liftWeights: { squat: 70 } });
     const first = await renderLaunch();
     const expectedPreview = formatReentryPreviewLine(
       sentenceCaseLiftName('squat'),
       70,
-      60
+      62.5
     );
-    expect(expectedPreview).toBe('Squat: 70 kg → 60 kg');
+    expect(expectedPreview).toBe('Squat: 70 kg → 62.5 kg');
     expect(first.getByTestId('reentry-preview-line')).toHaveTextContent(
       expectedPreview!
     );
     await first.unmount();
 
-    // Squat stays at the bar, but deadlift still changes: card shows, preview hides.
+    // Squat stays at the bar, but row/deadlift still change: card shows, preview hides.
     seedReentry({ days: 21, liftWeights: { squat: 20 } });
     const second = await renderLaunch();
     expect(second.getByTestId('reentry-card')).toBeTruthy();
@@ -585,10 +591,10 @@ describe('Homepage Shame-Free Re-entry Card', () => {
   });
 
   it('recomputes live when Settings change bar weight or the plate profile', async () => {
-    seedReentry({ days: 21 });
+    seedReentry({ days: 21, liftWeights: { squat: 70 } });
     const screen = await renderLaunch();
     expect(screen.getByTestId('reentry-preview-line')).toHaveTextContent(
-      'Squat: 70 kg → 60 kg'
+      'Squat: 70 kg → 62.5 kg'
     );
 
     const defaults = cloneDefaultSettings();
@@ -645,7 +651,15 @@ describe('Homepage Shame-Free Re-entry Card', () => {
   });
 
   it('Ease back in updates every Workout A/B lift, records dismissal, shows confirmation, collapses, persists, and refreshes the homepage', async () => {
-    seedReentry({ days: 21, id: 'session-2', dismissed: 'session-old' });
+    seedReentry({
+      days: 21,
+      id: 'session-2',
+      dismissed: 'session-old',
+      liftWeights: { squat: 70 },
+    });
+    useSessionStore.setState({
+      stallCounts: { squat: 2, 'bench-press': 2 },
+    });
     const screen = await renderLaunch();
 
     expect(screen.getByText(formatRepsWeight(5, 30))).toBeTruthy();
@@ -662,18 +676,19 @@ describe('Homepage Shame-Free Re-entry Card', () => {
 
     const expectedWeights = expectedAdjustments(
       'stronglifts-5x5',
-      {},
+      { squat: 70 },
       0.1
     );
     expect(expectedWeights).toEqual({
-      squat: 60,
+      squat: 62.5,
       'bench-press': 20,
-      'barbell-row': 20,
+      'barbell-row': 25,
       'overhead-press': 20,
-      deadlift: 50,
+      deadlift: 35,
     });
     const state = useSessionStore.getState();
     expect(state.liftWeights).toEqual(expectedWeights);
+    expect(state.stallCounts).toEqual({ 'bench-press': 2 });
     expect(state.liftWeights['power-clean']).toBeUndefined();
     expect(state.dismissedReentryForSessionId).toBe('session-2');
     expect(screen.queryByTestId('reentry-card')).toBeNull();
@@ -707,6 +722,7 @@ describe('Homepage Shame-Free Re-entry Card', () => {
     expect(await loadProgressionState()).toEqual({
       version: 1,
       liftWeights: expectedWeights,
+      stallCounts: { 'bench-press': 2 },
       pendingDeloads: [],
     });
     expect(await loadReentryDismissal()).toBe('session-2');
@@ -753,9 +769,9 @@ describe('Homepage Shame-Free Re-entry Card', () => {
       0.1
     );
     expect(expectedWeights).toEqual({
-      squat: 60,
+      squat: 62.5,
       'bench-press': 20,
-      deadlift: 50,
+      deadlift: 52.5,
       'overhead-press': 20,
       'power-clean': 35,
     });
@@ -948,7 +964,11 @@ describe('Homepage Shame-Free Re-entry Card', () => {
   });
 
   it('Pick my own weight opens the multi-lift sheet; close paths keep the card and weights', async () => {
-    seedReentry({ days: 21, id: 'session-2' });
+    seedReentry({
+      days: 21,
+      id: 'session-2',
+      liftWeights: { squat: 70 },
+    });
     const screen = await renderLaunch();
 
     const openSheet = async () => {
@@ -975,10 +995,10 @@ describe('Homepage Shame-Free Re-entry Card', () => {
     expect(screen.queryByTestId('weight-adjust-row-power-clean')).toBeNull();
 
     expect(screen.getByTestId('weight-adjust-value-squat')).toHaveTextContent(
-      formatWeightValueKg(60)
+      formatWeightValueKg(62.5)
     );
     expect(screen.getByTestId('weight-adjust-value-deadlift')).toHaveTextContent(
-      formatWeightValueKg(50)
+      formatWeightValueKg(35)
     );
     expect(screen.getByTestId('weight-adjust-value-bench-press')).toHaveTextContent(
       formatWeightValueKg(20)
@@ -989,14 +1009,21 @@ describe('Homepage Shame-Free Re-entry Card', () => {
     expect(screen.queryByTestId('weight-adjust-was-bench-press')).toBeNull();
 
     // Cancel.
+    const config = deriveEquipmentConfig(cloneDefaultSettings().equipment);
+    const adjustSteps = getWeightAdjustStepsKg({
+      ...config,
+      currentWeightKg: 62.5,
+    });
+    const lowerSquatStep =
+      adjustSteps[adjustSteps.indexOf(62.5) - 1];
     await fireEvent.press(screen.getByTestId('weight-adjust-minus-squat'));
     expect(screen.getByTestId('weight-adjust-value-squat')).toHaveTextContent(
-      formatWeightValueKg(57.5)
+      formatWeightValueKg(lowerSquatStep)
     );
     await fireEvent.press(screen.getByTestId('weight-adjust-cancel-button'));
     expect(screen.queryByTestId('weight-adjust-sheet')).toBeNull();
     expect(screen.getByTestId('reentry-card')).toBeTruthy();
-    expect(useSessionStore.getState().liftWeights).toEqual({});
+    expect(useSessionStore.getState().liftWeights).toEqual({ squat: 70 });
 
     // Backdrop.
     await openSheet();
@@ -1007,26 +1034,31 @@ describe('Homepage Shame-Free Re-entry Card', () => {
     );
     expect(screen.queryByTestId('weight-adjust-sheet')).toBeNull();
     expect(screen.getByTestId('reentry-card')).toBeTruthy();
-    expect(useSessionStore.getState().liftWeights).toEqual({});
+    expect(useSessionStore.getState().liftWeights).toEqual({ squat: 70 });
 
     // × close icon.
     await openSheet();
     await fireEvent.press(screen.getByTestId('weight-adjust-close-button'));
     expect(screen.queryByTestId('weight-adjust-sheet')).toBeNull();
     expect(screen.getByTestId('reentry-card')).toBeTruthy();
-    expect(useSessionStore.getState().liftWeights).toEqual({});
+    expect(useSessionStore.getState().liftWeights).toEqual({ squat: 70 });
 
     // Escape / hardware back via Modal requestClose.
     await openSheet();
     await fireEvent(screen.getByTestId('weight-adjust-modal'), 'requestClose');
     expect(screen.queryByTestId('weight-adjust-sheet')).toBeNull();
     expect(screen.getByTestId('reentry-card')).toBeTruthy();
-    expect(useSessionStore.getState().liftWeights).toEqual({});
+    expect(useSessionStore.getState().liftWeights).toEqual({ squat: 70 });
     expect(useSessionStore.getState().dismissedReentryForSessionId).toBeNull();
   });
 
   it('Save weights steps with 0.5 kg micro-plates, updates baselines, records dismissal, and refreshes preview', async () => {
-    seedReentry({ days: 21, id: 'session-2', dismissed: 'session-old' });
+    seedReentry({
+      days: 21,
+      id: 'session-2',
+      dismissed: 'session-old',
+      liftWeights: { squat: 70 },
+    });
     const defaults = cloneDefaultSettings();
     await act(async () => {
       setEquipment({
@@ -1040,11 +1072,11 @@ describe('Homepage Shame-Free Re-entry Card', () => {
 
     await fireEvent.press(screen.getByTestId('reentry-pick-own-button'));
     expect(screen.getByTestId('weight-adjust-value-squat')).toHaveTextContent(
-      formatWeightValueKg(60)
+      formatWeightValueKg(63)
     );
     await fireEvent.press(screen.getByTestId('weight-adjust-plus-squat'));
     expect(screen.getByTestId('weight-adjust-value-squat')).toHaveTextContent(
-      formatWeightValueKg(60.5)
+      formatWeightValueKg(63.5)
     );
     expect(screen.getByTestId('weight-adjust-was-squat')).toHaveTextContent(
       formatWasWeightLabel(70)
@@ -1062,11 +1094,11 @@ describe('Homepage Shame-Free Re-entry Card', () => {
     expect(screen.queryByTestId('reentry-ack-undo')).toBeNull();
     expect(screen.queryByTestId('reentry-pick-own-button')).toBeNull();
     const expectedWeights = {
-      squat: 60.5,
+      squat: 63.5,
       'bench-press': 20,
-      'barbell-row': 20,
+      'barbell-row': 27,
       'overhead-press': 20,
-      deadlift: 50,
+      deadlift: 36,
     };
     const state = useSessionStore.getState();
     expect(state.liftWeights).toEqual(expectedWeights);

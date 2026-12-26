@@ -12,11 +12,18 @@ import {
   ProgramId,
   WorkoutId,
 } from '../program/programEngine';
+import {
+  sanitizeLiftLogEntry,
+  type LiftLogEntry,
+} from '../program/progression';
 
 export const LIFETIME_LEDGER_STORAGE_KEY = 'tiny-lifts/lifetime-bank/v1';
 
 const EFFORT_LEVELS: readonly EffortLevel[] = ['easy', 'solid', 'grind'];
 const BATTERY_LEVELS: readonly BatteryLevel[] = ['low', 'half', 'full'];
+const PROGRESSION_OUTCOMES: readonly NonNullable<
+  CompletedSetRecord['outcome']
+>[] = ['complete', 'shortfall', 'deload_triggered'];
 const PROGRAM_IDS: readonly ProgramId[] = ['stronglifts-5x5', 'starting-strength'];
 const WORKOUT_IDS: readonly WorkoutId[] = ['A', 'B'];
 
@@ -71,6 +78,18 @@ function sanitizeCompletedSet(value: unknown): CompletedSetRecord | null {
   ) {
     record.achievedWeightKg = value.achievedWeightKg;
   }
+  if (
+    typeof value.batteryMode === 'string' &&
+    (BATTERY_LEVELS as readonly string[]).includes(value.batteryMode)
+  ) {
+    record.batteryMode = value.batteryMode as BatteryLevel;
+  }
+  if (
+    typeof value.outcome === 'string' &&
+    (PROGRESSION_OUTCOMES as readonly string[]).includes(value.outcome)
+  ) {
+    record.outcome = value.outcome as CompletedSetRecord['outcome'];
+  }
   return record;
 }
 
@@ -90,8 +109,13 @@ function sanitizeSession(value: unknown): BankedSessionLog | null {
         .map(sanitizeCompletedSet)
         .filter((set): set is CompletedSetRecord => set !== null)
     : [];
+  const liftLogs = Array.isArray(value.liftLogs)
+    ? value.liftLogs
+        .map(sanitizeLiftLogEntry)
+        .filter((entry): entry is LiftLogEntry => entry !== null)
+    : undefined;
 
-  return {
+  const session: BankedSessionLog = {
     id: typeof value.id === 'string' ? value.id : 'session',
     programId: oneOf(value.programId, PROGRAM_IDS, 'stronglifts-5x5'),
     workoutId: oneOf(value.workoutId, WORKOUT_IDS, 'A'),
@@ -105,6 +129,10 @@ function sanitizeSession(value: unknown): BankedSessionLog | null {
     nextUpLabel: typeof value.nextUpLabel === 'string' ? value.nextUpLabel : '',
     bankedAt: typeof value.bankedAt === 'string' ? value.bankedAt : '',
   };
+  if (liftLogs !== undefined) {
+    session.liftLogs = liftLogs;
+  }
+  return session;
 }
 
 /** Defensive parse so a corrupt or old payload can never crash app launch. */

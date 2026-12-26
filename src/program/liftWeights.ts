@@ -1,14 +1,15 @@
-import type { LiftId, SetRole } from './programEngine';
+import type { LiftId, ProgramId, SetRole } from './programEngine';
 import {
   DEFAULT_BAR_WEIGHT_KG,
   roundPlateWeight,
 } from '../solver/plateSolver';
+import { getStrongLiftsStartingWeightKg } from './strongLiftsBaseline';
 import { generateWarmupRamp } from './warmup';
 
 /**
- * Default working weights (total bar weight) for each lift. The Empty Bar
- * Contract still starts every session at the 20 kg bar; these values only
- * describe the first working set once warm-ups are done.
+ * Legacy/Starting Strength working weight defaults (total bar weight). The
+ * StrongLifts 5x5 day-one defaults are bar-relative and computed from the
+ * configured empty bar weight via `getDefaultWorkingWeightKg`.
  */
 export const DEFAULT_WORKING_WEIGHTS_KG: Record<LiftId, number> = {
   squat: 70,
@@ -19,17 +20,59 @@ export const DEFAULT_WORKING_WEIGHTS_KG: Record<LiftId, number> = {
   'power-clean': 40,
 };
 
+/** Starting Strength keeps its existing fixed default working weights. */
+export const STARTING_STRENGTH_DEFAULT_WORKING_WEIGHTS_KG: Record<
+  LiftId,
+  number
+> = { ...DEFAULT_WORKING_WEIGHTS_KG };
+
 export type WorkingWeightsKg = Partial<Record<LiftId, number>>;
+
+export interface WorkingWeightOptions {
+  programId?: ProgramId;
+  /** Configured empty bar weight used for StrongLifts bar-relative seeds. */
+  barWeightKg?: number;
+}
+
+function normalizeBarWeightKg(barWeightKg: number | undefined): number {
+  if (
+    typeof barWeightKg === 'number' &&
+    Number.isFinite(barWeightKg) &&
+    barWeightKg > 0
+  ) {
+    return roundPlateWeight(barWeightKg);
+  }
+  return DEFAULT_BAR_WEIGHT_KG;
+}
+
+export function getDefaultWorkingWeightKg(
+  liftId: LiftId,
+  options: WorkingWeightOptions = {}
+): number {
+  const programId = options.programId ?? 'stronglifts-5x5';
+  if (programId === 'starting-strength') {
+    return STARTING_STRENGTH_DEFAULT_WORKING_WEIGHTS_KG[liftId];
+  }
+  const strongLiftsSeed = getStrongLiftsStartingWeightKg(
+    liftId,
+    normalizeBarWeightKg(options.barWeightKg)
+  );
+  if (strongLiftsSeed !== null) {
+    return strongLiftsSeed;
+  }
+  return DEFAULT_WORKING_WEIGHTS_KG[liftId];
+}
 
 export function getWorkingWeightKg(
   liftId: LiftId,
-  overrides?: WorkingWeightsKg
+  overrides?: WorkingWeightsKg,
+  options?: WorkingWeightOptions
 ): number {
   const override = overrides?.[liftId];
   if (typeof override === 'number' && Number.isFinite(override) && override > 0) {
     return override;
   }
-  return DEFAULT_WORKING_WEIGHTS_KG[liftId];
+  return getDefaultWorkingWeightKg(liftId, options);
 }
 
 export function getSetTargetWeightKg(
@@ -39,13 +82,17 @@ export function getSetTargetWeightKg(
   options?: {
     availablePlatesKg?: readonly number[];
     platePairLimits?: Readonly<Record<number, number>>;
+    programId?: ProgramId;
   }
 ): number {
   const effectiveBarWeightKg =
     Number.isFinite(barWeightKg) && barWeightKg > 0
       ? barWeightKg
       : DEFAULT_BAR_WEIGHT_KG;
-  const workingWeightKg = getWorkingWeightKg(set.liftId, overrides);
+  const workingWeightKg = getWorkingWeightKg(set.liftId, overrides, {
+    programId: options?.programId,
+    barWeightKg: effectiveBarWeightKg,
+  });
 
   if (set.role !== 'warmup') {
     return roundPlateWeight(

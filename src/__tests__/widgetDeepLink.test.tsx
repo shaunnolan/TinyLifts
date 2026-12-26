@@ -7,9 +7,15 @@ import EmptyBarSmokeScreen from '../../app/index';
 import WidgetStartRoute from '../../app/session/start';
 import { formatActiveSetPill } from '../copy/format';
 import { applyWidgetDeepLink } from '../hooks/useWidgetIntegration';
-import { LIFT_NAMES } from '../program/programEngine';
+import {
+  expandPlanSets,
+  LIFT_NAMES,
+} from '../program/programEngine';
 import { useNotificationPreferencesStore } from '../store/notificationPreferencesStore';
-import { useSessionStore } from '../store/sessionStore';
+import {
+  selectSessionPlan,
+  useSessionStore,
+} from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import {
   parseWidgetDeepLink,
@@ -29,6 +35,8 @@ function resetStores() {
     battery: 'full',
     targetWeightKg: 20,
     liftWeights: {},
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     completedSets: [],
     restEndsAt: null,
@@ -122,6 +130,26 @@ describe('Widget deep links', () => {
     expect(after.breatherEndsAt).toBe(before.breatherEndsAt);
   });
 
+  it('preserves the reduced-session batteryChoice phase and extension state', () => {
+    useSessionStore.setState({
+      phase: 'batteryChoice',
+      battery: 'half',
+      liftWeights: { squat: 70 },
+      completedSets: [
+        { liftId: 'squat', role: 'warmup', ordinal: 1, reps: 5 },
+      ],
+    });
+    const before = useSessionStore.getState();
+
+    applyWidgetDeepLink(parseWidgetDeepLink(WIDGET_START_URL));
+
+    const after = useSessionStore.getState();
+    expect(after.phase).toBe('batteryChoice');
+    expect(after.battery).toBe('half');
+    expect(after.sessionExtended).toBe(false);
+    expect(after.completedSets).toEqual(before.completedSets);
+  });
+
   it('routes a cold-start widget URL straight into the active set screen', async () => {
     jest.mocked(Linking.getInitialURL).mockResolvedValueOnce(WIDGET_START_URL);
 
@@ -136,15 +164,16 @@ describe('Widget deep links', () => {
     await waitFor(() => {
       expect(getByTestId('active-set-screen')).toBeTruthy();
     });
+    const state = useSessionStore.getState();
+    const firstSet = expandPlanSets(
+      selectSessionPlan(state),
+      state.liftWeights
+    )[0];
     expect(
-      getByText(
-        formatActiveSetPill(LIFT_NAMES.squat, {
-          role: 'warmup',
-          ordinal: 1,
-          totalInRole: 4,
-        })
-      )
+      getByText(formatActiveSetPill(LIFT_NAMES.squat, firstSet))
     ).toBeTruthy();
+    expect(firstSet.role).toBe('work');
+    expect(firstSet.weightKg).toBe(20);
   });
 
   it('routes a warm widget URL event into Set 1', async () => {

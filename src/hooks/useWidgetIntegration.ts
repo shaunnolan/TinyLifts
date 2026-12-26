@@ -23,7 +23,8 @@ export function applyWidgetDeepLink(
     state.phase === 'active' ||
     state.phase === 'breather' ||
     state.phase === 'rest' ||
-    state.phase === 'stationShift'
+    state.phase === 'stationShift' ||
+    state.phase === 'batteryChoice'
   ) {
     return true;
   }

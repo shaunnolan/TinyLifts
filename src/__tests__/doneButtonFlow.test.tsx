@@ -43,8 +43,12 @@ function setLaunchState(
     battery,
     targetWeightKg: 20,
     liftWeights: {},
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     completedSets: [],
+    pendingDeloads: [],
+    lastSetFeedback: null,
     restEndsAt: null,
     restCuePlayed: false,
     stationEnvironment: 'same-rack',
@@ -57,6 +61,7 @@ function setLaunchState(
 const flowCases: Array<[string, ProgramId, WorkoutId, BatteryLevel]> = [
   ['StrongLifts B', 'stronglifts-5x5', 'B', 'full'],
   ['Starting Strength B', 'starting-strength', 'B', 'full'],
+  ['Half Battery', 'stronglifts-5x5', 'A', 'half'],
   ['Low Battery', 'stronglifts-5x5', 'A', 'low'],
 ];
 
@@ -87,6 +92,13 @@ describe('Done button flow', () => {
         await fireEvent.press(getByTestId('done-reps-button'));
 
         if (index === sets.length - 1) {
+          if (battery !== 'full') {
+            expect(useSessionStore.getState().phase).toBe('batteryChoice');
+            expect(getByTestId('battery-choice-screen')).toBeTruthy();
+            await fireEvent.press(
+              getByTestId('battery-choice-finish-button')
+            );
+          }
           expect(getByTestId('banked-screen')).toBeTruthy();
           expect(useSessionStore.getState().phase).toBe('banked');
           expect(useSessionStore.getState().completedSets).toHaveLength(

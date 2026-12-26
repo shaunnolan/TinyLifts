@@ -135,10 +135,12 @@ export function PrimaryButton({
   label,
   onPress,
   testID,
+  accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
   testID?: string;
+  accessibilityLabel?: string;
 }) {
   const { colors } = useTheme();
 
@@ -146,6 +148,7 @@ export function PrimaryButton({
     <Pressable
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       cancelable={false}
       onPress={onPress}
       style={({ pressed }) => [
@@ -167,10 +170,12 @@ export function SecondaryButton({
   label,
   onPress,
   testID,
+  accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
   testID?: string;
+  accessibilityLabel?: string;
 }) {
   const { colors } = useTheme();
 
@@ -178,6 +183,7 @@ export function SecondaryButton({
     <Pressable
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       cancelable={false}
       onPress={onPress}
       style={({ pressed }) => [

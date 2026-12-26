@@ -490,28 +490,38 @@ describe('Lifetime ledger math', () => {
     expect(buildNextUp('stronglifts-5x5', 'A')).toMatchObject({
       workoutId: 'B',
       liftName: 'Squat',
-      weightKg: 30,
+      weightKg: 20,
       reps: 5,
-      firstSetLabel: FIRST_SET_LABELS.firstWarmup,
-      weightLabel: '(5 × 30 kg)',
+      firstSetLabel: FIRST_SET_LABELS.emptyBar,
+      weightLabel: '(5 × 20 kg)',
       label: formatNextUpLabel({
         workoutId: 'B',
         liftName: 'Squat',
         reps: 5,
-        weightKg: 30,
-        firstSetLabel: FIRST_SET_LABELS.firstWarmup,
+        weightKg: 20,
+        firstSetLabel: FIRST_SET_LABELS.emptyBar,
       }),
     });
     expect(buildNextUp('stronglifts-5x5', 'B')).toMatchObject({
       workoutId: 'A',
       liftName: 'Squat',
+      weightKg: 20,
       label: formatNextUpLabel({
         workoutId: 'A',
         liftName: 'Squat',
         reps: 5,
-        weightKg: 30,
-        firstSetLabel: FIRST_SET_LABELS.firstWarmup,
+        weightKg: 20,
+        firstSetLabel: FIRST_SET_LABELS.emptyBar,
       }),
+    });
+    expect(
+      buildNextUp('stronglifts-5x5', 'A', undefined, undefined, 20, {
+        liftWeights: { squat: 70 },
+      })
+    ).toMatchObject({
+      workoutId: 'B',
+      weightKg: 30,
+      firstSetLabel: FIRST_SET_LABELS.firstWarmup,
     });
     expect(buildNextUp('starting-strength', 'A')).toMatchObject({
       workoutId: 'B',
@@ -587,13 +597,13 @@ describe('Localized number and compact bridge formatting', () => {
       workoutId: 'B',
       liftName: 'Squat',
       reps,
-      weightKg: 30,
-      firstSetLabel: FIRST_SET_LABELS.firstWarmup,
+      weightKg: 20,
+      firstSetLabel: FIRST_SET_LABELS.emptyBar,
     });
     expect(label).toContain('Workout B');
     expect(label).toContain('Squat');
-    expect(label).toContain(`(${reps} × ${formatWeightKg(30)} kg)`);
-    expect(label).toContain(`— ${FIRST_SET_LABELS.firstWarmup}`);
+    expect(label).toContain(`(${reps} × ${formatWeightKg(20)} kg)`);
+    expect(label).toContain(`— ${FIRST_SET_LABELS.emptyBar}`);
     expect(label).not.toContain('reps');
     expect(label.match(/•/g)).toHaveLength(1);
     expect(buildNextUp('stronglifts-5x5', 'A').label).toBe(label);
