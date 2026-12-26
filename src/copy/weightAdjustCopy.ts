@@ -1,4 +1,5 @@
 import { fmtKg } from './weight';
+import { formatWorkoutLabel } from './format';
 
 export const ADJUST_TRIGGER_COPY = {
   label: 'Adjust',
@@ -26,7 +27,7 @@ export const WEIGHT_ADJUST_COPY = {
 } as const;
 
 export function formatWorkoutEyebrow(workoutId: string): string {
-  return `Workout ${workoutId}`;
+  return formatWorkoutLabel(workoutId);
 }
 
 export function formatWeightValueKg(weightKg: number): string {

@@ -7,11 +7,11 @@ import {
   formatActiveSetPill,
   formatFirstSetCardTitle,
   formatOptionalEmptyBarPrimerCue,
-  formatProgramWorkoutPill,
   formatRepsWeight,
+  formatWorkoutLabel,
 } from '../copy/format';
 import { formatWeightKg } from '../copy/weight';
-import { LIFT_NAMES, PROGRAMS } from '../program/programEngine';
+import { LIFT_NAMES } from '../program/programEngine';
 import {
   DEFAULT_APP_SETTINGS,
   deriveEquipmentConfig,
@@ -137,11 +137,7 @@ describe('Empty Bar smoke path', () => {
 
     await fireEvent.press(getByTestId('return-home-button'));
     expect(getByTestId('launch-screen')).toBeTruthy();
-    expect(
-      getByText(
-        formatProgramWorkoutPill(PROGRAMS['stronglifts-5x5'].name, 'B')
-      )
-    ).toBeTruthy();
+    expect(getByText(formatWorkoutLabel('B'))).toBeTruthy();
   });
 
   it('renders cleanly in dark theme', async () => {

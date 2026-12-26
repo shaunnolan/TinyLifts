@@ -363,7 +363,9 @@ describe('Battery Level triage', () => {
       formatRunwayPillLabel(0, runwaySteps.length)
     );
     expect(greetingIndex).toBeGreaterThanOrEqual(0);
-    expect(runwayIndex).toBe(greetingIndex + 1);
+    expect(runwayIndex).toBeGreaterThan(greetingIndex);
+    expect(queryByTestId('reentry-card')).toBeNull();
+    expect(queryByTestId('unfinished-workout-card')).toBeNull();
 
     // Seeded history and last-session metadata remain in state for Screen 5.
     expect(useSessionStore.getState().lastSession).toMatchObject({

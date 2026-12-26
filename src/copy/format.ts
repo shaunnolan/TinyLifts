@@ -149,11 +149,15 @@ export function formatOptionalEmptyBarPrimerCue(barWeightKg: number): string {
   )} kg).`;
 }
 
+export function formatWorkoutLabel(workoutId: string): string {
+  return `Workout ${workoutId}`;
+}
+
 export function formatProgramWorkoutPill(
   programName: string,
   workoutId: string
 ): string {
-  return `${programName} • Workout ${workoutId}`;
+  return `${programName} • ${formatWorkoutLabel(workoutId)}`;
 }
 
 export function formatDoneButtonLabel(
@@ -243,7 +247,7 @@ export function formatNextUpPrefix(input: {
   liftName: string;
   firstSetLabel?: string;
 }): string {
-  return `Next up: Workout ${input.workoutId} • ${
+  return `Next up: ${formatWorkoutLabel(input.workoutId)} • ${
     input.liftName
   } — ${input.firstSetLabel ?? FIRST_SET_LABELS.emptyBar} `;
 }
@@ -336,7 +340,7 @@ export function formatSessionCompletePill(
   batteryLabel: string,
   workoutId: string
 ): string {
-  return `${batteryLabel} session • Workout ${workoutId}`;
+  return `${batteryLabel} session • ${formatWorkoutLabel(workoutId)}`;
 }
 
 export function formatDeloadWeightChange(

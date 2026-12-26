@@ -17,10 +17,10 @@ import { LAUNCH_POLICY } from '../copy/launchCopy';
 import {
   formatActiveSetPill,
   formatLocalizedNumber,
-  formatProgramWorkoutPill,
   formatSessionCompletePill,
   formatVolumeDeltaKg,
   formatWeightKgLabel,
+  formatWorkoutLabel,
 } from '../copy/format';
 import {
   CARRYOVER_COPY,
@@ -48,7 +48,6 @@ import {
   expandPlanSets,
   generateSessionPlan,
   LIFT_NAMES,
-  PROGRAMS,
 } from '../program/programEngine';
 import {
   clearLifetimeLedgerStorage,
@@ -1477,14 +1476,7 @@ describe('Session Complete & Banked payoff', () => {
       note: 'Heavy but finished',
     });
     expect(storedAfterDone?.lastSession?.bankedAt).toBeTruthy();
-    expect(
-      screen.getByText(
-        formatProgramWorkoutPill(
-          PROGRAMS['stronglifts-5x5'].name,
-          'B'
-        )
-      )
-    ).toBeTruthy();
+    expect(screen.getByText(formatWorkoutLabel('B'))).toBeTruthy();
     // Stored effort/note/timestamp stay persisted but are not echoed on Launch.
     expect(useSessionStore.getState().lastSession).toMatchObject({
       effort: 'grind',

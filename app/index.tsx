@@ -17,6 +17,7 @@ import { SessionCompleteScreen } from '../src/components/SessionCompleteScreen';
 import { StationShiftScreen } from '../src/components/StationShiftScreen';
 import { UnfinishedWorkoutCard } from '../src/components/UnfinishedWorkoutCard';
 import { WeightAdjustSheet } from '../src/components/WeightAdjustSheet';
+import { WorkoutPill } from '../src/components/WorkoutPill';
 import { SettingsEntryButton } from '../src/components/settings/SettingsEntryButton';
 import {
   AppText,
@@ -544,17 +545,18 @@ export default function EmptyBarSmokeScreen() {
 
   return (
     <ScreenContainer testID="launch-screen">
-      <View style={styles.header}>
-        <View testID="launch-header-top-row" style={styles.topRow}>
-          <StatusPill
-            label={formatProgramWorkoutPill(plan.programName, workoutId)}
-          />
-          <SettingsEntryButton />
+      <View testID="launch-header-top-row" style={styles.topRow}>
+        <View testID="launch-header-brand" style={styles.brandColumn}>
+          <BrandWordmark />
+          <AppText
+            testID="launch-greeting"
+            variant="body-md"
+            color="secondary"
+          >
+            {ACTIVE_SET_COPY.launchSubtitle}
+          </AppText>
         </View>
-        <BrandWordmark />
-        <AppText variant="body-md" color="secondary">
-          {ACTIVE_SET_COPY.launchSubtitle}
-        </AppText>
+        <SettingsEntryButton />
       </View>
 
       <ReentryCard />
@@ -565,11 +567,18 @@ export default function EmptyBarSmokeScreen() {
 
       <BatterySelector value={battery} onChange={setBattery} />
 
-      <SurfaceCard>
+      <SurfaceCard testID="launch-first-set-card">
         <View style={styles.cardStack}>
-          <AppText variant="h2">
-            {formatFirstSetCardTitle(firstExercise.name, firstSet.label)}
-          </AppText>
+          <View testID="launch-first-set-header" style={styles.firstSetHeader}>
+            <AppText
+              testID="launch-first-set-title"
+              variant="h2"
+              style={styles.firstSetTitle}
+            >
+              {formatFirstSetCardTitle(firstExercise.name, firstSet.label)}
+            </AppText>
+            <WorkoutPill workoutId={workoutId} />
+          </View>
           <AppText variant="display-1" tabular>
             {formatRepsWeight(firstSet.reps, firstSet.weightKg)}
           </AppText>
@@ -599,14 +608,26 @@ export default function EmptyBarSmokeScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    gap: 6,
-  },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  brandColumn: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  firstSetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  firstSetTitle: {
+    flex: 1,
+    minWidth: 0,
   },
   statusRow: {
     flexDirection: 'row',

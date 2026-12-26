@@ -12,16 +12,15 @@ import {
 } from '../settings/settings';
 import {
   formatActiveSetPill,
-  formatProgramWorkoutPill,
   formatSessionCompletePill,
   formatVolumeDeltaKg,
+  formatWorkoutLabel,
 } from '../copy/format';
 import { HERO_SUMMARY_COPY } from '../copy/ledgerCopy';
 import { SESSION_COMPLETE_COPY } from '../copy/sessionCompleteCopy';
 import {
   BATTERY_META,
   LIFT_NAMES,
-  PROGRAMS,
 } from '../program/programEngine';
 import {
   clearLifetimeLedgerStorage,
@@ -249,11 +248,7 @@ describe('Bank today routing and workout rotation', () => {
 
     await fireEvent.press(screen.getByTestId('return-home-button'));
     expect(screen.getByTestId('launch-screen')).toBeTruthy();
-    expect(
-      screen.getByText(
-        formatProgramWorkoutPill(PROGRAMS['stronglifts-5x5'].name, 'B')
-      )
-    ).toBeTruthy();
+    expect(screen.getByText(formatWorkoutLabel('B'))).toBeTruthy();
     const afterClose = useSessionStore.getState();
     expect(afterClose.phase).toBe('launch');
     expect(afterClose.workoutId).toBe('B');
@@ -334,11 +329,7 @@ describe('Bank today routing and workout rotation', () => {
 
     await fireEvent.press(screen.getByTestId('return-home-button'));
     expect(screen.getByTestId('launch-screen')).toBeTruthy();
-    expect(
-      screen.getByText(
-        formatProgramWorkoutPill(PROGRAMS['stronglifts-5x5'].name, 'B')
-      )
-    ).toBeTruthy();
+    expect(screen.getByText(formatWorkoutLabel('B'))).toBeTruthy();
     expect(useSessionStore.getState().workoutId).toBe('B');
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
   });

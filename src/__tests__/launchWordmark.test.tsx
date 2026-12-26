@@ -9,6 +9,7 @@ import {
   BRAND_WORDMARK_TEST_IDS,
 } from '../components/BrandWordmark';
 import { ACTIVE_SET_COPY, APP_BRAND_COPY } from '../copy/activeSetCopy';
+import { formatProgramWorkoutPill } from '../copy/format';
 import { useSessionStore } from '../store/sessionStore';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import {
@@ -116,5 +117,43 @@ describe('Launch brand wordmark', () => {
       fontFamily: fontFamilies.bold,
       color: BRAND_WORDMARK_COLORS.dark.accent,
     });
+  });
+
+  it('places the wordmark inline with settings and the greeting directly beneath', async () => {
+    const { getByTestId, queryByText } = await renderLaunch('light');
+    const row = getByTestId('launch-header-top-row');
+    const brand = getByTestId('launch-header-brand');
+    const greeting = getByTestId('launch-greeting');
+
+    expect(flattenedStyle(row)).toMatchObject({
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    });
+    expect(row.children).toHaveLength(2);
+    expect(
+      (row.children[0] as { props?: { testID?: string } }).props?.testID
+    ).toBe('launch-header-brand');
+    expect(
+      (row.children[1] as { props?: { testID?: string } }).props?.testID
+    ).toBe('settings-entry-button');
+    expect(flattenedStyle(brand)).toMatchObject({
+      flex: 1,
+      minWidth: 0,
+    });
+    expect(
+      (brand.children[0] as { props?: { testID?: string } }).props?.testID
+    ).toBe(BRAND_WORDMARK_TEST_IDS.root);
+    expect(brand.children[1]).toBe(greeting);
+    expect(greeting.props.children).toBe(ACTIVE_SET_COPY.launchSubtitle);
+    expect(flattenedStyle(greeting)).toMatchObject({
+      color: lightPalette.inkSecondary,
+      fontFamily: fontFamilies.regular,
+      fontSize: typography['body-md'].fontSize,
+      lineHeight: typography['body-md'].lineHeight,
+    });
+    expect(
+      queryByText(formatProgramWorkoutPill('StrongLifts 5x5', 'A'))
+    ).toBeNull();
   });
 });
