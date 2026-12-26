@@ -314,6 +314,12 @@ export interface CompletedSetRecord {
   targetReps?: number;
   /** Target working weight in kg used for this set. */
   targetWeightKg?: number;
+  /**
+   * Actual loadable weight in kg achieved by the plate solver when this set
+   * was logged (e.g. target 73 kg / achieved 72.5 kg with nearest-available
+   * rounding). Legacy records may omit it and fall back to targetWeightKg.
+   */
+  achievedWeightKg?: number;
 }
 
 export function setKey(

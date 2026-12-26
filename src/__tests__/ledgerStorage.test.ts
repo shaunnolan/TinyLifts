@@ -123,6 +123,50 @@ describe('Ledger persistence storage', () => {
       },
     });
   });
+
+  it('preserves achievedWeightKg on completed sets and tolerates legacy sets without it', () => {
+    const normalized = normalizeLifetimeLedger({
+      lastSession: {
+        id: 'session-rounded',
+        completedSets: [
+          {
+            liftId: 'squat',
+            role: 'work',
+            ordinal: 1,
+            reps: 5,
+            targetReps: 5,
+            targetWeightKg: 73,
+            achievedWeightKg: 72.5,
+          },
+          {
+            liftId: 'squat',
+            role: 'warmup',
+            ordinal: 1,
+            reps: 5,
+            targetWeightKg: 30,
+          },
+          {
+            liftId: 'squat',
+            role: 'work',
+            ordinal: 2,
+            reps: 5,
+            targetWeightKg: 70,
+            achievedWeightKg: 'bad',
+          },
+        ],
+      },
+    });
+    expect(normalized.lastSession?.completedSets[0]).toMatchObject({
+      targetWeightKg: 73,
+      achievedWeightKg: 72.5,
+    });
+    expect(normalized.lastSession?.completedSets[1]).not.toHaveProperty(
+      'achievedWeightKg'
+    );
+    expect(normalized.lastSession?.completedSets[2]).not.toHaveProperty(
+      'achievedWeightKg'
+    );
+  });
 });
 
 describe('Session store ledger + session log persistence', () => {

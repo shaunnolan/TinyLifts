@@ -39,6 +39,7 @@ import { DOPAMINE_SNACKS } from '../ledger/dopamineSnacks';
 import {
   buildHeroLiftRows,
   buildNextUp,
+  computeBankedKg,
   DEFAULT_EFFORT_LEVEL,
   formatCarryoverSummary,
 } from '../ledger/ledgerMath';
@@ -61,6 +62,10 @@ import {
   flushProgressionPersistence,
   loadProgressionState,
 } from '../storage/progressionStorage';
+import {
+  DEFAULT_APP_SETTINGS,
+  deriveEquipmentConfig,
+} from '../settings/settings';
 import {
   hydrateLedgerFromStorage,
   useSessionStore,
@@ -1774,6 +1779,110 @@ describe('Session Complete & Banked payoff', () => {
     ).toBeTruthy();
     // 5 × 30 kg + 5 × 40 kg, counted at each set’s logged warm-up load.
     expect(useSessionStore.getState().lastSession?.addedKg).toBe(350);
+  });
+
+  it('logs solved achieved weights and uses them in rows, PR, medallion, and volume when nearest-available rounding applies', async () => {
+    resetStore({
+      battery: 'low',
+      liftWeights: { squat: 73 },
+      equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
+    });
+    const screen = await renderScreen('light');
+
+    await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
+    await completeRemainingWarmups(screen);
+    await fireEvent.press(screen.getByTestId('done-reps-button'));
+
+    expect(screen.getByTestId('banked-screen')).toBeTruthy();
+    const bankedSets =
+      useSessionStore.getState().lastSession?.completedSets ?? [];
+    const workSet = bankedSets.find((set) => set.role === 'work');
+    expect(workSet).toMatchObject({
+      liftId: 'squat',
+      reps: 5,
+      targetWeightKg: 73,
+      achievedWeightKg: 72.5,
+    });
+    for (const warmup of bankedSets.filter((set) => set.role === 'warmup')) {
+      expect(warmup.achievedWeightKg).toBe(warmup.targetWeightKg);
+    }
+
+    const expectedVolume = computeBankedKg(
+      bankedSets,
+      useSessionStore.getState().targetWeightKg
+    );
+    expect(expectedVolume).toBe(982.5);
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(expectedVolume)
+    );
+    expect(screen.getByTestId('hero-lift-summary-squat')).toHaveTextContent(
+      `1${HERO_SUMMARY_COPY.timesSeparator}5${
+        HERO_SUMMARY_COPY.atSeparator
+      }${formatWeightKg(72.5)} ${HERO_SUMMARY_COPY.weightUnit}`
+    );
+    expect(screen.getByTestId('hero-lift-summary-squat')).not.toHaveTextContent(
+      formatWeightKg(73)
+    );
+    expect(nodeText(screen.getByTestId('top-lift-medallion-weight'))).toBe(
+      formatWeightKg(72.5)
+    );
+    expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.newPrLabel
+    );
+    expect(screen.getByTestId('hero-lift-pr-pill-squat')).toBeTruthy();
+  });
+
+  it('compares PRs against previous achieved loads so a rounded tie is TOP LIFT', async () => {
+    const previous = makePreviousSession('session-rounded-prev', [
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 1,
+        reps: 5,
+        targetReps: 5,
+        targetWeightKg: 73,
+        achievedWeightKg: 72.5,
+      },
+    ]);
+    const completedSets: CompletedSetRecord[] = [
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 1,
+        reps: 5,
+        targetReps: 5,
+        targetWeightKg: 73,
+        achievedWeightKg: 72.5,
+      },
+    ];
+    resetStore({
+      phase: 'banked',
+      battery: 'low',
+      workoutId: 'A',
+      targetWeightKg: 73,
+      completedSets,
+      sessionHistory: [previous],
+      sessionsBanked: 2,
+      lifetimeBankKg: 725,
+    });
+
+    const screen = await renderScreen('light');
+    expect(nodeText(screen.getByTestId('top-lift-medallion-weight'))).toBe(
+      formatWeightKg(72.5)
+    );
+    expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.topLiftLabel
+    );
+    expect(screen.queryByTestId('hero-lift-pr-pill-squat')).toBeNull();
+    expect(screen.getByTestId('hero-lift-summary-squat')).toHaveTextContent(
+      `${formatWeightKg(72.5)} ${HERO_SUMMARY_COPY.weightUnit}`
+    );
+    expect(screen.getByTestId('hero-lift-weight-squat')).toHaveTextContent(
+      `${formatWeightKg(72.5)} ${HERO_SUMMARY_COPY.weightUnit}`
+    );
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(362.5)
+    );
   });
 
   it('renders missed-rep work sets as a comma-joined row without slash fractions', async () => {

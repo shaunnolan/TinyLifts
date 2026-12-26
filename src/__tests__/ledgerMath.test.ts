@@ -42,7 +42,8 @@ function set(
   reps: number,
   ordinal = 1,
   targetWeightKg?: number,
-  liftId: CompletedSetRecord['liftId'] = 'squat'
+  liftId: CompletedSetRecord['liftId'] = 'squat',
+  achievedWeightKg?: number
 ): CompletedSetRecord {
   return {
     liftId,
@@ -50,6 +51,7 @@ function set(
     ordinal,
     reps,
     ...(targetWeightKg === undefined ? {} : { targetWeightKg }),
+    ...(achievedWeightKg === undefined ? {} : { achievedWeightKg }),
   };
 }
 
@@ -146,6 +148,59 @@ describe('Lifetime ledger math', () => {
         70
       )
     ).toBe(20);
+  });
+
+  it('prefers achievedWeightKg over targetWeightKg and falls back for legacy or non-finite values', () => {
+    expect(
+      effectiveSetWeightKg(
+        { role: 'work', targetWeightKg: 73, achievedWeightKg: 72.5 },
+        20
+      )
+    ).toBe(72.5);
+    expect(
+      effectiveSetWeightKg(
+        { role: 'warmup', targetWeightKg: 30, achievedWeightKg: 30 },
+        20
+      )
+    ).toBe(30);
+    expect(
+      effectiveSetWeightKg(
+        { role: 'work', targetWeightKg: 73, achievedWeightKg: Number.NaN },
+        20
+      )
+    ).toBe(73);
+    expect(
+      effectiveSetWeightKg(
+        {
+          role: 'work',
+          targetWeightKg: 73,
+          achievedWeightKg: Number.POSITIVE_INFINITY,
+        },
+        20
+      )
+    ).toBe(73);
+  });
+
+  it('sums volume with achievedWeightKg when nearest-available rounding applies', () => {
+    expect(
+      computeBankedKg([set('work', 5, 1, 73, 'squat', 72.5)], 20)
+    ).toBe(362.5);
+    expect(
+      computeBankedKg(
+        [set('warmup', 5, 1, 30), set('work', 5, 1, 73, 'squat', 72.5)],
+        20
+      )
+    ).toBe(512.5);
+    expect(
+      formatVaultDetails(
+        [set('work', 5, 1, 73, 'squat', 72.5)],
+        20
+      )
+    ).toBe(
+      `1 ${VAULT_COPY.topSetSingular} ${VAULT_COPY.topSetOf} ${weightKg(
+        72.5
+      )}`
+    );
   });
 
   it('includes warm-up ramp loads in volume at their actual weights', () => {
@@ -400,6 +455,27 @@ describe('Lifetime ledger math', () => {
       heroWarmupOnlySummary(1, 5)
     );
     expect(buildHeroLiftRows([], 20)).toEqual([]);
+  });
+
+  it('renders achieved nearest-available weights in rows and differing-weight grouping', () => {
+    const roundedWorkSets = [
+      set('work', 5, 1, 73, 'squat', 72.5),
+      set('work', 5, 2, 73, 'squat', 72.5),
+      set('work', 4, 3, 73, 'squat', 72.5),
+    ];
+    const unevenSummary = buildHeroLiftRows(roundedWorkSets, 20)[0].summary;
+    expect(unevenSummary).toBe(heroRepsListSummary([5, 5, 4], 72.5));
+    expect(unevenSummary).not.toContain(formatWeightKg(73));
+
+    const differingSummary = buildHeroLiftRows(
+      [
+        set('work', 5, 1, 73, 'squat', 72.5),
+        set('work', 5, 2, 73, 'squat', 75),
+        set('work', 4, 3, 73, 'squat', 72.5),
+      ],
+      20
+    )[0].summary;
+    expect(differingSummary).toBe(heroTopWeightSummary(3, 14, 75));
   });
 
   it('formats session counts with singular/plural grammar', () => {
@@ -779,6 +855,50 @@ describe('Top lift medallion summary', () => {
     expect(
       buildTopLiftSummary([set('work', 5, 1, 72.5)], 70, previousSessions)
     ).toMatchObject({ weightKg: 72.5, isPersonalRecord: true });
+  });
+
+  it('uses achievedWeightKg for the top-lift medallion and PR comparisons', () => {
+    const roundedToday = set('work', 5, 1, 73, 'squat', 72.5);
+    expect(buildTopLiftSummary([roundedToday], 20)).toEqual({
+      liftId: 'squat',
+      liftName: sentenceCaseLiftName('squat'),
+      weightKg: 72.5,
+      isPersonalRecord: true,
+      kind: 'personal-record',
+    });
+
+    const previousTie = [
+      bankedSession([set('work', 5, 1, 73, 'squat', 72.5)], 'previous-tie'),
+    ];
+    expect(buildTopLiftSummary([roundedToday], 20, previousTie)).toEqual({
+      liftId: 'squat',
+      liftName: sentenceCaseLiftName('squat'),
+      weightKg: 72.5,
+      isPersonalRecord: false,
+      kind: 'top-lift',
+    });
+
+    const previousLower = [
+      bankedSession([set('work', 5, 1, 73, 'squat', 70)], 'previous-lower'),
+    ];
+    expect(buildTopLiftSummary([roundedToday], 20, previousLower)).toMatchObject(
+      {
+        weightKg: 72.5,
+        isPersonalRecord: true,
+        kind: 'personal-record',
+      }
+    );
+
+    const previousHigher = [
+      bankedSession([set('work', 5, 1, 70, 'squat', 80)], 'previous-higher'),
+    ];
+    expect(
+      buildTopLiftSummary([roundedToday], 20, previousHigher)
+    ).toMatchObject({
+      weightKg: 72.5,
+      isPersonalRecord: false,
+      kind: 'top-lift',
+    });
   });
 });
 

@@ -582,6 +582,17 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
 
       const targetWeightKg = selectSetWeightKg(state, currentSet);
       const isWorkSet = currentSet.role === 'work';
+      // Capture the load actually solved onto the bar (nearest-available
+      // rounding may differ from the planned target, e.g. 73 -> 72.5 kg) so
+      // Screen 5 rows, PRs, medallion, and volume agree with the active card.
+      const achievedWeightKg = solvePlateLoading({
+        targetWeightKg,
+        barWeightKg: equipmentConfig.barWeightKg,
+        availablePlatesKg: equipmentConfig.availablePlatesKg,
+        platePairLimits: equipmentConfig.platePairLimits,
+        currentPlatesPerSideKg: state.loadedPlatesPerSideKg,
+        mode: currentSet.role === 'warmup' ? 'warmup' : 'workset',
+      }).achievedWeightKg;
       // Warm-up sets always log their full target reps; the neutral rep grid
       // and missed-rep state only apply to heavy work sets.
       const reps = isWorkSet
@@ -596,6 +607,7 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
           reps,
           targetReps: currentSet.reps,
           targetWeightKg,
+          achievedWeightKg,
         },
       ];
       const shortWorkFeedback: ShortSetFeedback | null =
