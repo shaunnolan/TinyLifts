@@ -495,7 +495,7 @@ describe('Recovery Undo links in rendered UI', () => {
     });
   });
 
-  it('omits Undo on intermediate warm-ups, final-warm-up rest fallback, transition rest, and Screen 5', async () => {
+  it('omits Undo on intermediate warm-ups, transition rest, and Screen 5 while keeping final-warm-up breather Undo', async () => {
     // Intermediate warm-up advances straight to Screen 2 with no Undo link.
     usePreferencesStore.setState({ preworkBreatherEnabled: false });
     resetStore({ battery: 'low', liftWeights: { squat: 70 } });
@@ -512,7 +512,8 @@ describe('Recovery Undo links in rendered UI', () => {
     expect(screen.queryByText(/Undo/)).toBeNull();
     await screen.unmount();
 
-    // Final warm-up rest fallback (breather preference off) has no Undo link.
+    // S3A: the final warm-up always enters the 60s breather even when the
+    // legacy preference flag is false, and the breather exposes its Undo link.
     const plan = plannedSets();
     const warmupSets = plan
       .map((set, index) => ({ set, index }))
@@ -521,15 +522,19 @@ describe('Recovery Undo links in rendered UI', () => {
     resetStore({ battery: 'low', liftWeights: { squat: 70 } });
     useSessionStore.getState().startEmptyBar();
     advanceToSetIndex(finalWarmup.index);
-    const fallbackRest = await renderScreen('light');
-    await fireEvent.press(fallbackRest.getByTestId('done-reps-button'));
+    const finalWarmupBreather = await renderScreen('light');
+    await fireEvent.press(finalWarmupBreather.getByTestId('done-reps-button'));
     await flushSessionAsync();
-    expect(useSessionStore.getState().phase).toBe('rest');
-    expect(fallbackRest.getByTestId('rest-timer-screen')).toBeTruthy();
-    expect(selectUndoableSet(useSessionStore.getState())).toBeNull();
-    expect(fallbackRest.queryByTestId('rest-undo-button')).toBeNull();
-    expect(fallbackRest.queryByText(/Undo/)).toBeNull();
-    await fallbackRest.unmount();
+    expect(useSessionStore.getState().phase).toBe('breather');
+    expect(finalWarmupBreather.getByTestId('breather-screen')).toBeTruthy();
+    expect(selectUndoableSet(useSessionStore.getState())?.context).toBe(
+      'breather'
+    );
+    expect(
+      finalWarmupBreather.getByTestId('breather-undo-button')
+    ).toBeTruthy();
+    expect(finalWarmupBreather.queryByTestId('rest-undo-button')).toBeNull();
+    await finalWarmupBreather.unmount();
 
     // Station Shift -> Exercise Transition Rest Card has no Undo link.
     resetStore({ battery: 'half' });

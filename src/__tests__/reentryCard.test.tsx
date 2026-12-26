@@ -186,7 +186,6 @@ function resetLaunch(overrides: Record<string, unknown> = {}) {
     savedActiveSession: null,
     sessionEffort: null,
     sessionNote: '',
-    safeBonusEnabled: false,
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
@@ -210,7 +209,6 @@ function makeLastSession(
     addedKg: 0,
     effort: 'solid',
     note: '',
-    safeBonus: false,
     nextUpWorkoutId: 'B',
     nextUpLabel: 'up-next',
     bankedAt: new Date(NOW - daysAgo * DAY_MS).toISOString(),
@@ -344,7 +342,7 @@ describe('Homepage Shame-Free Re-entry Card', () => {
     jest.spyOn(Date, 'now').mockReturnValue(NOW);
     usePreferencesStore.setState({
       cueMode: 'sound-and-haptics',
-      preworkBreatherEnabled: false,
+      preworkBreatherEnabled: true,
     });
     resetLaunch();
   });

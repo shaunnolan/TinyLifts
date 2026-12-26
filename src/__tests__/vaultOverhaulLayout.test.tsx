@@ -320,7 +320,6 @@ function makeBankedSession(
     addedKg: overrides.addedKg ?? 0,
     effort: overrides.effort ?? null,
     note: overrides.note ?? '',
-    safeBonus: overrides.safeBonus ?? false,
     nextUpWorkoutId: overrides.nextUpWorkoutId ?? 'B',
     nextUpLabel:
       overrides.nextUpLabel ?? buildNextUp('stronglifts-5x5', 'A').label,
@@ -383,7 +382,6 @@ function resetStore(overrides: Partial<SessionStoreState> = {}) {
     runwayExpanded: false,
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
-    safeBonusEnabled: false,
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
@@ -513,6 +511,29 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
       expect(screen.queryByText(DOPAMINE_SNACKS[0])).toBeNull();
     });
 
+    it('uses the rotating pool for warm-up-only sessions and ignores short warm-up reps for the missed-rep override', async () => {
+      const shortWarmup = {
+        ...warmupSet('squat', 40, 2, 1),
+        targetReps: 5,
+      };
+      resetStore(bankedState({ completedSets: [shortWarmup] }));
+      const screen = await renderScreen('light');
+
+      expect(screen.getAllByTestId('affirmation-banner')).toHaveLength(1);
+      expect(screen.getByTestId('affirmation-text')).toHaveTextContent(
+        DOPAMINE_SNACKS[0]
+      );
+      expect(screen.queryByTestId('top-lift-medallion')).toBeTruthy();
+      expect(screen.getByTestId('top-lift-pill-text')).toHaveTextContent(
+        SESSION_COMPLETE_COPY.warmupLabel
+      );
+      for (const phrase of PROGRESSION_POLICY.vaultAffirmationBannedPhrases) {
+        expect(screen.getByTestId('affirmation-text')).not.toHaveTextContent(
+          new RegExp(escapeRegExp(phrase), 'i')
+        );
+      }
+    });
+
     it('replaces the rotating quote inside the same affirmation banner with calm missed-rep copy and never stacks a separate banner', async () => {
       const missedSet = workSet('squat', 70, 4, 1, 5);
       const completedSets = [
@@ -545,6 +566,9 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
       for (const phrase of PROGRESSION_POLICY.vaultAffirmationBannedPhrases) {
         expect(expectedCopy.toLowerCase()).not.toContain(
           phrase.toLowerCase()
+        );
+        expect(screen.getByTestId('affirmation-text')).not.toHaveTextContent(
+          new RegExp(escapeRegExp(phrase), 'i')
         );
       }
       expect(screen.queryByTestId('affirmation-strip')).toBeNull();

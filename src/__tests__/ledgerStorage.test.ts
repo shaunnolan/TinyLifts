@@ -41,7 +41,6 @@ function resetStore() {
     runwayExpanded: false,
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
-    safeBonusEnabled: false,
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
@@ -64,7 +63,6 @@ const sampleLedger: LifetimeBankLedger = {
     addedKg: 450,
     effort: 'grind',
     note: 'Heavy but done',
-    safeBonus: false,
     nextUpWorkoutId: 'B',
     nextUpLabel: buildNextUp('stronglifts-5x5', 'A').label,
     bankedAt: '2026-01-01T10:00:00.000Z',
@@ -131,6 +129,90 @@ describe('Ledger persistence storage', () => {
         completedSets: [{ role: 'work', ordinal: 1, reps: 5 }],
       },
     });
+  });
+
+  it('preserves achievedWeightKg on completed sets and tolerates legacy sets without it', () => {
+    const normalized = normalizeLifetimeLedger({
+      lastSession: {
+        id: 'session-rounded',
+        completedSets: [
+          {
+            liftId: 'squat',
+            role: 'work',
+            ordinal: 1,
+            reps: 5,
+            targetReps: 5,
+            targetWeightKg: 73,
+            achievedWeightKg: 72.5,
+          },
+          {
+            liftId: 'squat',
+            role: 'warmup',
+            ordinal: 1,
+            reps: 5,
+            targetWeightKg: 30,
+          },
+          {
+            liftId: 'squat',
+            role: 'work',
+            ordinal: 2,
+            reps: 5,
+            targetWeightKg: 70,
+            achievedWeightKg: 'bad',
+          },
+        ],
+      },
+    });
+    expect(normalized.lastSession?.completedSets[0]).toMatchObject({
+      targetWeightKg: 73,
+      achievedWeightKg: 72.5,
+    });
+    expect(normalized.lastSession?.completedSets[1]).not.toHaveProperty(
+      'achievedWeightKg'
+    );
+    expect(normalized.lastSession?.completedSets[2]).not.toHaveProperty(
+      'achievedWeightKg'
+    );
+  });
+
+  it('hydrates optional affirmationIndex tolerantly, dropping missing or invalid values', () => {
+    const normalized = normalizeLifetimeLedger({
+      sessionHistory: [
+        { id: 'valid', affirmationIndex: 7, completedSets: [] },
+        { id: 'out-of-range', affirmationIndex: 99, completedSets: [] },
+        { id: 'wrong-type', affirmationIndex: '3', completedSets: [] },
+        { id: 'fractional', affirmationIndex: 2.5, completedSets: [] },
+        { id: 'legacy', completedSets: [] },
+      ],
+    });
+    expect(normalized.sessionHistory[0].affirmationIndex).toBe(7);
+    expect(normalized.sessionHistory[1]).not.toHaveProperty('affirmationIndex');
+    expect(normalized.sessionHistory[2]).not.toHaveProperty('affirmationIndex');
+    expect(normalized.sessionHistory[3]).not.toHaveProperty('affirmationIndex');
+    expect(normalized.sessionHistory[4]).not.toHaveProperty('affirmationIndex');
+  });
+
+  it('ignores legacy safeBonus fields on persisted session records without failing hydration', () => {
+    const normalized = normalizeLifetimeLedger({
+      lastSession: {
+        id: 'legacy-bonus',
+        completedSets: [],
+        safeBonus: true,
+        affirmationIndex: 3,
+      },
+      sessionHistory: [
+        { id: 'legacy-bonus', completedSets: [], safeBonus: true },
+        { id: 'legacy-corrupt-bonus', completedSets: [], safeBonus: 'yes' },
+      ],
+    });
+    expect(normalized.lastSession).toMatchObject({
+      id: 'legacy-bonus',
+      affirmationIndex: 3,
+    });
+    expect(normalized.lastSession).not.toHaveProperty('safeBonus');
+    expect(normalized.sessionHistory).toHaveLength(2);
+    expect(normalized.sessionHistory[0]).not.toHaveProperty('safeBonus');
+    expect(normalized.sessionHistory[1]).not.toHaveProperty('safeBonus');
   });
 
   it('preserves achievedWeightKg and legacy targetWeightKg-only completed sets', () => {

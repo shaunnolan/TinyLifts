@@ -32,16 +32,13 @@ export const SESSION_COMPLETE_COPY = {
     bankWorkoutCta: 'Bank workout & close',
     uppercaseCta: 'BANK WORKOUT & CLOSE',
     carriedForward: 'Carried forward',
+    // Retired v1 Governor / Safe Bonus card copy, kept only for copy guards.
+    governorTitle: '1 safe bonus exercise (3 min max)',
+    governorToggleLabel: 'Add 1 set of curls / hang',
+    governorActiveNote: '1 bonus active • 3 min cap',
+    governorExplanation:
+      'You killed it today. Saving that extra 10% of energy is how you protect next session.',
   },
-} as const;
-
-export const GOVERNOR_COPY = {
-  lockGlyph: '🔒',
-  title: '1 safe bonus exercise (3 min max)',
-  toggleLabel: 'Add 1 set of curls / hang',
-  activeNote: '1 bonus active • 3 min cap',
-  explanation:
-    'You killed it today. Saving that extra 10% of energy is how you protect next session.',
 } as const;
 
 export const SESSION_COMPLETE_POLICY = {

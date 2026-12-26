@@ -35,3 +35,17 @@ export {
   gentleReminderDescriptionId,
   gentleReminderLabelId,
 } from './GentleRemindersSection';
+export {
+  ResetLocalDataSection,
+  RESET_LOCAL_DATA_CARD_TEST_ID,
+  RESET_LOCAL_DATA_ROW_TEST_ID,
+  RESET_LOCAL_DATA_SECTION_TEST_ID,
+} from './ResetLocalDataSection';
+export type { ResetLocalDataSectionProps } from './ResetLocalDataSection';
+export {
+  ResetLocalDataSheet,
+  RESET_LOCAL_DATA_SHEET_COLORS,
+  RESET_LOCAL_DATA_SHEET_RADIUS,
+  RESET_LOCAL_DATA_TEST_IDS,
+} from './ResetLocalDataSheet';
+export type { ResetLocalDataSheetProps } from './ResetLocalDataSheet';

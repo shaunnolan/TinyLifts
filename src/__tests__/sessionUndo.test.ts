@@ -145,7 +145,6 @@ describe('Lightweight single-set Undo', () => {
   });
 
   it('undoes a 5-rep work set on Screen 3, restoring the exact pre-set stack and clearing timer/cue state', async () => {
-    usePreferencesStore.setState({ preworkBreatherEnabled: false });
     resetStore({ battery: 'half' });
     useSessionStore.getState().startEmptyBar();
     const workSetOne = advanceToWorkSetOne();
@@ -178,7 +177,9 @@ describe('Lightweight single-set Undo', () => {
       achievedWeightKg: 70,
       batteryMode: 'half',
     });
-    expect(restState.loadedPlatesPerSideKg).not.toEqual(preSetPlates);
+    // S3A always runs the breather, which pre-commits Work set 1's target
+    // stack; completing a same-weight work set leaves that stack in place.
+    expect(restState.loadedPlatesPerSideKg).toEqual(preSetPlates);
     const targetAt = getRestCueTargetAt(restState.restEndsAt!);
     useSessionStore.getState().markRestCueScheduled(targetAt);
     await flushRestCueNotificationQueue();
@@ -509,13 +510,13 @@ describe('Lightweight single-set Undo', () => {
       completedAtTransition
     );
 
-    // Breather preference off: final warm-up flows into rest with no Undo.
+    // S3A: legacy breather preference off still opens the breather with Undo.
     usePreferencesStore.setState({ preworkBreatherEnabled: false });
     resetStore({ battery: 'low' });
     useSessionStore.getState().startEmptyBar();
     for (let guard = 0; guard < 8; guard += 1) {
       const currentState = useSessionStore.getState();
-      if (currentState.phase === 'rest') {
+      if (currentState.phase === 'breather') {
         break;
       }
       const current = currentPlannedSet();
@@ -525,16 +526,16 @@ describe('Lightweight single-set Undo', () => {
       currentState.completeCurrentSet();
     }
     state = useSessionStore.getState();
-    expect(state.phase).toBe('rest');
+    expect(state.phase).toBe('breather');
     expect(state.completedSets[state.completedSets.length - 1]?.role).toBe(
       'warmup'
     );
-    expect(state.lastSetUndo).toBeNull();
-    expect(selectUndoableSet(state)).toBeNull();
+    expect(selectUndoableSet(state)?.context).toBe('breather');
     const countBeforeUndo = state.completedSets.length;
     useSessionStore.getState().undoLastSet();
+    expect(useSessionStore.getState().phase).toBe('active');
     expect(useSessionStore.getState().completedSets).toHaveLength(
-      countBeforeUndo
+      countBeforeUndo - 1
     );
   });
 

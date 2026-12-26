@@ -12,6 +12,7 @@ import {
   PlannedSet,
   PlanEquipmentOptions,
   ProgramId,
+  SetRole,
   WorkoutId,
 } from '../program/programEngine';
 import {
@@ -54,6 +55,12 @@ export interface PendingStationShift {
   fromWeightKg: number;
   toWeightKg: number;
   nextReps: number;
+  /** Role of Lift N+1's actual first set (warm-up or work). */
+  nextSetRole?: SetRole;
+  /** Ordinal of Lift N+1's actual first set. */
+  nextSetOrdinal?: number;
+  /** Number of sets in Lift N+1's first-set role. */
+  nextSetTotalInRole?: number;
 }
 
 export interface ShortSetFeedback {
@@ -141,7 +148,8 @@ export interface ActiveSessionSnapshotSource {
   lastSetUndo?: LastSetUndoRecord | null;
   sessionEffort: 'easy' | 'solid' | 'grind' | null;
   sessionNote: string;
-  safeBonusEnabled: boolean;
+  /** Legacy v1 field tolerated from older callers/snapshots; default false. */
+  safeBonusEnabled?: boolean;
 }
 
 export function isActiveSessionPhase(
@@ -239,7 +247,7 @@ export function buildActiveSessionSnapshot(
       : null,
     sessionEffort: source.sessionEffort,
     sessionNote: source.sessionNote,
-    safeBonusEnabled: source.safeBonusEnabled,
+    safeBonusEnabled: source.safeBonusEnabled === true,
   };
 }
 
@@ -400,13 +408,31 @@ function sanitizePendingStationShift(
   ) {
     return null;
   }
-  return {
+  const pendingShift: PendingStationShift = {
     fromLiftId: value.fromLiftId,
     toLiftId: value.toLiftId,
     fromWeightKg: value.fromWeightKg,
     toWeightKg: value.toWeightKg,
     nextReps: Math.max(1, Math.round(finiteNumber(value.nextReps, 5))),
   };
+  if (value.nextSetRole === 'warmup' || value.nextSetRole === 'work') {
+    pendingShift.nextSetRole = value.nextSetRole;
+  }
+  if (
+    typeof value.nextSetOrdinal === 'number' &&
+    Number.isFinite(value.nextSetOrdinal) &&
+    value.nextSetOrdinal > 0
+  ) {
+    pendingShift.nextSetOrdinal = Math.round(value.nextSetOrdinal);
+  }
+  if (
+    typeof value.nextSetTotalInRole === 'number' &&
+    Number.isFinite(value.nextSetTotalInRole) &&
+    value.nextSetTotalInRole > 0
+  ) {
+    pendingShift.nextSetTotalInRole = Math.round(value.nextSetTotalInRole);
+  }
+  return pendingShift;
 }
 
 function sanitizeLiveProgressionDelta(

@@ -12,10 +12,12 @@ import {
 } from '../../copy/settingsCopy';
 import { applyFeedbackPreference } from '../../store/feedbackPreferences';
 import { useSettingsStore } from '../../store/settingsStore';
+import { isResetLocalDataEnabled } from '../../config/featureFlags';
 import { useTheme } from '../../theme/ThemeProvider';
 import { fontFamilies, spacing } from '../../theme/tokens';
 import { AppText, ScreenContainer, SurfaceCard } from '../ui';
 import { GentleRemindersSection } from './GentleRemindersSection';
+import { ResetLocalDataSection } from './ResetLocalDataSection';
 import { SegmentedControl } from './SegmentedControl';
 import { SettingsChevron } from './SettingsChevron';
 import { SettingsTopBar } from './SettingsTopBar';
@@ -23,16 +25,23 @@ import { SettingsTopBar } from './SettingsTopBar';
 export interface RootSettingsScreenProps {
   onBack?: () => void;
   onOpenEquipment?: () => void;
+  /**
+   * Optional post-reset hook for testability / route navigation. Called after
+   * Reset local data completes and the confirmation sheet closes.
+   */
+  onResetComplete?: () => void;
 }
 
 export function RootSettingsScreen({
   onBack,
   onOpenEquipment,
+  onResetComplete,
 }: RootSettingsScreenProps) {
   const { colors, preference, setPreference } = useTheme();
   const feedback = useSettingsStore((state) => state.feedback);
   const equipment = useSettingsStore((state) => state.equipment);
   const equipmentSummary = formatEquipmentSummary(equipment);
+  const resetLocalDataEnabled = isResetLocalDataEnabled();
 
   return (
     <ScreenContainer testID="settings-screen">
@@ -98,6 +107,10 @@ export function RootSettingsScreen({
         </SurfaceCard>
 
         <GentleRemindersSection />
+
+        {resetLocalDataEnabled ? (
+          <ResetLocalDataSection onResetComplete={onResetComplete} />
+        ) : null}
 
         <View style={styles.spacer} />
         <AppText

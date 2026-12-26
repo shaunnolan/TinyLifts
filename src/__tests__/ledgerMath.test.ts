@@ -17,7 +17,11 @@ import {
 import { formatWeightKg } from '../copy/weight';
 import {
   DOPAMINE_SNACKS,
+  normalizeAffirmationIndex,
   pickDopamineSnack,
+  previousAffirmationIndex,
+  selectAffirmationIndex,
+  selectSessionAffirmationIndex,
 } from '../ledger/dopamineSnacks';
 import {
   BankedSessionLog,
@@ -215,6 +219,59 @@ describe('Lifetime ledger math', () => {
         70
       )
     ).toBe(20);
+  });
+
+  it('prefers achievedWeightKg over targetWeightKg and falls back for legacy or non-finite values', () => {
+    expect(
+      effectiveSetWeightKg(
+        { role: 'work', targetWeightKg: 73, achievedWeightKg: 72.5 },
+        20
+      )
+    ).toBe(72.5);
+    expect(
+      effectiveSetWeightKg(
+        { role: 'warmup', targetWeightKg: 30, achievedWeightKg: 30 },
+        20
+      )
+    ).toBe(30);
+    expect(
+      effectiveSetWeightKg(
+        { role: 'work', targetWeightKg: 73, achievedWeightKg: Number.NaN },
+        20
+      )
+    ).toBe(73);
+    expect(
+      effectiveSetWeightKg(
+        {
+          role: 'work',
+          targetWeightKg: 73,
+          achievedWeightKg: Number.POSITIVE_INFINITY,
+        },
+        20
+      )
+    ).toBe(73);
+  });
+
+  it('sums volume with achievedWeightKg when nearest-available rounding applies', () => {
+    expect(
+      computeBankedKg([set('work', 5, 1, 73, 'squat', 72.5)], 20)
+    ).toBe(362.5);
+    expect(
+      computeBankedKg(
+        [set('warmup', 5, 1, 30), set('work', 5, 1, 73, 'squat', 72.5)],
+        20
+      )
+    ).toBe(512.5);
+    expect(
+      formatVaultDetails(
+        [set('work', 5, 1, 73, 'squat', 72.5)],
+        20
+      )
+    ).toBe(
+      `1 ${VAULT_COPY.topSetSingular} ${VAULT_COPY.topSetOf} ${weightKg(
+        72.5
+      )}`
+    );
   });
 
   it('includes warm-up ramp loads in volume at their actual weights', () => {
@@ -501,6 +558,29 @@ describe('Lifetime ledger math', () => {
     expect(buildHeroLiftRows([], 20)).toEqual([]);
   });
 
+  it('renders achieved nearest-available weights in rows and differing-weight grouping', () => {
+    const roundedWorkSets = [
+      set('work', 5, 1, 73, 'squat', 72.5),
+      set('work', 5, 2, 73, 'squat', 72.5),
+      set('work', 4, 3, 73, 'squat', 72.5),
+    ];
+    const unevenSummary = buildHeroLiftRows(roundedWorkSets, 20)[0].summary;
+    expect(unevenSummary).toBe(heroRepsListSummary([5, 5, 4], 72.5));
+    expect(unevenSummary).not.toContain(formatWeightKg(73));
+
+    const differingSummary = buildHeroLiftRows(
+      [
+        set('work', 5, 1, 73, 'squat', 72.5),
+        set('work', 5, 2, 73, 'squat', 75),
+        set('work', 4, 3, 73, 'squat', 72.5),
+      ],
+      20
+    )[0].summary;
+    expect(differingSummary).toBe(
+      heroTopWeightSummary([5, 5, 4].join(HERO_SUMMARY_COPY.repsSeparator), 75)
+    );
+  });
+
   it('formats session counts with singular/plural grammar', () => {
     expect(formatSessionCount(0)).toBe('0 sessions');
     expect(formatSessionCount(1)).toBe('1 session');
@@ -647,7 +727,6 @@ describe('Top lift medallion summary', () => {
       addedKg: 0,
       effort: null,
       note: '',
-      safeBonus: false,
       nextUpWorkoutId: 'B',
       nextUpLabel: '',
       bankedAt: '2026-01-01T00:00:00.000Z',
@@ -914,15 +993,80 @@ describe('Top lift medallion summary', () => {
       buildTopLiftSummary([set('work', 5, 1, 72.5)], 70, previousSessions)
     ).toMatchObject({ weightKg: 72.5, isPersonalRecord: true });
   });
+
+  it('uses achievedWeightKg for the top-lift medallion and PR comparisons', () => {
+    const roundedToday = set('work', 5, 1, 73, 'squat', 72.5);
+    expect(buildTopLiftSummary([roundedToday], 20)).toEqual({
+      liftId: 'squat',
+      liftName: sentenceCaseLiftName('squat'),
+      weightKg: 72.5,
+      isPersonalRecord: true,
+      kind: 'personal-record',
+    });
+
+    const previousTie = [
+      bankedSession([set('work', 5, 1, 73, 'squat', 72.5)], 'previous-tie'),
+    ];
+    expect(buildTopLiftSummary([roundedToday], 20, previousTie)).toEqual({
+      liftId: 'squat',
+      liftName: sentenceCaseLiftName('squat'),
+      weightKg: 72.5,
+      isPersonalRecord: false,
+      kind: 'top-lift',
+    });
+
+    const previousLower = [
+      bankedSession([set('work', 5, 1, 73, 'squat', 70)], 'previous-lower'),
+    ];
+    expect(buildTopLiftSummary([roundedToday], 20, previousLower)).toMatchObject(
+      {
+        weightKg: 72.5,
+        isPersonalRecord: true,
+        kind: 'personal-record',
+      }
+    );
+
+    const previousHigher = [
+      bankedSession([set('work', 5, 1, 70, 'squat', 80)], 'previous-higher'),
+    ];
+    expect(
+      buildTopLiftSummary([roundedToday], 20, previousHigher)
+    ).toMatchObject({
+      weightKg: 72.5,
+      isPersonalRecord: false,
+      kind: 'top-lift',
+    });
+  });
 });
 
 describe('Dopamine snack affirmation pool', () => {
-  it('provides a non-empty pool of unique, shame-free affirmations', () => {
-    expect(DOPAMINE_SNACKS.length).toBeGreaterThanOrEqual(2);
+  const EXPECTED_AFFIRMATIONS = [
+    'Inertia: defeated. You got under the bar today. Future you says thanks.',
+    'Even the smallest deposit earns interest. Banked. Go rest.',
+    'Showing up was the hard part. The rest is already saved.',
+    'Bar moved, session banked. Nothing else required today.',
+    "Consistency isn't all-or-nothing. Today counts.",
+    'Zero guilt, zero catch-up. Just one solid deposit in the vault.',
+    'You met your energy where it was and still lifted. Well banked.',
+    'Some days build strength; other days keep the habit warm. Both matter.',
+    'No chasing perfection — just another brick laid calmly.',
+    'Quiet progress is still progress. Take the rest.',
+    'You started, and that broke the hardest barrier. Logged and done.',
+    'Enough for today. Let recovery do the rest.',
+  ] as const;
+
+  it('provides the exact 12-quote ordered pool of unique, shame-free affirmations', () => {
+    expect(DOPAMINE_SNACKS).toEqual(EXPECTED_AFFIRMATIONS);
+    expect(DOPAMINE_SNACKS).toHaveLength(12);
     expect(new Set(DOPAMINE_SNACKS).size).toBe(DOPAMINE_SNACKS.length);
     for (const affirmation of DOPAMINE_SNACKS) {
       expect(affirmation.trim().length).toBeGreaterThan(0);
-      expect(findBannedNotificationTerms(affirmation)).toEqual([]);
+      // "Zero guilt" is the approved anti-shame idiom in the locked quote #6;
+      // every other banned notification term still fails the policy check.
+      const bannedTerms = findBannedNotificationTerms(affirmation).filter(
+        (term) => !(term === 'guilt' && affirmation.includes('Zero guilt'))
+      );
+      expect(bannedTerms).toEqual([]);
     }
   });
 
@@ -935,5 +1079,77 @@ describe('Dopamine snack affirmation pool', () => {
       DOPAMINE_SNACKS[DOPAMINE_SNACKS.length - 1]
     );
     expect(pickDopamineSnack(() => Number.NaN)).toBe(DOPAMINE_SNACKS[0]);
+  });
+
+  it('avoids the immediately preceding banked quote index and handles missing/edge pools', () => {
+    expect(pickDopamineSnack(() => 0, 0)).toBe(DOPAMINE_SNACKS[1]);
+    expect(pickDopamineSnack(() => 0, 5)).toBe(DOPAMINE_SNACKS[0]);
+    expect(
+      pickDopamineSnack(() => 0.9999, DOPAMINE_SNACKS.length - 1)
+    ).toBe(DOPAMINE_SNACKS[DOPAMINE_SNACKS.length - 2]);
+    for (const previousIndex of [null, undefined, -1, 99, Number.NaN]) {
+      expect(selectAffirmationIndex(() => 0, previousIndex)).toBe(0);
+      expect(selectAffirmationIndex(() => 0.9999, previousIndex)).toBe(
+        DOPAMINE_SNACKS.length - 1
+      );
+    }
+    for (const previousIndex of [0, 3, DOPAMINE_SNACKS.length - 1]) {
+      for (const value of [0, 0.25, 0.5, 0.75, 0.9999]) {
+        expect(
+          selectAffirmationIndex(() => value, previousIndex)
+        ).not.toBe(previousIndex);
+      }
+    }
+    // Degenerate pools of 0 or 1 entry resolve cleanly without throwing.
+    expect(selectAffirmationIndex(() => 0, 0, 1)).toBe(0);
+    expect(selectAffirmationIndex(() => 0.9, 0, 1)).toBe(0);
+    expect(selectAffirmationIndex(() => 0, 0, 0)).toBe(0);
+  });
+
+  it('normalizes persisted indices and resolves preferred quotes without repeats', () => {
+    expect(normalizeAffirmationIndex(0)).toBe(0);
+    expect(normalizeAffirmationIndex(11)).toBe(11);
+    for (const invalid of [
+      -1,
+      12,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      '3',
+      null,
+      undefined,
+    ]) {
+      expect(normalizeAffirmationIndex(invalid)).toBeNull();
+    }
+    expect(
+      selectSessionAffirmationIndex({
+        previousIndex: 4,
+        preferredIndex: 4,
+      })
+    ).toBe(5);
+    expect(
+      selectSessionAffirmationIndex({
+        previousIndex: 4,
+        preferredIndex: 7,
+      })
+    ).toBe(7);
+    expect(
+      selectSessionAffirmationIndex({
+        previousIndex: 4,
+        random: () => 0,
+      })
+    ).not.toBe(4);
+    expect(
+      previousAffirmationIndex(
+        [
+          { id: 'older', affirmationIndex: 2 },
+          { id: 'current', affirmationIndex: 6 },
+        ],
+        'current'
+      )
+    ).toBe(2);
+    expect(
+      previousAffirmationIndex([{ id: 'current', affirmationIndex: 6 }], 'current')
+    ).toBeNull();
   });
 });

@@ -147,7 +147,6 @@ function seedBankedSession(completedSets: CompletedSetRecord[]) {
     savedActiveSession: null,
     sessionEffort: null,
     sessionNote: '',
-    safeBonusEnabled: false,
     lastSession: null,
     sessionHistory: [],
     equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),

@@ -130,7 +130,6 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     savedActiveSession: null,
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
-    safeBonusEnabled: false,
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
@@ -697,9 +696,8 @@ describe('Bar weight and plate profile flow', () => {
     }
   });
 
-  it('renders the settings entry only on Launch, never on Active or Rest', async () => {
-    usePreferencesStore.setState({ preworkBreatherEnabled: false });
-    resetStore({ battery: 'low' });
+  it('renders the settings entry only on Launch, never on Active, Breather, or Rest', async () => {
+    resetStore({ battery: 'full' });
     const equipmentConfig = applyEquipment();
     const state = useSessionStore.getState();
     const plan = selectSessionPlan({
@@ -708,28 +706,41 @@ describe('Bar weight and plate profile flow', () => {
       battery: state.battery,
       equipmentConfig,
     });
-    const warmupCount = expandPlanSets(plan, state.liftWeights).filter(
-      (set) => set.role === 'warmup'
+    const squatWarmupCount = expandPlanSets(plan, state.liftWeights).filter(
+      (set) => set.liftId === 'squat' && set.role === 'warmup'
     ).length;
 
     const screen = await renderScreen();
     expect(
       screen.getByLabelText(SETTINGS_OPEN_ACCESSIBILITY_LABEL)
     ).toBeTruthy();
-    expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
-    expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
     expect(
       screen.queryByLabelText(SETTINGS_OPEN_ACCESSIBILITY_LABEL)
     ).toBeNull();
+
+    for (let index = 0; index < squatWarmupCount; index += 1) {
+      await fireEvent.press(screen.getByTestId('done-reps-button'));
+    }
+    expect(useSessionStore.getState().phase).toBe('breather');
+    expect(screen.getByTestId('breather-screen')).toBeTruthy();
+    expect(
+      screen.queryByLabelText(SETTINGS_OPEN_ACCESSIBILITY_LABEL)
+    ).toBeNull();
+    expect(screen.queryByTestId('settings-entry-button')).toBeNull();
     expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
     expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
 
-    for (let index = 0; index < warmupCount; index += 1) {
-      await fireEvent.press(screen.getByTestId('done-reps-button'));
-    }
+    await fireEvent.press(screen.getByTestId('breather-skip-button'));
+    expect(screen.getByTestId('active-set-screen')).toBeTruthy();
+    expect(
+      screen.queryByLabelText(SETTINGS_OPEN_ACCESSIBILITY_LABEL)
+    ).toBeNull();
+    expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+    expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
+    await fireEvent.press(screen.getByTestId('done-reps-button'));
     expect(useSessionStore.getState().phase).toBe('rest');
     expect(screen.getByTestId('rest-timer-screen')).toBeTruthy();
     expect(

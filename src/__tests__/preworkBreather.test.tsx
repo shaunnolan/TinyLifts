@@ -1,4 +1,5 @@
 import React from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { processColor, StyleSheet, Vibration } from 'react-native';
 import * as ExpoAudio from 'expo-audio';
 import {
@@ -50,8 +51,12 @@ import {
   DEFAULT_COMMERCIAL_PLATES,
   deriveEquipmentConfig,
 } from '../settings/settings';
-import { usePreferencesStore } from '../store/preferencesStore';
+import {
+  hydratePreworkBreatherPreference,
+  usePreferencesStore,
+} from '../store/preferencesStore';
 import { useSessionStore } from '../store/sessionStore';
+import { BREATHER_PREFERENCE_STORAGE_KEY } from '../storage/breatherPreferenceStorage';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import {
   darkPalette,
@@ -647,7 +652,13 @@ describe('Pre-work set breather', () => {
     expect(getByTestId('banked-screen')).toBeTruthy();
   });
 
-  it('falls back to the standard rest timer when the breather preference is disabled', async () => {
+  it('always runs the 60-second breather after warm-ups despite a legacy saved false flag', async () => {
+    await AsyncStorage.setItem(
+      BREATHER_PREFERENCE_STORAGE_KEY,
+      'false'
+    );
+    await hydratePreworkBreatherPreference();
+    expect(usePreferencesStore.getState().preworkBreatherEnabled).toBe(true);
     usePreferencesStore.setState({ preworkBreatherEnabled: false });
     const screen = await renderScreen();
     const fixtureWeights = { squat: 70 };
@@ -666,13 +677,15 @@ describe('Pre-work set breather', () => {
     for (let index = 0; index < warmupCount; index += 1) {
       await fireEvent.press(screen.getByTestId('done-reps-button'));
     }
-    expect(useSessionStore.getState().phase).toBe('rest');
-    expect(screen.getByTestId('rest-timer-screen')).toBeTruthy();
-    expect(screen.queryByTestId('breather-screen')).toBeNull();
+    expect(useSessionStore.getState().phase).toBe('breather');
+    expect(screen.getByTestId('breather-screen')).toBeTruthy();
+    expect(screen.queryByTestId('rest-timer-screen')).toBeNull();
+    expect(screen.getByTestId('breather-countdown').props.children).toBe(
+      formatBreatherTime(BREATHER_DURATION_MS)
+    );
+    expect(screen.getByText(BREATHER_COPY)).toBeTruthy();
 
-    await act(async () => {
-      useSessionStore.getState().finishRest();
-    });
+    await fireEvent.press(screen.getByTestId('breather-skip-button'));
     expect(
       screen.getByText(formatActiveSetPill('Squat', workSetOne))
     ).toBeTruthy();

@@ -5,12 +5,18 @@ import {
   STATION_ENVIRONMENT_OPTIONS,
 } from '../program/stationShift';
 import {
+  expandPlanSets,
+  getCurrentPlannedSet,
+} from '../program/programEngine';
+import {
   formatEmptyBarReadySubtext,
   formatStationContextPill,
 } from '../copy/format';
 import { formatUndoLinkForSet } from '../copy/recoveryCopy';
 import { STATION_SHIFT_COPY } from '../copy/stationShiftCopy';
 import {
+  selectSessionPlan,
+  selectSetWeightKg,
   selectUndoableSet,
   useSessionStore,
 } from '../store/sessionStore';
@@ -27,6 +33,11 @@ import {
 
 export function StationShiftScreen() {
   const { colors } = useTheme();
+  const programId = useSessionStore((state) => state.programId);
+  const workoutId = useSessionStore((state) => state.workoutId);
+  const battery = useSessionStore((state) => state.battery);
+  const liftWeights = useSessionStore((state) => state.liftWeights);
+  const completedSets = useSessionStore((state) => state.completedSets);
   const stationEnvironment = useSessionStore(
     (state) => state.stationEnvironment
   );
@@ -46,12 +57,55 @@ export function StationShiftScreen() {
   const undoLastSet = useSessionStore((state) => state.undoLastSet);
   const undoableSet = useSessionStore(selectUndoableSet);
 
+  const sessionPlan = useMemo(
+    () =>
+      selectSessionPlan({
+        programId,
+        workoutId,
+        battery,
+        equipmentConfig,
+        liftWeights,
+      }),
+    [programId, workoutId, battery, equipmentConfig, liftWeights]
+  );
+
+  // T4A: base the plan on Lift N+1's actual first set, matching the Exercise
+  // Transition Rest Card that opens on Continue.
+  const nextFirstSet = useMemo(() => {
+    if (!pendingStationShift) {
+      return null;
+    }
+    const upcomingSet = getCurrentPlannedSet(
+      sessionPlan,
+      completedSets,
+      liftWeights
+    );
+    if (upcomingSet?.liftId === pendingStationShift.toLiftId) {
+      return upcomingSet;
+    }
+    return (
+      expandPlanSets(sessionPlan, liftWeights).find(
+        (set) => set.liftId === pendingStationShift.toLiftId
+      ) ?? null
+    );
+  }, [sessionPlan, completedSets, liftWeights, pendingStationShift]);
+
   const plan = useMemo(() => {
     if (!pendingStationShift) {
       return null;
     }
     return buildStationShiftPlan({
-      ...pendingStationShift,
+      fromLiftId: pendingStationShift.fromLiftId,
+      toLiftId: pendingStationShift.toLiftId,
+      fromWeightKg: pendingStationShift.fromWeightKg,
+      toWeightKg: nextFirstSet
+        ? selectSetWeightKg({ liftWeights, equipmentConfig }, nextFirstSet)
+        : pendingStationShift.toWeightKg,
+      nextReps: nextFirstSet?.reps ?? pendingStationShift.nextReps,
+      nextSetRole:
+        nextFirstSet?.role ?? pendingStationShift.nextSetRole ?? 'work',
+      nextSetOrdinal:
+        nextFirstSet?.ordinal ?? pendingStationShift.nextSetOrdinal ?? 1,
       environment: stationEnvironment,
       fromPlatesPerSideKg: loadedPlatesPerSideKg,
       barWeightKg: equipmentConfig.barWeightKg,
@@ -60,9 +114,11 @@ export function StationShiftScreen() {
     });
   }, [
     pendingStationShift,
+    nextFirstSet,
     stationEnvironment,
     loadedPlatesPerSideKg,
     equipmentConfig,
+    liftWeights,
   ]);
 
   if (!plan) {
@@ -218,6 +274,16 @@ export function StationShiftScreen() {
               color="secondary"
             >
               {nextSubtext}
+            </AppText>
+          ) : null}
+          {plan.platePlan.note ? (
+            <AppText
+              testID="station-next-rounded-note"
+              variant="caption"
+              color="secondary"
+              tabular
+            >
+              {plan.platePlan.note}
             </AppText>
           ) : null}
         </View>

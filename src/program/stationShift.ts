@@ -1,20 +1,23 @@
-import { LiftId } from './programEngine';
+import { LiftId, SetRole } from './programEngine';
 import {
   DEFAULT_BAR_WEIGHT_KG,
+  getPlateChange,
+  PlateChange,
   PlateLoadPlan,
   roundPlateWeight,
   solvePlateLoading,
 } from '../solver/plateSolver';
 import {
   formatStationCtaLabel,
+  formatStationFirstSetLabel,
   formatStationShiftHeader,
   formatStationStatusLine,
   sentenceCaseLiftName as formatSentenceCaseLiftName,
 } from '../copy/format';
 import {
-  describeGroundBarPlates,
   describePlatesForUnload,
   describePlatesPerSide,
+  formatStationSourceBarName,
   STATION_SHIFT_COPY,
 } from '../copy/stationShiftCopy';
 
@@ -57,6 +60,7 @@ export type StationShiftStepKind =
   | 'adjust'
   | 'setup'
   | 'load'
+  | 'keep'
   | 'check';
 
 export interface StationShiftStep {
@@ -80,6 +84,10 @@ export interface StationShiftInput {
   platePairLimits?: Readonly<Record<number, number>>;
   /** Reps planned for the next lift's first set. Defaults to 5. */
   nextReps?: number;
+  /** Role of Lift N+1's actual first set. Defaults to 'work'. */
+  nextSetRole?: SetRole;
+  /** Ordinal of Lift N+1's actual first set. Defaults to 1. */
+  nextSetOrdinal?: number;
 }
 
 export interface StationShiftPlan {
@@ -90,11 +98,16 @@ export interface StationShiftPlan {
   fromLiftName: string;
   toLiftName: string;
   fromWeightKg: number;
+  /** Achieved total weight for Lift N+1's first set (nearest loadable). */
   toWeightKg: number;
   header: string;
   directive: string;
   steps: StationShiftStep[];
   nextReps: number;
+  nextSetRole: SetRole;
+  nextSetOrdinal: number;
+  /** e.g. `Empty bar`, `Warm-up 1`, `Work set 1`. */
+  nextSetLabel: string;
   nextIsEmptyBar: boolean;
   statusLine: string;
   ctaLabel: string;
@@ -114,33 +127,16 @@ function lowercaseFirst(value: string): string {
   return value.charAt(0).toLowerCase() + value.slice(1);
 }
 
-function stacksMatch(
-  first: readonly number[],
-  second: readonly number[]
-): boolean {
-  return (
-    first.length === second.length &&
-    first.every(
-      (plate, index) => Math.abs(plate - second[index]) < EPSILON
-    )
+function sumPlates(plates: readonly number[]): number {
+  return roundPlateWeight(
+    plates.reduce((total, plate) => total + plate, 0)
   );
 }
 
-/**
- * Exercise-specific environment setup. Bench instructions appear only when the
- * transition actually involves Bench Press:
- * - moving TO Bench Press rolls the bench in (same rack);
- * - moving FROM Bench Press clears it (same rack only);
- * - Squat <-> Overhead Press clears standing space or moves to the press
- *   station, with no mention of a bench.
- */
-function stationSetupInstruction(
-  fromLiftId: LiftId,
+function stationSetupInstructionForTarget(
   toLiftId: LiftId,
   environment: StationEnvironment
 ): string {
-  const toName = sentenceCaseLiftName(toLiftId);
-
   if (toLiftId === 'bench-press') {
     return environment === 'same-rack'
       ? STATION_SHIFT_COPY.setup.rollBenchIntoRack
@@ -148,253 +144,310 @@ function stationSetupInstruction(
   }
 
   if (toLiftId === 'overhead-press') {
-    if (environment === 'same-rack') {
-      return fromLiftId === 'bench-press'
-        ? STATION_SHIFT_COPY.setup.clearBenchFromRack
-        : STATION_SHIFT_COPY.setup.clearStandingSpace;
-    }
-    return STATION_SHIFT_COPY.setup.moveToPressStation;
+    return environment === 'same-rack'
+      ? STATION_SHIFT_COPY.setup.clearStandingSpace
+      : STATION_SHIFT_COPY.setup.moveToPressStation;
   }
 
-  if (fromLiftId === 'bench-press' && environment === 'same-rack') {
-    return STATION_SHIFT_COPY.setup.clearBenchFromRack;
-  }
-
+  const toNameLower = lowercaseFirst(sentenceCaseLiftName(toLiftId));
   return environment === 'same-rack'
-    ? STATION_SHIFT_COPY.setup.stayAtRack(lowercaseFirst(toName))
-    : STATION_SHIFT_COPY.setup.moveToStation(lowercaseFirst(toName));
+    ? STATION_SHIFT_COPY.setup.stayAtRack(toNameLower)
+    : STATION_SHIFT_COPY.setup.moveToStation(toNameLower);
+}
+
+function stationNameForTarget(toLiftId: LiftId): string {
+  if (toLiftId === 'bench-press') {
+    return STATION_SHIFT_COPY.stations.bench;
+  }
+  if (toLiftId === 'overhead-press') {
+    return STATION_SHIFT_COPY.stations.press;
+  }
+  return lowercaseFirst(sentenceCaseLiftName(toLiftId));
 }
 
 function classifyScenario(params: {
-  fromLiftId: LiftId;
   toLiftId: LiftId;
-  fromWeightKg: number;
-  toWeightKg: number;
-  barWeightKg: number;
-  currentPlates: readonly number[];
-  targetPlates: readonly number[];
+  stacksMatch: boolean;
+  targetIsEmptyBar: boolean;
+  achievedWeightKg: number;
+  prevAchievedWeightKg: number;
 }): StationShiftScenario {
   const {
-    fromLiftId,
     toLiftId,
-    fromWeightKg,
-    toWeightKg,
-    barWeightKg,
-    currentPlates,
-    targetPlates,
+    stacksMatch,
+    targetIsEmptyBar,
+    achievedWeightKg,
+    prevAchievedWeightKg,
   } = params;
 
-  if (fromLiftId === 'bench-press' && toLiftId === 'overhead-press') {
-    return 'bench-to-overhead-press';
-  }
-
-  const weightsMatch =
-    Math.abs(fromWeightKg - toWeightKg) < EPSILON &&
-    stacksMatch(currentPlates, targetPlates);
-
-  if (
-    FLOOR_LIFT_IDS.has(toLiftId) &&
-    !(toLiftId === 'barbell-row' && weightsMatch)
-  ) {
+  if (FLOOR_LIFT_IDS.has(toLiftId)) {
     return 'floor-platform';
   }
 
-  if (weightsMatch) {
+  if (stacksMatch) {
     return 'direct-transfer';
   }
 
-  if (toWeightKg <= barWeightKg || toWeightKg < fromWeightKg) {
+  if (
+    targetIsEmptyBar ||
+    achievedWeightKg < prevAchievedWeightKg - EPSILON
+  ) {
     return 'weight-drop';
   }
 
   return 'direct-transfer';
 }
 
-function buildSteps(params: {
-  scenario: StationShiftScenario;
-  input: StationShiftInput;
+interface BuildStepsParams {
+  environment: StationEnvironment;
   fromLiftId: LiftId;
   toLiftId: LiftId;
   barWeightKg: number;
-  fromWeightKg: number;
-  toWeightKg: number;
   currentPlates: readonly number[];
+  nextPlates: readonly number[];
   platePlan: PlateLoadPlan;
-  nextReps: number;
-  weightsMatch: boolean;
-}): StationShiftStep[] {
+  plateChange: PlateChange;
+  achievedWeightKg: number;
+  nextIsEmptyBar: boolean;
+  nextNameLower: string;
+  sourceBar: string;
+}
+
+function buildFloorPlatformSteps(params: BuildStepsParams): StationShiftStep[] {
   const {
-    scenario,
+    environment,
     fromLiftId,
-    toLiftId,
     barWeightKg,
-    fromWeightKg,
     currentPlates,
-    platePlan,
-    nextReps,
-    weightsMatch,
+    nextPlates,
+    achievedWeightKg,
+    nextIsEmptyBar,
+    nextNameLower,
+    sourceBar,
   } = params;
-  const environment = params.input.environment;
-  const toName = sentenceCaseLiftName(toLiftId);
-  const targetPlates = platePlan.targetPlatesPerSideKg;
-  const achievedWeightKg = platePlan.achievedWeightKg;
-  const targetIsEmpty = targetPlates.length === 0;
   const steps: StationShiftStep[] = [];
+  const oldPlatesText = describePlatesForUnload(currentPlates);
 
-  if (scenario === 'weight-drop') {
-    if (currentPlates.length > 0) {
-      const platesToRemove = targetIsEmpty
-        ? currentPlates
-        : platePlan.toRemove.length > 0
-          ? [...platePlan.toRemove].reverse()
-          : currentPlates;
-      steps.push({
-        id: 'unload',
-        kind: 'unload',
-        text: targetIsEmpty
-          ? STATION_SHIFT_COPY.steps.weightDropUnloadAll(
-              describePlatesForUnload(platesToRemove)
-            )
-          : STATION_SHIFT_COPY.steps.weightDropUnloadHeavy(
-              describePlatesForUnload(platesToRemove)
-            ),
-      });
-    }
-
-    steps.push({
-      id: 'setup',
-      kind: 'setup',
-      text: stationSetupInstruction(fromLiftId, toLiftId, environment),
-    });
-
-    // An empty-bar next target is confirmed by the Next summary card; skip a
-    // redundant final Load card.
-    if (!targetIsEmpty) {
-      const liftNameLower = lowercaseFirst(toName);
-      const text =
-        platePlan.toAdd.length > 0
-          ? STATION_SHIFT_COPY.steps.weightDropLoadAdd(
-              describePlatesPerSide(platePlan.toAdd),
-              achievedWeightKg,
-              liftNameLower
-            )
-          : STATION_SHIFT_COPY.steps.weightDropLoadKeep(
-              describePlatesPerSide(platePlan.sharedPrefix),
-              achievedWeightKg,
-              liftNameLower
-            );
-      steps.push({
-        id: 'load',
-        kind: 'load',
-        text,
-      });
-    }
-
-    return steps;
-  }
-
-  if (scenario === 'floor-platform') {
+  if (environment === 'same-rack') {
     if (currentPlates.length > 0) {
       steps.push({
         id: 'unload',
         kind: 'unload',
-        text: STATION_SHIFT_COPY.steps.floorUnloadWithPlates(
-          describePlatesForUnload(currentPlates)
-        ),
+        text: STATION_SHIFT_COPY.steps.unloadRackBarCompletely(oldPlatesText),
       });
     } else {
       steps.push({
         id: 'unload',
-        kind: 'unload',
-        text: STATION_SHIFT_COPY.steps.floorUnloadEmpty(barWeightKg),
+        kind: 'setup',
+        text: STATION_SHIFT_COPY.steps.rackBarAlreadyEmpty(barWeightKg),
+      });
+    }
+
+    // Clearing the flat bench is only needed when moving FROM Bench press in
+    // the same rack; Separate station never mentions clearing a bench.
+    if (fromLiftId === 'bench-press') {
+      steps.push({
+        id: 'clear-bench',
+        kind: 'setup',
+        text: STATION_SHIFT_COPY.setup.clearBenchFromRack,
       });
     }
 
     steps.push({
       id: 'platform',
       kind: 'setup',
-      text:
-        environment === 'same-rack'
-          ? STATION_SHIFT_COPY.steps.floorPlatformSameRack(
-              lowercaseFirst(toName)
-            )
-          : STATION_SHIFT_COPY.steps.floorPlatformSeparate(
-              lowercaseFirst(toName)
-            ),
+      text: STATION_SHIFT_COPY.steps.platformSameRack(nextNameLower),
     });
-
-    if (targetIsEmpty) {
-      steps.push({
-        id: 'target',
-        kind: 'check',
-        text: STATION_SHIFT_COPY.steps.floorTargetEmpty(
-          toName,
-          nextReps,
-          achievedWeightKg
-        ),
-      });
-    } else {
-      steps.push({
-        id: 'target',
-        kind: 'check',
-        text: STATION_SHIFT_COPY.steps.floorTargetLoaded(
-          toName,
-          achievedWeightKg,
-          describeGroundBarPlates(targetPlates)
-        ),
-      });
-    }
-
-    return steps;
-  }
-
-  if (scenario === 'bench-to-overhead-press') {
+  } else {
     if (currentPlates.length > 0) {
       steps.push({
         id: 'unload',
         kind: 'unload',
-        text: STATION_SHIFT_COPY.steps.benchToOverheadUnload(
-          describePlatesForUnload(currentPlates),
+        text: STATION_SHIFT_COPY.steps.unloadSourceBarCompletely(
+          sourceBar,
+          oldPlatesText
+        ),
+      });
+    } else {
+      steps.push({
+        id: 'unload',
+        kind: 'setup',
+        text: STATION_SHIFT_COPY.steps.sourceBarAlreadyEmpty(
+          sourceBar,
           barWeightKg
         ),
       });
     }
 
     steps.push({
-      id: 'setup',
+      id: 'platform',
       kind: 'setup',
-      text: stationSetupInstruction(fromLiftId, toLiftId, environment),
+      text: STATION_SHIFT_COPY.steps.platformSeparate(nextNameLower),
     });
+  }
 
-    if (!targetIsEmpty) {
+  // An empty-bar next target is confirmed by the Next summary card; skip the
+  // redundant final Load card.
+  if (!nextIsEmptyBar) {
+    steps.push({
+      id: 'load',
+      kind: 'load',
+      text: STATION_SHIFT_COPY.steps.addOnGroundBar(
+        describePlatesPerSide(nextPlates),
+        achievedWeightKg,
+        nextNameLower
+      ),
+    });
+  }
+
+  return steps;
+}
+
+function buildRackToRackSteps(params: BuildStepsParams): StationShiftStep[] {
+  const {
+    environment,
+    toLiftId,
+    barWeightKg,
+    currentPlates,
+    nextPlates,
+    platePlan,
+    plateChange,
+    achievedWeightKg,
+    nextIsEmptyBar,
+    nextNameLower,
+    sourceBar,
+  } = params;
+  const steps: StationShiftStep[] = [];
+  const oldPlatesText = describePlatesForUnload(currentPlates);
+  const newPlatesText = describePlatesPerSide(nextPlates);
+  const sourceIsEmpty = currentPlates.length === 0;
+  const targetIsEmpty = nextIsEmptyBar;
+  const targetSetupText = stationSetupInstructionForTarget(
+    toLiftId,
+    environment
+  );
+
+  if (environment === 'same-rack') {
+    if (sourceIsEmpty && targetIsEmpty) {
+      steps.push({
+        id: 'source-empty',
+        kind: 'setup',
+        text: STATION_SHIFT_COPY.steps.barAlreadyEmpty(barWeightKg),
+      });
+      steps.push({ id: 'setup', kind: 'setup', text: targetSetupText });
+      return steps;
+    }
+
+    if (sourceIsEmpty) {
+      steps.push({
+        id: 'source-empty',
+        kind: 'setup',
+        text: STATION_SHIFT_COPY.steps.barAlreadyEmpty(barWeightKg),
+      });
+      steps.push({ id: 'setup', kind: 'setup', text: targetSetupText });
       steps.push({
         id: 'load',
         kind: 'load',
-        text: STATION_SHIFT_COPY.steps.benchToOverheadLoad(
-          describePlatesPerSide(targetPlates),
+        text: STATION_SHIFT_COPY.steps.addPerSide(
+          newPlatesText,
           achievedWeightKg,
-          lowercaseFirst(toName)
+          nextNameLower
         ),
       });
+      return steps;
     }
 
+    if (targetIsEmpty) {
+      steps.push({
+        id: 'unload',
+        kind: 'unload',
+        text: STATION_SHIFT_COPY.steps.removeAllToTree(oldPlatesText),
+      });
+      steps.push({ id: 'setup', kind: 'setup', text: targetSetupText });
+      return steps;
+    }
+
+    // Both source and target are loaded.
+    const isExactMatch =
+      plateChange.remove.length === 0 && plateChange.add.length === 0;
+    if (isExactMatch) {
+      steps.push({
+        id: 'keep',
+        kind: 'keep',
+        text: STATION_SHIFT_COPY.steps.keepPlates(
+          newPlatesText,
+          achievedWeightKg,
+          nextNameLower
+        ),
+      });
+      steps.push({ id: 'setup', kind: 'setup', text: targetSetupText });
+      return steps;
+    }
+
+    if (plateChange.unchangedCount > 0) {
+      steps.push({
+        id: 'adjust',
+        kind: 'adjust',
+        text: STATION_SHIFT_COPY.steps.adjustPlates(
+          platePlan.instruction,
+          achievedWeightKg,
+          nextNameLower
+        ),
+      });
+      steps.push({ id: 'setup', kind: 'setup', text: targetSetupText });
+      return steps;
+    }
+
+    // Zero overlap: strip the old stack and reload the target stack.
+    steps.push({
+      id: 'unload',
+      kind: 'unload',
+      text: STATION_SHIFT_COPY.steps.removeAllToTree(oldPlatesText),
+    });
+    steps.push({ id: 'setup', kind: 'setup', text: targetSetupText });
+    steps.push({
+      id: 'load',
+      kind: 'load',
+      text: STATION_SHIFT_COPY.steps.addPerSide(
+        newPlatesText,
+        achievedWeightKg,
+        nextNameLower
+      ),
+    });
     return steps;
   }
 
-  // Direct transfer / re-use
-  if (!weightsMatch) {
+  // Separate station: never Keep/Adjust; tidy the old bar, move, then load.
+  if (sourceIsEmpty) {
     steps.push({
-      id: 'adjust-plates',
-      kind: 'load',
-      text: STATION_SHIFT_COPY.steps.adjustPlates(platePlan.instruction),
+      id: 'source-empty',
+      kind: 'setup',
+      text: STATION_SHIFT_COPY.steps.sourceBarAlreadyEmpty(
+        sourceBar,
+        barWeightKg
+      ),
+    });
+  } else {
+    steps.push({
+      id: 'unload',
+      kind: 'unload',
+      text: STATION_SHIFT_COPY.steps.unloadSourceBar(sourceBar, oldPlatesText),
     });
   }
 
-  steps.push({
-    id: 'setup',
-    kind: 'setup',
-    text: stationSetupInstruction(fromLiftId, toLiftId, environment),
-  });
+  steps.push({ id: 'setup', kind: 'setup', text: targetSetupText });
+
+  if (!targetIsEmpty) {
+    steps.push({
+      id: 'load',
+      kind: 'load',
+      text: STATION_SHIFT_COPY.steps.addPerSide(
+        newPlatesText,
+        achievedWeightKg,
+        nextNameLower
+      ),
+    });
+  }
 
   return steps;
 }
@@ -410,10 +463,17 @@ export function buildStationShiftPlan(
       ? input.fromWeightKg
       : barWeightKg
   );
-  const toWeightKg = roundPlateWeight(
+  const requestedToWeightKg = roundPlateWeight(
     Number.isFinite(input.toWeightKg) ? input.toWeightKg : barWeightKg
   );
-  const currentPlates =
+  const nextSetRole: SetRole = input.nextSetRole ?? 'work';
+  const nextSetOrdinal =
+    Number.isFinite(input.nextSetOrdinal) &&
+    (input.nextSetOrdinal as number) > 0
+      ? Math.round(input.nextSetOrdinal as number)
+      : 1;
+
+  const initialCurrentPlates =
     input.fromPlatesPerSideKg !== undefined
       ? [...input.fromPlatesPerSideKg]
       : solvePlateLoading({
@@ -424,76 +484,133 @@ export function buildStationShiftPlan(
           mode: 'workset',
         }).targetPlatesPerSideKg;
 
+  // Station Shift targets Lift N+1's actual first set; warm-up targets use the
+  // same warm-up solving mode as the Exercise Transition Rest Card so the
+  // plate diff stays consistent across the handoff.
   const platePlan = solvePlateLoading({
-    targetWeightKg: toWeightKg,
+    targetWeightKg: requestedToWeightKg,
     barWeightKg,
     availablePlatesKg: input.availablePlatesKg,
     platePairLimits: input.platePairLimits,
-    currentPlatesPerSideKg: currentPlates,
-    mode: 'workset',
+    currentPlatesPerSideKg: initialCurrentPlates,
+    mode: nextSetRole === 'warmup' ? 'warmup' : 'workset',
   });
 
   const normalizedCurrent = platePlan.currentPlatesPerSideKg;
   const nextPlates = platePlan.targetPlatesPerSideKg;
-  const weightsMatch =
-    Math.abs(fromWeightKg - toWeightKg) < EPSILON &&
-    stacksMatch(normalizedCurrent, nextPlates);
+  const achievedWeightKg = platePlan.achievedWeightKg;
+  const prevAchievedWeightKg = roundPlateWeight(
+    barWeightKg + sumPlates(normalizedCurrent) * 2
+  );
+  const plateChange = getPlateChange(normalizedCurrent, nextPlates);
+  const nextIsEmptyBar = nextPlates.length === 0;
+  const sourceIsEmpty = normalizedCurrent.length === 0;
+  const stackSame =
+    Math.abs(prevAchievedWeightKg - achievedWeightKg) < EPSILON &&
+    plateChange.remove.length === 0 &&
+    plateChange.add.length === 0;
 
   const scenario = classifyScenario({
-    fromLiftId: input.fromLiftId,
     toLiftId: input.toLiftId,
-    fromWeightKg,
-    toWeightKg,
-    barWeightKg,
-    currentPlates: normalizedCurrent,
-    targetPlates: nextPlates,
+    stacksMatch: stackSame,
+    targetIsEmptyBar: nextIsEmptyBar,
+    achievedWeightKg,
+    prevAchievedWeightKg,
   });
 
   const fromLiftName = sentenceCaseLiftName(input.fromLiftId);
   const toLiftName = sentenceCaseLiftName(input.toLiftId);
+  const nextNameLower = lowercaseFirst(toLiftName);
   const nextReps = input.nextReps ?? 5;
-  const nextIsEmptyBar =
-    nextPlates.length === 0 && toWeightKg <= barWeightKg + EPSILON;
+  const sourceBar = formatStationSourceBarName(input.fromLiftId);
+  const stationName = stationNameForTarget(input.toLiftId);
+  const isFloorTransition = scenario === 'floor-platform';
 
   let directive: string;
-  if (scenario === 'weight-drop') {
-    directive = nextIsEmptyBar
-      ? STATION_SHIFT_COPY.directives.weightDropEmpty
-      : STATION_SHIFT_COPY.directives.weightDropHeavy(
-          lowercaseFirst(toLiftName)
-        );
-  } else if (scenario === 'floor-platform') {
+  if (isFloorTransition) {
     directive = STATION_SHIFT_COPY.directives.floorPlatform;
-  } else if (scenario === 'bench-to-overhead-press') {
-    directive = STATION_SHIFT_COPY.directives.benchToOverheadPress;
-  } else {
-    directive = weightsMatch
-      ? STATION_SHIFT_COPY.directives.directTransferSame
-      : STATION_SHIFT_COPY.directives.directTransferAdjust(
-          lowercaseFirst(toLiftName)
+  } else if (input.environment === 'separate-station') {
+    if (nextIsEmptyBar && sourceIsEmpty) {
+      directive =
+        STATION_SHIFT_COPY.directives.separateStation.setupEmptyBar(
+          nextNameLower
         );
+    } else if (nextIsEmptyBar) {
+      directive =
+        STATION_SHIFT_COPY.directives.separateStation.moveToStationForEmptyTarget(
+          stationName
+        );
+    } else if (sourceIsEmpty) {
+      directive =
+        STATION_SHIFT_COPY.directives.separateStation.moveToStationForLift(
+          stationName,
+          nextNameLower
+        );
+    } else {
+      directive =
+        STATION_SHIFT_COPY.directives.separateStation.unloadAndMoveToStation(
+          stationName
+        );
+    }
+  } else if (sourceIsEmpty && nextIsEmptyBar) {
+    directive = STATION_SHIFT_COPY.directives.rackToRack.setupEmptyBar(
+      nextNameLower
+    );
+  } else if (sourceIsEmpty) {
+    directive = STATION_SHIFT_COPY.directives.rackToRack.adjustPlates(
+      nextNameLower
+    );
+  } else if (nextIsEmptyBar) {
+    directive = STATION_SHIFT_COPY.directives.rackToRack.stripToEmpty;
+  } else if (
+    plateChange.remove.length === 0 &&
+    plateChange.add.length === 0
+  ) {
+    directive = STATION_SHIFT_COPY.directives.rackToRack.keepLoaded;
+  } else if (plateChange.unchangedCount > 0) {
+    directive = STATION_SHIFT_COPY.directives.rackToRack.adjustPlates(
+      nextNameLower
+    );
+  } else if (achievedWeightKg < prevAchievedWeightKg - EPSILON) {
+    directive = STATION_SHIFT_COPY.directives.rackToRack.dropHeavyPlates(
+      nextNameLower
+    );
+  } else {
+    directive = STATION_SHIFT_COPY.directives.rackToRack.adjustPlates(
+      nextNameLower
+    );
   }
 
-  const steps = buildSteps({
-    scenario,
-    input,
+  const stepsParams: BuildStepsParams = {
+    environment: input.environment,
     fromLiftId: input.fromLiftId,
     toLiftId: input.toLiftId,
     barWeightKg,
-    fromWeightKg,
-    toWeightKg,
     currentPlates: normalizedCurrent,
+    nextPlates,
     platePlan,
-    nextReps,
-    weightsMatch,
-  });
+    plateChange,
+    achievedWeightKg,
+    nextIsEmptyBar,
+    nextNameLower,
+    sourceBar,
+  };
+  const steps = isFloorTransition
+    ? buildFloorPlatformSteps(stepsParams)
+    : buildRackToRackSteps(stepsParams);
 
-  const achievedWeightKg = platePlan.achievedWeightKg;
+  const nextSetLabel = formatStationFirstSetLabel({
+    isEmptyBar: nextIsEmptyBar,
+    role: nextSetRole,
+    ordinal: nextSetOrdinal,
+  });
   const statusLine = formatStationStatusLine({
     liftName: toLiftName,
     reps: nextReps,
     weightKg: achievedWeightKg,
     isEmptyBar: nextIsEmptyBar,
+    role: nextSetRole,
+    ordinal: nextSetOrdinal,
   });
 
   return {
@@ -509,6 +626,9 @@ export function buildStationShiftPlan(
     directive,
     steps,
     nextReps,
+    nextSetRole,
+    nextSetOrdinal,
+    nextSetLabel,
     nextIsEmptyBar,
     statusLine,
     ctaLabel: formatStationCtaLabel(toLiftName),

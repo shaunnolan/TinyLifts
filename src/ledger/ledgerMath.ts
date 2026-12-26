@@ -87,7 +87,18 @@ export interface BankedSessionLog {
   addedKg: number;
   effort: EffortLevel | null;
   note: string;
-  safeBonus: boolean;
+  /**
+   * Retired v1 Governor / Safe Bonus field. Kept optional only so legacy
+   * persisted payloads and older fixtures remain type-compatible; hydration
+   * ignores it and Screen 5 never reads or renders it.
+   */
+  safeBonus?: boolean;
+  /**
+   * Selected Screen 5 affirmation index, persisted when the session commits so
+   * re-mounting or reopening Screen 5 never swaps the banner. Optional for
+   * legacy records, which resolve stably without crashing.
+   */
+  affirmationIndex?: number;
   nextUpWorkoutId: WorkoutId;
   nextUpLabel: string;
   bankedAt: string;
@@ -289,17 +300,27 @@ export function formatVaultDetails(
   const parts: string[] = [];
 
   if (workSets > 0) {
+    const topWorkWeightKg = Math.max(
+      ...completedSets
+        .filter((set) => set.role === 'work')
+        .map((set) => effectiveSetWeightKg(set, targetWeightKg, barWeightKg))
+    );
     parts.push(
       `${workSets} ${
         workSets === 1 ? VAULT_COPY.topSetSingular : VAULT_COPY.topSetPlural
       } ${VAULT_COPY.topSetOf} ${formatWeightKg(
-        targetWeightKg
+        topWorkWeightKg
       )} ${VAULT_COPY.weightUnit}`
     );
   }
   if (warmupSets > 0) {
+    const topWarmupWeightKg = Math.max(
+      ...completedSets
+        .filter((set) => set.role === 'warmup')
+        .map((set) => effectiveSetWeightKg(set, targetWeightKg, barWeightKg))
+    );
     parts.push(
-      `${formatWeightKg(barWeightKg)} ${VAULT_COPY.weightUnit} ${
+      `${formatWeightKg(topWarmupWeightKg)} ${VAULT_COPY.weightUnit} ${
         VAULT_COPY.warmupLabel
       }`
     );

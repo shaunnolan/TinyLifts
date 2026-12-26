@@ -404,19 +404,44 @@ export function formatCueDeliveryLine(
   }`;
 }
 
+/** Shared slot label for the upcoming first set, e.g. `Warm-up 1` / `Work set 1`. */
+export function formatSetSlotLabel(role: SetRole, ordinal: number): string {
+  return role === 'warmup' ? `Warm-up ${ordinal}` : `Work set ${ordinal}`;
+}
+
+export function formatStationFirstSetLabel(input: {
+  isEmptyBar: boolean;
+  role: SetRole;
+  ordinal: number;
+}): string {
+  return input.isEmptyBar
+    ? FIRST_SET_LABELS.emptyBar
+    : formatSetSlotLabel(input.role, input.ordinal);
+}
+
 export function formatStationStatusLine(input: {
   liftName: string;
   reps: number;
   weightKg: number;
   isEmptyBar: boolean;
+  /** First-set role/ordinal for loaded targets (e.g. `Warm-up 1`). */
+  role?: SetRole;
+  ordinal?: number;
+  /** Explicit first-set label override, e.g. `Warm-up 1` / `Work set 1`. */
+  firstSetLabel?: string;
 }): string {
-  return input.isEmptyBar
-    ? `Next: ${input.liftName} — Empty bar (${input.reps} reps × ${formatWeightKg(
-        input.weightKg
-      )} kg)`
-    : `Next: ${input.liftName} — ${input.reps} reps × ${formatWeightKg(
-        input.weightKg
-      )} kg`;
+  const weightText = formatWeightKg(input.weightKg);
+  const setLabel = input.isEmptyBar
+    ? FIRST_SET_LABELS.emptyBar
+    : (input.firstSetLabel ??
+      (input.role
+        ? formatSetSlotLabel(input.role, input.ordinal ?? 1)
+        : null));
+  if (setLabel) {
+    return `Next: ${input.liftName} — ${setLabel} (${input.reps} reps × ${weightText} kg)`;
+  }
+  // Legacy callers without first-set identity keep the old loaded summary.
+  return `Next: ${input.liftName} — ${input.reps} reps × ${weightText} kg`;
 }
 
 export function formatStationCtaLabel(toLiftName: string): string {

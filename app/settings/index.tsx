@@ -15,6 +15,7 @@ export default function SettingsRoute() {
     <RootSettingsScreen
       onBack={goBackToLaunch}
       onOpenEquipment={() => router.push('/settings/equipment')}
+      onResetComplete={goBackToLaunch}
     />
   );
 }

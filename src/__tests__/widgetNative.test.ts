@@ -31,7 +31,6 @@ describe('Widget sync bridge', () => {
       savedActiveSession: null,
       sessionEffort: null,
       sessionNote: '',
-      safeBonusEnabled: false,
     });
     mockedSync.mockClear();
   });

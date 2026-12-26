@@ -43,7 +43,6 @@ function log(
     addedKg: 0,
     effort: null,
     note: '',
-    safeBonus: false,
     nextUpWorkoutId: 'B',
     nextUpLabel: buildNextUp('stronglifts-5x5', 'A').label,
     bankedAt: '2026-01-01T10:00:00.000Z',

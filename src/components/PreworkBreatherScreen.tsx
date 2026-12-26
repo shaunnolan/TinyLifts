@@ -56,8 +56,8 @@ const TICK_INTERVAL_MS = 250;
 
 /**
  * Calm neutral card shared by two transitions:
- * - the optional 60-second Pre-Work Set Breather between a lift's final
- *   warm-up set and its Work set 1;
+ * - the always-on 60-second Pre-Work Set Breather between a lift's final
+ *   warm-up set and its Work set 1 (v1 never gates this on a preference);
  * - the always-on exercise transition rest card (normal work-set rest
  *   duration) after Station Shift, before the next lift's first set.
  * Timestamp-based so backgrounding never drifts.

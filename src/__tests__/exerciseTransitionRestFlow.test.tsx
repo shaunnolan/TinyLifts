@@ -15,9 +15,12 @@ import {
   formatOptionalEmptyBarPrimerCue,
   formatRepsWeight,
   formatRestStatusLabel,
+  formatStationStatusLine,
+  sentenceCaseLiftName,
 } from '../copy/format';
 import { formatBreatherTime } from '../breather/breatherTimer';
 import { PLATE_CHANGE_COPY } from '../copy/activeSetCopy';
+import { STATION_SHIFT_COPY } from '../copy/stationShiftCopy';
 import {
   CUE_MODE_META,
   EXERCISE_TRANSITION_COPY,
@@ -39,6 +42,7 @@ import {
 } from '../program/programEngine';
 import { WorkingWeightsKg } from '../program/liftWeights';
 import { REST_DURATION_MS } from '../rest/restTimer';
+import { describePlatesPerSide } from '../program/stationShift';
 import {
   DEFAULT_APP_SETTINGS,
   deriveEquipmentConfig,
@@ -156,6 +160,7 @@ function seedStationShift(input: {
   const nextLiftIndex = sets.findIndex(
     (set) => set.liftId === input.toLiftId
   );
+  const nextFirstSet = sets[nextLiftIndex];
   const completedSets = seededSets(sets.slice(0, nextLiftIndex));
   const loadedPlatesPerSideKg = solvePlateLoading({
     targetWeightKg: input.fromWeightKg,
@@ -176,8 +181,11 @@ function seedStationShift(input: {
       fromLiftId: input.fromLiftId,
       toLiftId: input.toLiftId,
       fromWeightKg: input.fromWeightKg,
-      toWeightKg: input.toWeightKg,
-      nextReps: 5,
+      toWeightKg: nextFirstSet?.weightKg ?? input.toWeightKg,
+      nextReps: nextFirstSet?.reps ?? 5,
+      nextSetRole: nextFirstSet?.role,
+      nextSetOrdinal: nextFirstSet?.ordinal,
+      nextSetTotalInRole: nextFirstSet?.totalInRole,
     },
   });
   return { config, plan, sets, completedSets, loadedPlatesPerSideKg };
@@ -228,6 +236,31 @@ describe('Exercise-to-exercise transition rest card', () => {
     });
     expect(setup.loadedPlatesPerSideKg.length).toBeGreaterThanOrEqual(4);
     const screen = await renderScreen();
+
+    // T4A: Station Shift targets the same actual first set (Warm-up 1 @ 30 kg)
+    // that the Exercise Transition Rest Card opens on Continue.
+    expect(screen.getByTestId('station-shift-screen')).toBeTruthy();
+    expect(
+      screen.getByText(
+        formatStationStatusLine({
+          liftName: sentenceCaseLiftName('bench-press'),
+          reps: 5,
+          weightKg: 30,
+          isEmptyBar: false,
+          role: 'warmup',
+          ordinal: 1,
+        })
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        STATION_SHIFT_COPY.steps.addPerSide(
+          describePlatesPerSide([5]),
+          30,
+          'bench press'
+        )
+      )
+    ).toBeTruthy();
 
     await continueFromStationShift(screen);
 
