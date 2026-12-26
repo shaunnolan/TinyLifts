@@ -3,6 +3,7 @@ import {
   formatNextUpLabel,
   formatVolumeDeltaKg,
   formatWeightKgLabel,
+  roundVolumeKg,
   sentenceCaseLiftName,
 } from '../copy/format';
 import { FIRST_SET_LABELS } from '../copy/activeSetCopy';
@@ -42,7 +43,8 @@ function set(
   reps: number,
   ordinal = 1,
   targetWeightKg?: number,
-  liftId: CompletedSetRecord['liftId'] = 'squat'
+  liftId: CompletedSetRecord['liftId'] = 'squat',
+  achievedWeightKg?: number
 ): CompletedSetRecord {
   return {
     liftId,
@@ -50,6 +52,7 @@ function set(
     ordinal,
     reps,
     ...(targetWeightKg === undefined ? {} : { targetWeightKg }),
+    ...(achievedWeightKg === undefined ? {} : { achievedWeightKg }),
   };
 }
 
@@ -127,6 +130,63 @@ describe('Lifetime ledger math', () => {
     ).toBe(217.5);
   });
 
+  it('uses each set’s achieved loaded weight for nearest-available rounding', () => {
+    expect(
+      effectiveSetWeightKg(
+        { role: 'work', targetWeightKg: 73, achievedWeightKg: 72.5 },
+        70
+      )
+    ).toBe(72.5);
+    expect(
+      effectiveSetWeightKg({ role: 'work', targetWeightKg: 73 }, 70)
+    ).toBe(73);
+    expect(
+      effectiveSetWeightKg(
+        { role: 'work', targetWeightKg: 73, achievedWeightKg: undefined },
+        70
+      )
+    ).toBe(73);
+    expect(
+      effectiveSetWeightKg(
+        { role: 'work', targetWeightKg: 73, achievedWeightKg: Number.NaN },
+        70
+      )
+    ).toBe(73);
+    expect(
+      effectiveSetWeightKg({ role: 'work', achievedWeightKg: 72.5 }, 70)
+    ).toBe(72.5);
+    expect(
+      effectiveSetWeightKg({ role: 'warmup', achievedWeightKg: 30 }, 70)
+    ).toBe(30);
+    expect(
+      computeBankedKg(
+        [
+          {
+            liftId: 'squat',
+            role: 'work',
+            ordinal: 1,
+            reps: 5,
+            targetWeightKg: 73,
+            achievedWeightKg: 72.5,
+          },
+        ],
+        73
+      )
+    ).toBe(362.5);
+    // Legacy records without achievedWeightKg still use targetWeightKg.
+    expect(computeBankedKg([set('work', 5, 1, 73)], 73)).toBe(365);
+    // Warm-ups logged alongside a rounded work set keep their own loads.
+    expect(
+      computeBankedKg(
+        [
+          set('warmup', 5, 1, 30, 'squat', 30),
+          set('work', 5, 1, 73, 'squat', 72.5),
+        ],
+        73
+      )
+    ).toBe(512.5);
+  });
+
   it('prefers each set’s logged target weight and falls back for legacy records', () => {
     expect(
       effectiveSetWeightKg({ role: 'warmup', targetWeightKg: 50 }, 70)
@@ -182,6 +242,24 @@ describe('Lifetime ledger math', () => {
       set('work', 5, 3, 20, 'overhead-press'),
     ];
     expect(computeBankedKg(halfBatteryWorkoutB, 20)).toBe(1970);
+  });
+
+  it('sums uneven work reps per set instead of sets × target reps', () => {
+    const unevenWork = [
+      set('work', 5, 1, 70),
+      set('work', 5, 2, 70),
+      set('work', 4, 3, 70),
+    ];
+    expect(computeBankedKg(unevenWork, 20)).toBe(980);
+    expect(computeBankedKg(unevenWork, 20)).not.toBe(3 * 5 * 70);
+
+    const warmupRamp = [
+      set('warmup', 5, 1, 30),
+      set('warmup', 5, 2, 40),
+      set('warmup', 3, 3, 50),
+      set('warmup', 2, 4, 60),
+    ];
+    expect(computeBankedKg([...warmupRamp, ...unevenWork], 20)).toBe(1600);
   });
 
   it('builds the vault session label and details from completed sets', () => {
@@ -476,8 +554,31 @@ describe('Localized number and compact bridge formatting', () => {
   it('formats volume deltas and lifetime weights with thousands commas', () => {
     expect(formatVolumeDeltaKg(1920)).toBe('+1,920 kg');
     expect(formatVolumeDeltaKg(100)).toBe('+100 kg');
+    expect(formatVolumeDeltaKg(0)).toBe('+0 kg');
+    expect(formatVolumeDeltaKg(1000.25)).toBe('+1,000.25 kg');
+    expect(formatVolumeDeltaKg(1000.5)).toBe('+1,000.5 kg');
     expect(formatWeightKgLabel(1920)).toBe('1,920 kg');
     expect(formatWeightKgLabel(72.5)).toBe('72.5 kg');
+    expect(formatWeightKgLabel(1000.25)).toBe('1,000.25 kg');
+    expect(formatWeightKgLabel(1000.5)).toBe('1,000.5 kg');
+    expect(formatWeightKgLabel(0)).toBe('0 kg');
+  });
+
+  it('formats fractional volume with up to two decimals and drift-safe rounding', () => {
+    expect(formatLocalizedNumber(1000.25)).toBe('1,000.25');
+    expect(formatLocalizedNumber(1000.5)).toBe('1,000.5');
+    expect(formatLocalizedNumber(14.5 * 5)).toBe('72.5');
+    expect(formatLocalizedNumber(0.1 + 0.2)).toBe('0.3');
+    expect(formatLocalizedNumber(1.005)).toBe('1.01');
+    expect(formatLocalizedNumber(1.2345)).toBe('1.23');
+    expect(roundVolumeKg(0.1 + 0.2)).toBe(0.3);
+    expect(roundVolumeKg(1.005)).toBe(1.01);
+    const repeatedHalfKgSets = Array.from({ length: 5 }, (_, index) =>
+      set('work', 5, index + 1, 14.5)
+    );
+    expect(formatVolumeDeltaKg(computeBankedKg(repeatedHalfKgSets, 20))).toBe(
+      '+362.5 kg'
+    );
   });
 
   it('builds the compact next-up bridge label with reps × weight', () => {

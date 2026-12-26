@@ -608,6 +608,18 @@ describe('Active work-set Adjust trigger and single-lift sheet flow', () => {
       targetWeightKg,
       targetWeightKg,
     ]);
+    expect(
+      workSets.every(
+        (set) => set.achievedWeightKg === set.targetWeightKg
+      )
+    ).toBe(true);
+    expect(
+      workSets.reduce(
+        (sum, set) =>
+          sum + set.reps * (set.achievedWeightKg ?? set.targetWeightKg ?? 0),
+        0
+      )
+    ).toBe(5 * 70 + 4 * 5 * targetWeightKg);
     const expectedVolume = computeBankedKg(
       bankedState.completedSets,
       bankedState.targetWeightKg

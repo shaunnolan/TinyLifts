@@ -25,6 +25,7 @@ function resetStore() {
     workoutId: 'A',
     battery: 'full',
     targetWeightKg: 20,
+    liftWeights: {},
     sessionsBanked: 0,
     lifetimeBankKg: 0,
     completedSets: [],
@@ -122,6 +123,65 @@ describe('Ledger persistence storage', () => {
         completedSets: [{ role: 'work', ordinal: 1, reps: 5 }],
       },
     });
+  });
+
+  it('preserves achievedWeightKg and legacy targetWeightKg-only completed sets', () => {
+    const normalized = normalizeLifetimeLedger({
+      lifetimeBankKg: 1000.25,
+      sessionsBanked: 2,
+      lastSession: {
+        id: 'legacy-session',
+        completedSets: [
+          {
+            liftId: 'squat',
+            role: 'work',
+            ordinal: 1,
+            reps: 5,
+            targetWeightKg: 73,
+            achievedWeightKg: 72.5,
+          },
+          {
+            liftId: 'squat',
+            role: 'warmup',
+            ordinal: 1,
+            reps: 5,
+            targetWeightKg: 30,
+          },
+          {
+            liftId: 'squat',
+            role: 'work',
+            ordinal: 2,
+            reps: 5,
+            achievedWeightKg: Number.NaN,
+          },
+        ],
+      },
+    });
+
+    expect(normalized.lifetimeBankKg).toBe(1000.25);
+    expect(normalized.lastSession?.completedSets).toEqual([
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 1,
+        reps: 5,
+        targetWeightKg: 73,
+        achievedWeightKg: 72.5,
+      },
+      {
+        liftId: 'squat',
+        role: 'warmup',
+        ordinal: 1,
+        reps: 5,
+        targetWeightKg: 30,
+      },
+      {
+        liftId: 'squat',
+        role: 'work',
+        ordinal: 2,
+        reps: 5,
+      },
+    ]);
   });
 });
 
@@ -249,6 +309,68 @@ describe('Session store ledger + session log persistence', () => {
     resetStore();
     await hydrateLedgerFromStorage();
     expect(useSessionStore.getState().feedbackMuted).toBe(true);
+  });
+
+  it('records achievedWeightKg for nearest-available work loads and banks that volume', async () => {
+    useSessionStore.setState({
+      battery: 'low',
+      liftWeights: { squat: 73 },
+    });
+    useSessionStore.getState().startEmptyBar();
+
+    // Four warm-ups at 30/40/50/60 kg (620 kg total) then one work set planned
+    // at 73 kg, which the default plates load as the nearest achievable 72.5 kg.
+    for (let index = 0; index < 4; index += 1) {
+      useSessionStore.getState().completeCurrentSet();
+      const phase = useSessionStore.getState().phase;
+      if (phase === 'breather') {
+        useSessionStore.getState().skipBreather();
+      } else if (phase === 'rest') {
+        useSessionStore.getState().finishRest();
+      }
+    }
+    useSessionStore.getState().completeCurrentSet();
+    await flushLedgerPersistence();
+
+    const state = useSessionStore.getState();
+    expect(state.phase).toBe('banked');
+    const workSet = state.lastSession?.completedSets.find(
+      (set) => set.role === 'work'
+    );
+    expect(workSet).toMatchObject({
+      liftId: 'squat',
+      role: 'work',
+      ordinal: 1,
+      reps: 5,
+      targetWeightKg: 73,
+      achievedWeightKg: 72.5,
+    });
+    expect(state.lastSession?.addedKg).toBe(982.5);
+    expect(state.lifetimeBankKg).toBe(982.5);
+  });
+
+  it('hydrates fractional legacy lifetime volume and accumulates without migration loss', async () => {
+    await saveLifetimeLedger({
+      ...sampleLedger,
+      lifetimeBankKg: 1000.25,
+      sessionsBanked: 2,
+    });
+    await flushLedgerPersistence();
+    resetStore();
+    await hydrateLedgerFromStorage();
+
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(1000.25);
+    expect(useSessionStore.getState().sessionsBanked).toBe(2);
+
+    useSessionStore.getState().startEmptyBar();
+    useSessionStore.getState().completeCurrentSet();
+    useSessionStore.getState().finishRest();
+    useSessionStore.getState().bankSession();
+    await flushLedgerPersistence();
+
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(1150.25);
+    const stored = await loadLifetimeLedger();
+    expect(stored?.lifetimeBankKg).toBe(1150.25);
   });
 
   it('does not let a stale storage read overwrite a fresher in-memory session', async () => {

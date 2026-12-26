@@ -312,8 +312,13 @@ export interface CompletedSetRecord {
   reps: number;
   /** Planned target reps for this set; defaults to reps for legacy records. */
   targetReps?: number;
-  /** Target working weight in kg used for this set. */
+  /** Planned target working weight in kg used for this set. */
   targetWeightKg?: number;
+  /**
+   * Actual loaded barbell weight in kg after nearest-available plate rounding.
+   * Absent on legacy records; readers fall back to targetWeightKg.
+   */
+  achievedWeightKg?: number;
 }
 
 export function setKey(

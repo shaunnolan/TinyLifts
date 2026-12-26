@@ -296,8 +296,19 @@ export function formatLifetimeSessionsLabel(count: number): string {
   return `Lifetime · ${formatSessionCount(count)}`;
 }
 
+/**
+ * Normalize a volume value to at most two decimal places while avoiding
+ * binary floating-point drift (e.g. 0.1 + 0.2 -> 0.3, 1.005 -> 1.01).
+ */
+export function roundVolumeKg(value: number): number {
+  return Math.round((value + 1e-9) * 100) / 100;
+}
+
 export function formatLocalizedNumber(value: number): string {
-  return Number(value).toLocaleString('en-US');
+  return roundVolumeKg(value).toLocaleString('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
 }
 
 export function formatVolumeDeltaKg(addedKg: number): string {

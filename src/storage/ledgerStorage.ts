@@ -64,6 +64,13 @@ function sanitizeCompletedSet(value: unknown): CompletedSetRecord | null {
   ) {
     record.targetWeightKg = value.targetWeightKg;
   }
+  if (
+    typeof value.achievedWeightKg === 'number' &&
+    Number.isFinite(value.achievedWeightKg) &&
+    value.achievedWeightKg >= 0
+  ) {
+    record.achievedWeightKg = value.achievedWeightKg;
+  }
   return record;
 }
 
