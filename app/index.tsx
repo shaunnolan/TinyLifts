@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { AdjustWeightTrigger } from '../src/components/AdjustWeightTrigger';
 import { BarbellSleeve } from '../src/components/BarbellSleeve';
+import { BatteryChoiceScreen } from '../src/components/BatteryChoiceScreen';
 import { BatterySelector } from '../src/components/BatterySelector';
-import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
+import { PauseWorkoutSheet } from '../src/components/PauseWorkoutSheet';
 import { PlateChangeStrip } from '../src/components/PlateChangeStrip';
 import { PreworkBreatherScreen } from '../src/components/PreworkBreatherScreen';
 import { ReentryCard } from '../src/components/ReentryCard';
@@ -13,6 +14,7 @@ import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
 import { SessionCompleteScreen } from '../src/components/SessionCompleteScreen';
 import { StationShiftScreen } from '../src/components/StationShiftScreen';
+import { UnfinishedWorkoutCard } from '../src/components/UnfinishedWorkoutCard';
 import { WeightAdjustSheet } from '../src/components/WeightAdjustSheet';
 import { SettingsEntryButton } from '../src/components/settings/SettingsEntryButton';
 import {
@@ -53,6 +55,7 @@ import {
   solvePlateLoading,
 } from '../src/solver/plateSolver';
 import {
+  resolveSessionBackDecision,
   selectSessionPlan,
   selectSetWeightKg,
   useSessionStore,
@@ -72,6 +75,7 @@ function ActiveSetScreen() {
     resetToLaunch,
     equipmentConfig,
     applyWeightAdjustments,
+    sessionExtended,
   } = useSessionStore();
   const [showRepGrid, setShowRepGrid] = useState(false);
   const [adjustSheetOpen, setAdjustSheetOpen] = useState(false);
@@ -84,8 +88,9 @@ function ActiveSetScreen() {
         battery,
         equipmentConfig,
         liftWeights,
+        sessionExtended,
       }),
-    [programId, workoutId, battery, equipmentConfig, liftWeights]
+    [programId, workoutId, battery, equipmentConfig, liftWeights, sessionExtended]
   );
   const currentSet = useMemo(
     () => getCurrentPlannedSet(plan, completedSets, liftWeights),
@@ -111,12 +116,15 @@ function ActiveSetScreen() {
   };
   const barWeightKg = equipmentConfig.barWeightKg;
   const currentWeightKg = currentSet
-    ? selectSetWeightKg({ liftWeights, equipmentConfig }, currentSet)
+    ? selectSetWeightKg({ liftWeights, equipmentConfig, programId }, currentSet)
     : barWeightKg;
   const currentWorkBaselineKg = currentSet
     ? roundPlateWeight(
         Math.max(
-          getWorkingWeightKg(currentSet.liftId, liftWeights),
+          getWorkingWeightKg(currentSet.liftId, liftWeights, {
+            programId,
+            barWeightKg,
+          }),
           barWeightKg
         )
       )
@@ -157,7 +165,7 @@ function ActiveSetScreen() {
       return null;
     }
     const workingWeightKg = selectSetWeightKg(
-      { liftWeights, equipmentConfig },
+      { liftWeights, equipmentConfig, programId },
       { liftId: currentSet.liftId, role: 'work', ordinal: 1 }
     );
     const warmups = generateWarmupRamp(workingWeightKg, {
@@ -278,11 +286,10 @@ function ActiveSetScreen() {
           </View>
         }
       >
-        <View style={styles.topRow}>
+        <View testID="active-set-top-row" style={styles.statusRow}>
           <StatusPill
             label={formatProgramWorkoutPill(plan.programName, workoutId)}
           />
-          <CueModeToggle />
         </View>
 
         {emptyBarPrimerCue ? (
@@ -380,29 +387,120 @@ export default function EmptyBarSmokeScreen() {
   useWidgetIntegration();
   const {
     phase,
+    completedSets,
     programId,
     workoutId,
     battery,
     setBattery,
     startEmptyBar,
+    saveAndLeaveSession,
+    discardActiveSession,
     equipmentConfig,
     liftWeights,
   } = useSessionStore();
+  const [pauseSheetOpen, setPauseSheetOpen] = useState(false);
+  const pauseSheetOpenRef = useRef(pauseSheetOpen);
+  pauseSheetOpenRef.current = pauseSheetOpen;
+  const backDecision = resolveSessionBackDecision({ phase, completedSets });
+  const pauseSheetEligible = backDecision.kind === 'pause-sheet';
+
+  useEffect(() => {
+    if (phase === 'launch' || phase === 'banked') {
+      setPauseSheetOpen(false);
+    }
+  }, [phase]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        const state = useSessionStore.getState();
+        const decision = resolveSessionBackDecision(state);
+        if (decision.kind === 'exit-to-launch') {
+          // Screen 2 with 0 logged sets: straight back to Launch, no sheet.
+          setPauseSheetOpen(false);
+          state.discardActiveSession();
+          return true;
+        }
+        if (decision.kind === 'pause-sheet') {
+          if (pauseSheetOpenRef.current) {
+            // Back while the sheet is open behaves as Keep lifting.
+            setPauseSheetOpen(false);
+          } else {
+            setPauseSheetOpen(true);
+          }
+          return true;
+        }
+        if (decision.kind === 'finish-session-complete') {
+          // Screen 5 owns back handling so an open quick-note keyboard is
+          // dismissed before matching Done.
+          return false;
+        }
+        // Launch keeps default OS back behavior.
+        return false;
+      }
+    );
+    return () => subscription.remove();
+  }, []);
+
+  const pauseSheet = (
+    <PauseWorkoutSheet
+      visible={pauseSheetOpen && pauseSheetEligible}
+      onRequestClose={() => setPauseSheetOpen(false)}
+      onSaveAndLeave={() => {
+        setPauseSheetOpen(false);
+        saveAndLeaveSession();
+      }}
+      onDiscard={() => {
+        setPauseSheetOpen(false);
+        discardActiveSession();
+      }}
+    />
+  );
 
   if (phase === 'active') {
-    return <ActiveSetScreen />;
+    return (
+      <>
+        <ActiveSetScreen />
+        {pauseSheet}
+      </>
+    );
   }
 
   if (phase === 'breather') {
-    return <PreworkBreatherScreen />;
+    return (
+      <>
+        <PreworkBreatherScreen />
+        {pauseSheet}
+      </>
+    );
   }
 
   if (phase === 'rest') {
-    return <RestTimerScreen />;
+    return (
+      <>
+        <RestTimerScreen />
+        {pauseSheet}
+      </>
+    );
   }
 
   if (phase === 'stationShift') {
-    return <StationShiftScreen />;
+    return (
+      <>
+        <StationShiftScreen />
+        {pauseSheet}
+      </>
+    );
+  }
+
+  if (phase === 'batteryChoice') {
+    return (
+      <>
+        <BatteryChoiceScreen />
+        {pauseSheet}
+      </>
+    );
   }
 
   if (phase === 'banked') {
@@ -419,7 +517,7 @@ export default function EmptyBarSmokeScreen() {
   const barWeightKg = equipmentConfig.barWeightKg;
   const firstExercise = plan.exercises[0];
   const firstWorkWeightKg = selectSetWeightKg(
-    { liftWeights, equipmentConfig },
+    { liftWeights, equipmentConfig, programId },
     { liftId: firstExercise.liftId, role: 'work', ordinal: 1 }
   );
   const firstSet = getFirstSetPreview({
@@ -446,14 +544,11 @@ export default function EmptyBarSmokeScreen() {
   return (
     <ScreenContainer testID="launch-screen">
       <View style={styles.header}>
-        <View style={styles.topRow}>
+        <View testID="launch-header-top-row" style={styles.topRow}>
           <StatusPill
             label={formatProgramWorkoutPill(plan.programName, workoutId)}
           />
-          <View style={styles.topRowActions}>
-            <SettingsEntryButton />
-            <CueModeToggle />
-          </View>
+          <SettingsEntryButton />
         </View>
         <AppText variant="h1">{ACTIVE_SET_COPY.appName}</AppText>
         <AppText variant="body-md" color="secondary">
@@ -462,6 +557,8 @@ export default function EmptyBarSmokeScreen() {
       </View>
 
       <ReentryCard />
+
+      <UnfinishedWorkoutCard />
 
       <RunwayChecklist />
 
@@ -510,9 +607,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  topRowActions: {
+  statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-start',
     gap: 8,
   },
   headingRow: {

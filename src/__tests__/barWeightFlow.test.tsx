@@ -1,5 +1,6 @@
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { StyleSheet } from 'react-native';
 import {
   act,
   fireEvent,
@@ -26,6 +27,7 @@ import {
   formatRepsWeight,
   formatRoundedWeightNote,
 } from '../copy/format';
+import { CUE_MODE_META } from '../copy/restCopy';
 import { formatWeightKg } from '../copy/weight';
 import { SETTINGS_OPEN_ACCESSIBILITY_LABEL } from '../copy/settingsCopy';
 import { buildNextUp, DEFAULT_EFFORT_LEVEL } from '../ledger/ledgerMath';
@@ -104,7 +106,11 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'low',
     targetWeightKg: 20,
-    liftWeights: {},
+    // Explicit 70 kg Squat fixture keeps the 7 kg bar ramp / 70 kg work
+    // stack scenarios loaded; StrongLifts day-one defaults are bar-relative.
+    liftWeights: { squat: 70 },
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     lifetimeBankKg: 0,
     completedSets: [],
@@ -119,6 +125,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     stationEnvironment: 'same-rack',
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
     sessionEffort: DEFAULT_EFFORT_LEVEL,
     sessionNote: '',
     safeBonusEnabled: false,
@@ -324,7 +333,8 @@ describe('Bar weight and plate profile flow', () => {
     expect(
       getByLabelText(SETTINGS_OPEN_ACCESSIBILITY_LABEL)
     ).toBeTruthy();
-    expect(getByTestId('cue-mode-toggle')).toBeTruthy();
+    expect(queryByTestId('cue-mode-toggle')).toBeNull();
+    expect(queryByTestId('feedback-mute-toggle')).toBeNull();
     expect(
       getByText(
         formatFirstSetCardTitle(LIFT_NAMES.squat, FIRST_SET_LABELS.firstWarmup)
@@ -456,6 +466,8 @@ describe('Bar weight and plate profile flow', () => {
     expect(workSleeve.queryByTestId('delta-add-span')).toBeNull();
 
     await fireEvent.press(getByTestId('done-reps-button'));
+    expect(getByTestId('battery-choice-screen')).toBeTruthy();
+    await fireEvent.press(getByTestId('battery-choice-finish-button'));
     expect(getByTestId('banked-screen')).toBeTruthy();
     expect(
       screen.queryByLabelText(SETTINGS_OPEN_ACCESSIBILITY_LABEL)
@@ -651,6 +663,40 @@ describe('Bar weight and plate profile flow', () => {
     expect(sleeve.queryByTestId('sleeve-note')).toBeNull();
   });
 
+  it('keeps Settings flush-right in the Launch header with no inline audio/mute toggle', async () => {
+    resetStore({ battery: 'low' });
+    const screen = await renderScreen();
+    const row = screen.getByTestId('launch-header-top-row');
+    const rowStyle = StyleSheet.flatten(row.props.style as never) as Record<
+      string,
+      any
+    >;
+
+    expect(rowStyle).toMatchObject({
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    });
+    expect(row.children).toHaveLength(2);
+    expect(
+      (row.children[1] as { props?: { testID?: string } }).props?.testID
+    ).toBe('settings-entry-button');
+
+    const settingsButton = screen.getByTestId('settings-entry-button');
+    expect(settingsButton.parent).toBe(row);
+    const buttonStyle = StyleSheet.flatten(
+      settingsButton.props.style as never
+    ) as Record<string, any>;
+    expect(buttonStyle.width).toBeGreaterThanOrEqual(44);
+    expect(buttonStyle.height).toBeGreaterThanOrEqual(44);
+
+    expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+    expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
+    for (const meta of Object.values(CUE_MODE_META)) {
+      expect(screen.queryByLabelText(meta.accessibilityLabel)).toBeNull();
+    }
+  });
+
   it('renders the settings entry only on Launch, never on Active or Rest', async () => {
     usePreferencesStore.setState({ preworkBreatherEnabled: false });
     resetStore({ battery: 'low' });
@@ -670,14 +716,16 @@ describe('Bar weight and plate profile flow', () => {
     expect(
       screen.getByLabelText(SETTINGS_OPEN_ACCESSIBILITY_LABEL)
     ).toBeTruthy();
-    expect(screen.getByTestId('cue-mode-toggle')).toBeTruthy();
+    expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+    expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('start-empty-bar-button'));
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
     expect(
       screen.queryByLabelText(SETTINGS_OPEN_ACCESSIBILITY_LABEL)
     ).toBeNull();
-    expect(screen.getByTestId('cue-mode-toggle')).toBeTruthy();
+    expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+    expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
 
     for (let index = 0; index < warmupCount; index += 1) {
       await fireEvent.press(screen.getByTestId('done-reps-button'));
@@ -688,7 +736,8 @@ describe('Bar weight and plate profile flow', () => {
       screen.queryByLabelText(SETTINGS_OPEN_ACCESSIBILITY_LABEL)
     ).toBeNull();
     expect(screen.queryByTestId('settings-entry-button')).toBeNull();
-    expect(screen.getByTestId('cue-mode-toggle')).toBeTruthy();
+    expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+    expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
 
     await act(async () => {
       useSessionStore.getState().finishRest();

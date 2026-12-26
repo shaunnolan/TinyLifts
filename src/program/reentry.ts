@@ -1,15 +1,12 @@
 import { roundPlateWeight, WEIGHT_PRECISION } from '../copy/weight';
 import {
   DEFAULT_BAR_WEIGHT_KG,
-  findNearestLoadableWeightKg,
+  roundDownToLoadable,
   resolvePlateInventory,
 } from '../solver/plateSolver';
+export { roundDownToLoadable } from '../solver/plateSolver';
+export type { PlateInventoryInput } from '../solver/plateSolver';
 
-const EPSILON = 1e-9;
-/** Exclusive upper bound padding so an exactly loadable target is allowed. */
-const SNAP_UPPER_BOUND_EPSILON = 1e-6;
-const FLOOR_STEP_KG = 5;
-const MIN_PREFERRED_PLATE_KG = 2.5;
 const COMMERCIAL_CAP_KG = 300;
 const COMMERCIAL_HEADROOM_KG = 40;
 
@@ -163,33 +160,11 @@ function normalizeBarWeightKg(barWeightKg: number): number {
   return Math.max(0, roundPlateWeight(barWeightKg));
 }
 
-function snapDownToLoadableWeightKg(input: {
-  targetWeightKg: number;
-  barWeightKg: number;
-  availablePlatesKg: readonly number[];
-  platePairLimits?: Readonly<Record<number, number>>;
-}): number {
-  if (input.availablePlatesKg.length === 0) {
-    return input.barWeightKg;
-  }
-  return findNearestLoadableWeightKg({
-    targetWeightKg: input.targetWeightKg,
-    barWeightKg: input.barWeightKg,
-    availablePlatesKg: input.availablePlatesKg,
-    platePairLimits: input.platePairLimits,
-    // Exclusive bound just above the target allows the exact target while
-    // guaranteeing the snapped weight never exceeds it.
-    belowWeightKg: input.targetWeightKg + SNAP_UPPER_BOUND_EPSILON,
-  });
-}
-
 /**
  * Re-entry suggestion for one lift: drop the current working weight by
- * `dropPct`, floor the added plate load to 5 kg, then snap downward to the
- * nearest loadable weight for the active Plate Profile. Preferred loadable
- * weights use plates >= 2.5 kg; 1.25/0.5 kg micro-plates are a fallback only
- * when no >= 2.5 kg load fits above the bar. Never exceeds the floored target
- * and never drops below the bar.
+ * `dropPct`, then round downward to the greatest weight loadable with the
+ * active Plate Profile's actual pair counts, floored at the configured empty
+ * bar weight. Shared with the 3-stall deload calculation.
  */
 export function getReentryWeightKg(
   currentWeightKg: number,
@@ -205,39 +180,11 @@ export function getReentryWeightKg(
   const normalizedDropPct = Number.isFinite(dropPct)
     ? Math.min(1, Math.max(0, dropPct))
     : 0;
-  const raw = currentWeightKg * (1 - normalizedDropPct);
-  const added = Math.max(0, raw - barKg);
-  const flooredAdded =
-    Math.floor((added + EPSILON) / FLOOR_STEP_KG) * FLOOR_STEP_KG;
-  const targetKg = roundPlateWeight(barKg + flooredAdded);
-  if (targetKg <= barKg + EPSILON) {
-    return barKg;
-  }
-
-  const inventory = resolvePlateInventory(
-    plateProfile.availablePlatesKg,
-    plateProfile.platePairLimits
-  );
-  const preferredPlates = inventory.availablePlatesKg.filter(
-    (plateKg) => plateKg >= MIN_PREFERRED_PLATE_KG - EPSILON
-  );
-  const preferred = snapDownToLoadableWeightKg({
-    targetWeightKg: targetKg,
-    barWeightKg: barKg,
-    availablePlatesKg: preferredPlates,
-    platePairLimits: inventory.platePairLimits,
+  const targetKg = roundPlateWeight(currentWeightKg * (1 - normalizedDropPct));
+  return roundDownToLoadable(targetKg, barKg, {
+    availablePlatesKg: plateProfile.availablePlatesKg,
+    platePairLimits: plateProfile.platePairLimits,
   });
-  if (preferred > barKg + EPSILON) {
-    return preferred;
-  }
-
-  const fallback = snapDownToLoadableWeightKg({
-    targetWeightKg: targetKg,
-    barWeightKg: barKg,
-    availablePlatesKg: inventory.availablePlatesKg,
-    platePairLimits: inventory.platePairLimits,
-  });
-  return fallback > barKg + EPSILON ? fallback : barKg;
 }
 
 function toWeightUnits(weightKg: number): number {

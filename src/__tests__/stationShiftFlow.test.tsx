@@ -18,6 +18,7 @@ import {
 } from '../copy/format';
 import { PLATE_CHANGE_COPY } from '../copy/activeSetCopy';
 import {
+  CUE_MODE_META,
   EXERCISE_TRANSITION_COPY,
   formatExerciseTransitionCtaLabel,
   formatExerciseTransitionTargetLine,
@@ -48,9 +49,17 @@ const initialMetrics = {
   insets: { top: 44, left: 0, right: 0, bottom: 34 },
 };
 
-async function renderScreen(theme: 'light' | 'dark' = 'light') {
+async function renderScreen(
+  theme: 'light' | 'dark' = 'light',
+  width = 390
+) {
   return render(
-    <SafeAreaProvider initialMetrics={initialMetrics}>
+    <SafeAreaProvider
+      initialMetrics={{
+        ...initialMetrics,
+        frame: { ...initialMetrics.frame, width },
+      }}
+    >
       <ThemeProvider initialPreference={theme}>
         <EmptyBarSmokeScreen />
       </ThemeProvider>
@@ -75,6 +84,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     loadedPlatesPerSideKg: [],
     restEndsAt: null,
     restCuePlayed: false,
+    restCueScheduledFor: null,
+    lastSetUndo: null,
+    savedActiveSession: null,
     ...overrides,
   });
 }
@@ -114,8 +126,15 @@ describe('Station Shift flow', () => {
   });
 
   it('shows Station Shift after finishing a lift, updates with environment toggle, persists preference, and syncs the next stack', async () => {
-    const plan = generateSessionPlan('stronglifts-5x5', 'A', 'half');
-    const squatSets = expandPlanSets(plan).filter(
+    const liftWeights = { squat: 70 };
+    const plan = generateSessionPlan(
+      'stronglifts-5x5',
+      'A',
+      'half',
+      undefined,
+      liftWeights
+    );
+    const squatSets = expandPlanSets(plan, liftWeights).filter(
       (set) => set.liftId === 'squat'
     );
     const completedBeforeShift = squatSets.slice(0, -1).map((set) => ({
@@ -128,6 +147,7 @@ describe('Station Shift flow', () => {
     resetStore({
       phase: 'active',
       battery: 'half',
+      liftWeights,
       completedSets: completedBeforeShift,
       loadedPlatesPerSideKg: [25],
     });
@@ -158,7 +178,16 @@ describe('Station Shift flow', () => {
     expect(flattenedStyle(pill).backgroundColor).toBe(
       STATUS_PILL_COLORS.light.passive.backgroundColor
     );
-    expect(screen.getByTestId('cue-mode-toggle')).toBeTruthy();
+    expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+    expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
+    const topRow = screen.getByTestId('station-top-row');
+    expect(flattenedStyle(topRow)).toMatchObject({
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-start',
+    });
+    expect(topRow.children).toHaveLength(1);
+    expect(pill.parent).toBe(topRow);
     expect(
       screen.getByText(formatStationShiftHeader(squatLabel, benchPressLabel))
     ).toBeTruthy();
@@ -628,4 +657,44 @@ describe('Station Shift flow', () => {
         .backgroundColor
     ).toBe(darkPalette.accentPrimary);
   });
+
+  it.each([
+    ['light', 360],
+    ['light', 390],
+    ['dark', 360],
+    ['dark', 390],
+  ] as const)(
+    'keeps the Station shift status pill flush-left with no inline audio/mute toggle in %s at %spx',
+    async (theme, width) => {
+      resetStore({
+        phase: 'stationShift',
+        loadedPlatesPerSideKg: [20, 5],
+        pendingStationShift: {
+          fromLiftId: 'squat',
+          toLiftId: 'bench-press',
+          fromWeightKg: 70,
+          toWeightKg: 20,
+          nextReps: 5,
+        },
+      });
+
+      const screen = await renderScreen(theme, width);
+      const topRow = screen.getByTestId('station-top-row');
+      expect(flattenedStyle(topRow)).toMatchObject({
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+      });
+      expect(topRow.children).toHaveLength(1);
+      expect(
+        within(topRow).getByTestId('station-context-pill')
+      ).toBeTruthy();
+      expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+      expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
+      for (const meta of Object.values(CUE_MODE_META)) {
+        expect(screen.queryByLabelText(meta.accessibilityLabel)).toBeNull();
+      }
+      screen.unmount();
+    }
+  );
 });

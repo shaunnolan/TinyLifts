@@ -97,6 +97,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     stationEnvironment: 'same-rack',
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
     equipmentConfig: equipmentConfig(),
     ...overrides,
   });
@@ -168,7 +171,7 @@ describe('Universal warm-ups for every exercise', () => {
 
   it('derives per-lift warm-up counts and counters from actual working weights', () => {
     const config = equipmentConfig();
-    const liftWeights = { 'bench-press': 70, 'barbell-row': 60 };
+    const liftWeights = { squat: 70, 'bench-press': 70, 'barbell-row': 60 };
     const plan = selectSessionPlan({
       programId: 'stronglifts-5x5',
       workoutId: 'A',
@@ -187,7 +190,7 @@ describe('Universal warm-ups for every exercise', () => {
     });
     expect(
       withoutOverrides.exercises.map((exercise) => exercise.warmUpSets)
-    ).toEqual([4, 0, 0]);
+    ).toEqual([0, 0, 2]);
 
     const sets = expandPlanSets(plan, liftWeights);
     const benchWarmups = sets.filter(
@@ -433,11 +436,11 @@ describe('Universal warm-ups for every exercise', () => {
       screen.getByText(
         formatFirstSetCardTitle(
           LIFT_NAMES.squat,
-          FIRST_SET_LABELS.firstWarmup
+          FIRST_SET_LABELS.emptyBar
         )
       )
     ).toBeTruthy();
-    expect(screen.getByText(formatRepsWeight(5, 30))).toBeTruthy();
+    expect(screen.getByText(formatRepsWeight(5, 20))).toBeTruthy();
   });
 
   it('applies the same scaled ramp to Lift 2 and Lift 3 sets in sequence', () => {

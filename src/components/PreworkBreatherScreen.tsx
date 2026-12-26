@@ -31,16 +31,18 @@ import {
 } from '../rest/deltaPreview';
 import { REST_DURATION_MS } from '../rest/restTimer';
 import { getPlateChange } from '../solver/plateSolver';
+import { formatUndoLinkForSet } from '../copy/recoveryCopy';
 import {
   selectSessionPlan,
   selectSetWeightKg,
+  selectUndoableSet,
   useSessionStore,
 } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { fontFamilies } from '../theme/tokens';
 import { BarbellSleeve } from './BarbellSleeve';
-import { CueModeToggle } from './CueModeToggle';
 import { EmptyBarSleeve } from './EmptyBarSleeve';
+import { InlineUndoLink } from './InlineUndoLink';
 import { PlateChangeStrip } from './PlateChangeStrip';
 import {
   AppText,
@@ -67,13 +69,16 @@ export function PreworkBreatherScreen() {
     programId,
     workoutId,
     battery,
+    sessionExtended,
     liftWeights,
     completedSets,
     loadedPlatesPerSideKg,
     breatherEndsAt,
     finishBreather,
+    undoLastSet,
     equipmentConfig,
   } = useSessionStore();
+  const undoableSet = useSessionStore(selectUndoableSet);
   const [now, setNow] = useState(() => Date.now());
 
   const plan = useMemo(
@@ -82,10 +87,18 @@ export function PreworkBreatherScreen() {
         programId,
         workoutId,
         battery,
+        sessionExtended,
         equipmentConfig,
         liftWeights,
       }),
-    [programId, workoutId, battery, equipmentConfig, liftWeights]
+    [
+      programId,
+      workoutId,
+      battery,
+      sessionExtended,
+      equipmentConfig,
+      liftWeights,
+    ]
   );
   const upcomingSet = useMemo(
     () => getCurrentPlannedSet(plan, completedSets, liftWeights),
@@ -105,7 +118,7 @@ export function PreworkBreatherScreen() {
     const currentWeightKg =
       lastCompleted?.targetWeightKg ?? barWeightKg;
     const nextWeightKg = selectSetWeightKg(
-      { liftWeights, equipmentConfig },
+      { programId, liftWeights, equipmentConfig },
       upcomingSet
     );
     const deltaPreviewInput = {
@@ -129,6 +142,7 @@ export function PreworkBreatherScreen() {
     isTransitionRest,
     lastCompleted,
     completedSets,
+    programId,
     liftWeights,
     loadedPlatesPerSideKg,
     equipmentConfig,
@@ -205,18 +219,27 @@ export function PreworkBreatherScreen() {
     <ScreenContainer
       testID={isTransitionRest ? 'transition-rest-screen' : 'breather-screen'}
       footer={
-        <PrimaryButton
-          testID="breather-skip-button"
-          label={
-            isTransitionRest
-              ? formatExerciseTransitionCtaLabel(upcomingSet.liftName)
-              : BREATHER_CTA_LABEL
-          }
-          onPress={finishBreather}
-        />
+        <View style={styles.footerActions}>
+          <PrimaryButton
+            testID="breather-skip-button"
+            label={
+              isTransitionRest
+                ? formatExerciseTransitionCtaLabel(upcomingSet.liftName)
+                : BREATHER_CTA_LABEL
+            }
+            onPress={finishBreather}
+          />
+          {!isTransitionRest && undoableSet ? (
+            <InlineUndoLink
+              testID="breather-undo-button"
+              label={formatUndoLinkForSet(undoableSet.set)}
+              onPress={undoLastSet}
+            />
+          ) : null}
+        </View>
       }
     >
-      <View style={styles.topRow}>
+      <View testID="breather-top-row" style={styles.topRow}>
         <StatusPill
           testID="breather-context-pill"
           label={
@@ -225,7 +248,6 @@ export function PreworkBreatherScreen() {
               : formatBreatherStatusLabel(upcomingSet.liftName)
           }
         />
-        <CueModeToggle />
       </View>
 
       <SurfaceCard testID="breather-card">
@@ -315,8 +337,11 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     gap: 8,
+  },
+  footerActions: {
+    gap: 4,
   },
   cardBody: {
     alignItems: 'center',

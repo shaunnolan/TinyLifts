@@ -5,7 +5,7 @@ Tiny Lifts is an ADHD-friendly strength-training app built with Expo + React Nat
 
 ## Project status
 
-Implemented flows include Launch & energy triage (2-Minute Runway, battery selector, Empty Bar Contract with first-set preview, and the automatic tiered Shame-Free Re-entry Card with its multi-lift weight sheet), the active set with universal scaled warm-up ramps on every lift, LIFO plate loading (including the quiet `Clear bar` collapse), and work-set `Adjust` single-lift sheet, the Pre-Work Set Breather and Exercise Transition Rest Card, Rest Timer, Station Shift, Session Complete & Lifetime Vault, Settings (including the inline Gentle reminders toggle card) and Equipment & plates, the Android home-screen widget, and local notification scheduling.
+Implemented flows include Launch & energy triage (2-Minute Runway, battery selector with the quiet half/low maintenance cue, Empty Bar Contract with first-set preview, the automatic tiered Shame-Free Re-entry Card with its multi-lift weight sheet, and the stale/`Save & leave` Unfinished workout card with Resume/Discard), the active set with universal scaled warm-up ramps on every lift, LIFO plate loading (including the quiet `Clear bar` collapse), and work-set `Adjust` single-lift sheet, the reduced-battery finish-or-keep-going choice (`Finish & bank` / `Keep going`), the Pre-Work Set Breather and Exercise Transition Rest Card, Rest Timer, Station Shift, Session Complete & Lifetime Vault (including plain loadable-weight deload notices), Settings (including Settings-only audio/Feedback and the inline Gentle reminders toggle card) and Equipment & plates, accidental-tap inline Undo links on work-set rest/intra-lift breather/Station Shift, Android back Pause workout sheet with Save & leave/Discard confirm, active-session persistence with startup auto-resume or Launch recovery card, drift-free wall-clock timers with the single T-minus 30s cue, the Android home-screen widget, and local notification scheduling.
 
 The documents below are the product/design specification. Check the code, tests, and GitHub Issues/PRs for the latest implementation state and open decisions.
 
@@ -27,6 +27,8 @@ npm run android
 ```
 
 The `android` script runs `expo run:android`, which applies the local widget config plugin and installs a development build on the connected emulator/device. After installation, long-press the home screen → Widgets → Tiny Lifts to add the widget.
+
+Native CMake staging output is written to the gitignored `.cxx/` folder at the repository root (configured by `plugins/withAndroidCmakeObjectPath.js`) so long native object paths stay within Windows' path-length limit. After changing native config plugins, regenerate the Android project with `npx expo prebuild --platform android --no-install --clean`.
 
 ## Android releases
 

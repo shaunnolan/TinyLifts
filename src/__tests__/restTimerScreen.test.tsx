@@ -15,6 +15,7 @@ import {
   formatDeltaInstruction,
   formatDeltaPreviewTitle,
   formatRestSnackLine,
+  formatRestStatusLabel,
 } from '../copy/format';
 import {
   CUE_MODE_META,
@@ -26,6 +27,7 @@ import {
   SINGLE_CUE_SUBTEXT,
 } from '../copy/restCopy';
 import { resetSingleCueFeedbackForTests } from '../rest/restCueFeedback';
+import { generateWarmupRamp } from '../program/programEngine';
 import {
   REST_DURATION_MS,
   REST_MAX_DURATION_MS,
@@ -46,9 +48,17 @@ const initialMetrics = {
 
 const createAudioPlayerMock = ExpoAudio.createAudioPlayer as jest.Mock;
 
-async function renderScreen(theme: 'light' | 'dark' = 'light') {
+async function renderScreen(
+  theme: 'light' | 'dark' = 'light',
+  width = 390
+) {
   return render(
-    <SafeAreaProvider initialMetrics={initialMetrics}>
+    <SafeAreaProvider
+      initialMetrics={{
+        ...initialMetrics,
+        frame: { ...initialMetrics.frame, width },
+      }}
+    >
       <ThemeProvider initialPreference={theme}>
         <EmptyBarSmokeScreen />
       </ThemeProvider>
@@ -63,6 +73,10 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'full',
     targetWeightKg: 20,
+    // Explicit loaded working weight so the rest delta fixtures use the
+    // generated warm-up ramp (StrongLifts day-one defaults sit at the bar).
+    liftWeights: { squat: 70 },
+    sessionExtended: false,
     sessionsBanked: 0,
     completedSets: [],
     completedRunwaySteps: [],
@@ -70,6 +84,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     restEndsAt: null,
     restDurationMs: REST_DURATION_MS,
     restCuePlayed: false,
+    restCueScheduledFor: null,
+    lastSetUndo: null,
+    savedActiveSession: null,
     equipmentConfig: deriveEquipmentConfig(DEFAULT_APP_SETTINGS.equipment),
     ...overrides,
   });
@@ -95,6 +112,31 @@ const nextSetAfterWarmup = {
   role: 'warmup' as const,
   ordinal: 2,
   totalInRole: 4,
+};
+
+const afterWorkSet = [
+  ...generateWarmupRamp(70).map((step, index) => ({
+    liftId: 'squat' as const,
+    role: 'warmup' as const,
+    ordinal: index + 1,
+    reps: step.reps,
+    targetReps: step.reps,
+    targetWeightKg: step.weightKg,
+  })),
+  {
+    liftId: 'squat' as const,
+    role: 'work' as const,
+    ordinal: 1,
+    reps: 5,
+    targetReps: 5,
+    targetWeightKg: 70,
+  },
+];
+
+const nextSetAfterWorkSet = {
+  role: 'work' as const,
+  ordinal: 2,
+  totalInRole: 5,
 };
 
 function latestPlayer() {
@@ -185,7 +227,7 @@ describe('Rest Timer screen', () => {
     jest.setSystemTime(baseTime);
     resetStore({
       phase: 'rest',
-      completedSets: afterWarmup,
+      completedSets: afterWorkSet,
       restEndsAt: baseTime + REST_DURATION_MS,
       restCuePlayed: false,
     });
@@ -224,7 +266,7 @@ describe('Rest Timer screen', () => {
     jest.setSystemTime(baseTime);
     resetStore({
       phase: 'rest',
-      completedSets: afterWarmup,
+      completedSets: afterWorkSet,
       restEndsAt: baseTime + 35_000,
       restCuePlayed: false,
     });
@@ -252,7 +294,7 @@ describe('Rest Timer screen', () => {
     expect(screen.getByTestId('active-set-screen')).toBeTruthy();
     expect(screen.queryByTestId('single-cue-alert')).toBeNull();
     expect(
-      screen.getByText(formatActiveSetPill('Squat', nextSetAfterWarmup))
+      screen.getByText(formatActiveSetPill('Squat', nextSetAfterWorkSet))
     ).toBeTruthy();
     expect(vibrateSpy.mock.calls.length).toBe(vibrationCountAtCue);
     expect(player.play.mock.calls.length).toBe(audioPlayCountAtCue);
@@ -266,7 +308,7 @@ describe('Rest Timer screen', () => {
     usePreferencesStore.setState({ cueMode: 'haptics-only' });
     resetStore({
       phase: 'rest',
-      completedSets: afterWarmup,
+      completedSets: afterWorkSet,
       restEndsAt: baseTime + 31_000,
       restCuePlayed: false,
     });
@@ -291,44 +333,61 @@ describe('Rest Timer screen', () => {
     screen.unmount();
   });
 
-  it('shows the prominent sound/haptics toggle on Launch, Active Set, and Rest screens and cycles modes', async () => {
-    const launch = await renderScreen();
-    expect(launch.getByTestId('cue-mode-toggle')).toBeTruthy();
-    expect(usePreferencesStore.getState().cueMode).toBe('sound-and-haptics');
+  it.each([
+    ['light', 360],
+    ['light', 390],
+    ['dark', 360],
+    ['dark', 390],
+  ] as const)(
+    'omits inline audio/mute toggles on Launch, Active Set, and Rest and keeps pill rows left-aligned in %s at %spx',
+    async (theme, width) => {
+      const launch = await renderScreen(theme, width);
+      expect(launch.queryByTestId('cue-mode-toggle')).toBeNull();
+      expect(launch.queryByTestId('feedback-mute-toggle')).toBeNull();
+      expect(launch.getByTestId('settings-entry-button')).toBeTruthy();
+      for (const meta of Object.values(CUE_MODE_META)) {
+        expect(launch.queryByLabelText(meta.accessibilityLabel)).toBeNull();
+      }
+      await launch.unmount();
 
-    await fireEvent.press(launch.getByTestId('cue-mode-toggle'));
-    expect(usePreferencesStore.getState().cueMode).toBe('haptics-only');
-    expect(
-      launch.getByTestId('cue-mode-toggle').props.accessibilityLabel
-    ).toBe(CUE_MODE_META['haptics-only'].accessibilityLabel);
+      resetStore({ phase: 'active' });
+      const active = await renderScreen(theme, width);
+      expect(active.queryByTestId('cue-mode-toggle')).toBeNull();
+      expect(active.queryByTestId('feedback-mute-toggle')).toBeNull();
+      const activeRow = active.getByTestId('active-set-top-row');
+      expect(flattenedStyle(activeRow)).toMatchObject({
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+      });
+      expect(activeRow.children).toHaveLength(1);
+      await active.unmount();
 
-    await fireEvent.press(launch.getByTestId('cue-mode-toggle'));
-    expect(usePreferencesStore.getState().cueMode).toBe('off');
-    expect(
-      launch.getByTestId('cue-mode-toggle').props.accessibilityState
-    ).toMatchObject({ checked: false });
-
-    await fireEvent.press(launch.getByTestId('cue-mode-toggle'));
-    expect(usePreferencesStore.getState().cueMode).toBe(
-      'sound-and-haptics'
-    );
-    await launch.unmount();
-
-    resetStore({ phase: 'active' });
-    const active = await renderScreen();
-    expect(active.getByTestId('cue-mode-toggle')).toBeTruthy();
-    await active.unmount();
-
-    resetStore({
-      phase: 'rest',
-      completedSets: afterWarmup,
-      restEndsAt: Date.now() + REST_DURATION_MS,
-      restCuePlayed: true,
-    });
-    const rest = await renderScreen();
-    expect(rest.getByTestId('cue-mode-toggle')).toBeTruthy();
-    await rest.unmount();
-  });
+      resetStore({
+        phase: 'rest',
+        completedSets: afterWarmup,
+        restEndsAt: Date.now() + REST_DURATION_MS,
+        restCuePlayed: true,
+      });
+      const rest = await renderScreen(theme, width);
+      expect(rest.queryByTestId('cue-mode-toggle')).toBeNull();
+      expect(rest.queryByTestId('feedback-mute-toggle')).toBeNull();
+      const restRow = rest.getByTestId('rest-top-row');
+      expect(flattenedStyle(restRow)).toMatchObject({
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+      });
+      expect(restRow.children).toHaveLength(1);
+      expect(
+        within(restRow).getByText(formatRestStatusLabel('Squat'))
+      ).toBeTruthy();
+      for (const meta of Object.values(CUE_MODE_META)) {
+        expect(rest.queryByLabelText(meta.accessibilityLabel)).toBeNull();
+      }
+      await rest.unmount();
+    }
+  );
 
   it('renders one horizontal row directly beneath the countdown with +30s left, Skip rest right, and no -30s control', async () => {
     jest.useFakeTimers();
@@ -620,7 +679,7 @@ describe('Rest Timer screen', () => {
     jest.setSystemTime(baseTime);
     resetStore({
       phase: 'rest',
-      completedSets: afterWarmup,
+      completedSets: afterWorkSet,
       restEndsAt: baseTime + 35_000,
       restCuePlayed: false,
     });
@@ -658,7 +717,7 @@ describe('Rest Timer screen', () => {
     jest.setSystemTime(baseTime);
     resetStore({
       phase: 'rest',
-      completedSets: afterWarmup,
+      completedSets: afterWorkSet,
       restEndsAt: baseTime + 5_000,
       restCuePlayed: false,
     });

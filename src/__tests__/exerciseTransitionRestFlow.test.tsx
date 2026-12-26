@@ -19,6 +19,7 @@ import {
 import { formatBreatherTime } from '../breather/breatherTimer';
 import { PLATE_CHANGE_COPY } from '../copy/activeSetCopy';
 import {
+  CUE_MODE_META,
   EXERCISE_TRANSITION_COPY,
   formatExerciseTransitionCtaLabel,
   formatExerciseTransitionTargetLine,
@@ -110,6 +111,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     stationEnvironment: 'same-rack',
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
     equipmentConfig: equipmentConfig(),
     ...overrides,
   });
@@ -375,6 +379,55 @@ describe('Exercise-to-exercise transition rest card', () => {
       )
     ).toBeTruthy();
   });
+
+  it.each([
+    ['light', 360],
+    ['light', 390],
+    ['dark', 360],
+    ['dark', 390],
+  ] as const)(
+    'keeps transition rest and active top rows pill-only with no inline audio toggles in %s at %spx',
+    async (theme, width) => {
+      seedStationShift({
+        liftWeights: { squat: 200, 'bench-press': 70 },
+        fromLiftId: 'squat',
+        toLiftId: 'bench-press',
+        fromWeightKg: 200,
+        toWeightKg: 70,
+      });
+      const screen = await renderScreen(theme, width);
+      await continueFromStationShift(screen);
+
+      const transitionRow = screen.getByTestId('breather-top-row');
+      expect(flattenedStyle(transitionRow)).toMatchObject({
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+      });
+      expect(transitionRow.children).toHaveLength(1);
+      expect(
+        within(transitionRow).getByTestId('breather-context-pill')
+      ).toBeTruthy();
+      expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+      expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
+      for (const meta of Object.values(CUE_MODE_META)) {
+        expect(screen.queryByLabelText(meta.accessibilityLabel)).toBeNull();
+      }
+
+      await fireEvent.press(screen.getByTestId('breather-skip-button'));
+      expect(screen.getByTestId('active-set-screen')).toBeTruthy();
+      const activeRow = screen.getByTestId('active-set-top-row');
+      expect(flattenedStyle(activeRow)).toMatchObject({
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+      });
+      expect(activeRow.children).toHaveLength(1);
+      expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+      expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
+      screen.unmount();
+    }
+  );
 
   it('uses the normal delta preview for removals and 0-warm-up work-set fallback', async () => {
     const setup = seedStationShift({

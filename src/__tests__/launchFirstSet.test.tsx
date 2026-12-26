@@ -115,6 +115,9 @@ function resetLaunch(overrides: Record<string, unknown> = {}) {
     restCuePlayed: false,
     pendingStationShift: null,
     loadedPlatesPerSideKg: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
     equipmentConfig: deriveEquipmentConfig(defaults.equipment),
     ...overrides,
   });
@@ -141,6 +144,8 @@ describe('Launch first-set card', () => {
         barWeightPreset: 'custom',
         customBarWeightKg: 7,
       });
+      // Explicit 70 kg Squat override (StrongLifts defaults are bar-relative).
+      useSessionStore.setState({ liftWeights: { squat: 70 } });
       const screen = await renderLaunch(theme, width);
       const { getByTestId, getByText, queryByTestId, queryByText } = screen;
 
@@ -251,6 +256,7 @@ describe('Launch first-set card', () => {
   });
 
   it('updates the homepage card immediately when Settings changes bar weight or plates', async () => {
+    resetLaunch({ liftWeights: { squat: 70 } });
     const screen = await renderLaunch();
     const { getByTestId, getByText, queryByTestId } = screen;
 

@@ -139,9 +139,10 @@ describe('Notification scheduler', () => {
     const full = buildNotificationChannelConfig(
       cueSettingsForMode('sound-and-haptics')
     );
-    expect(full.sound).toBe('default');
+    expect(full).not.toHaveProperty('sound');
     expect(full.enableVibrate).toBe(true);
     expect(full.showBadge).toBe(false);
+    expect(JSON.stringify(full)).not.toContain('"default"');
   });
 
   it('stores preferences and schedules/cancels when toggled', async () => {

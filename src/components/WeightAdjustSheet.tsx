@@ -393,7 +393,10 @@ function WeightAdjustMultiSheet(
     const result: Partial<Record<LiftId, number>> = {};
     for (const liftId of liftIds) {
       result[liftId] = Math.max(
-        getWorkingWeightKg(liftId, props.liftWeights),
+        getWorkingWeightKg(liftId, props.liftWeights, {
+          programId: props.programId,
+          barWeightKg,
+        }),
         barWeightKg
       );
     }
@@ -406,6 +409,7 @@ function WeightAdjustMultiSheet(
         liftWeights: props.liftWeights,
         equipmentConfig: props.equipmentConfig,
         dropPct: props.dropPct,
+        programId: props.programId,
       }).suggestedWeightKg;
     }
     return initial;

@@ -17,7 +17,6 @@ import { LAUNCH_POLICY } from '../copy/launchCopy';
 import {
   formatActiveSetPill,
   formatLocalizedNumber,
-  formatMuteToggleLabel,
   formatProgramWorkoutPill,
   formatSessionCompletePill,
   formatVolumeDeltaKg,
@@ -84,7 +83,17 @@ const impactAsyncMock = Haptics.impactAsync as jest.Mock;
 const createAudioPlayerMock = ExpoAudio.createAudioPlayer as jest.Mock;
 const setAudioModeAsyncMock = ExpoAudio.setAudioModeAsync as jest.Mock;
 
-const nextUpAfterWorkoutA = buildNextUp('stronglifts-5x5', 'A').label;
+// Explicit loaded Squat fixture for the legacy ramp/warm-up scenarios in this
+// suite (StrongLifts day-one defaults are bar-relative).
+const FIXTURE_LIFT_WEIGHTS = { squat: 70 };
+const nextUpAfterWorkoutA = buildNextUp(
+  'stronglifts-5x5',
+  'A',
+  undefined,
+  undefined,
+  20,
+  { liftWeights: FIXTURE_LIFT_WEIGHTS }
+).label;
 const LIGHT_BANNER_BORDER = '#A7F3D0';
 const AFFIRMATION_TEXT_COLOR = {
   light: '#065F46',
@@ -262,7 +271,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     workoutId: 'A',
     battery: 'full',
     targetWeightKg: 20,
-    liftWeights: {},
+    liftWeights: FIXTURE_LIFT_WEIGHTS,
+    stallCounts: {},
+    sessionExtended: false,
     sessionsBanked: 0,
     lifetimeBankKg: 0,
     completedSets: [],
@@ -275,6 +286,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
     feedbackMuted: false,
     lastSession: null,
     sessionHistory: [],
+    lastSetUndo: null,
+    restCueScheduledFor: null,
+    savedActiveSession: null,
     ...overrides,
   });
 }
@@ -877,23 +891,17 @@ describe('Session Complete & Banked payoff', () => {
     expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
   });
 
-  it('toggles feedback mute from the Launch header and persists it', async () => {
+  it('omits inline audio/mute toggles from the Launch header while keeping Settings', async () => {
     const screen = await renderScreen('light');
     expect(screen.getByTestId('launch-screen')).toBeTruthy();
-    expect(useSessionStore.getState().feedbackMuted).toBe(false);
-
-    await fireEvent.press(screen.getByTestId('feedback-mute-toggle'));
-    expect(useSessionStore.getState().feedbackMuted).toBe(true);
-
-    await flushLedgerPersistence();
+    expect(screen.getByTestId('settings-entry-button')).toBeTruthy();
+    expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+    expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
     await screen.unmount();
-    resetStore();
-    await hydrateLedgerFromStorage();
-    expect(useSessionStore.getState().feedbackMuted).toBe(true);
   });
 
   it.each(['light', 'dark'] as const)(
-    'omits the speaker/mute toggle from the Screen 5 header in %s theme',
+    'omits inline audio/mute toggles from the Screen 5 header in %s theme',
     async (theme) => {
       const screen = await renderScreen(theme);
       await bankAfterWarmup(screen);
@@ -906,12 +914,6 @@ describe('Session Complete & Banked payoff', () => {
       ).toBeTruthy();
       expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
       expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
-      expect(
-        screen.queryByLabelText(formatMuteToggleLabel(false))
-      ).toBeNull();
-      expect(
-        screen.queryByLabelText(formatMuteToggleLabel(true))
-      ).toBeNull();
     }
   );
 
@@ -965,6 +967,7 @@ describe('Session Complete & Banked payoff', () => {
     resetStore({
       phase: 'banked',
       workoutId: 'B',
+      liftWeights: {},
       sessionsBanked: 1,
       lifetimeBankKg: 100,
       completedSets,
@@ -991,6 +994,7 @@ describe('Session Complete & Banked payoff', () => {
     expect(await loadProgressionState()).toEqual({
       version: 1,
       liftWeights: {},
+      stallCounts: {},
       pendingDeloads: [],
     });
     const state = useSessionStore.getState();
@@ -1007,15 +1011,32 @@ describe('Session Complete & Banked payoff', () => {
     const firstSessionId = useSessionStore.getState().lastSession?.id;
     expect(firstSessionId).toBeTruthy();
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(150);
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(150)
+    );
+    expect(screen.getByTestId('today-volume-label')).toHaveTextContent(
+      SESSION_COMPLETE_COPY.volumeTodayWithWarmups
+    );
+    expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
+      formatWeightKgLabel(150)
+    );
 
     // Re-mounting Screen 5 re-runs the open commit but must stay idempotent.
     await screen.unmount();
     const remounted = await renderScreen('light');
     expect(remounted.getByTestId('banked-screen')).toBeTruthy();
     expect(useSessionStore.getState().sessionsBanked).toBe(1);
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(150);
     expect(useSessionStore.getState().sessionHistory).toHaveLength(1);
     expect(useSessionStore.getState().workoutId).toBe('B');
     expect(useSessionStore.getState().lastSession?.id).toBe(firstSessionId);
+    expect(remounted.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(150)
+    );
+    expect(remounted.getByTestId('hero-lifetime-total')).toHaveTextContent(
+      formatWeightKgLabel(150)
+    );
     await remounted.unmount();
 
     // Force-close right after Screen 5 opens: flush disk writes, wipe memory,
@@ -1478,6 +1499,11 @@ describe('Session Complete & Banked payoff', () => {
     await fireEvent.press(screen.getByTestId('done-reps-button'));
     await flushLedgerPersistence();
 
+    // Low battery never auto-banks: finish from the reduced-session choice.
+    expect(screen.getByTestId('battery-choice-screen')).toBeTruthy();
+    expect(useSessionStore.getState().phase).toBe('batteryChoice');
+    await fireEvent.press(screen.getByTestId('battery-choice-finish-button'));
+
     expect(screen.getByTestId('banked-screen')).toBeTruthy();
     const bankedState = useSessionStore.getState();
     const squatRow = expectedLiftRow(
@@ -1774,6 +1800,26 @@ describe('Session Complete & Banked payoff', () => {
     ).toBeTruthy();
     // 5 × 30 kg + 5 × 40 kg, counted at each set’s logged warm-up load.
     expect(useSessionStore.getState().lastSession?.addedKg).toBe(350);
+
+    // Re-opening Screen 5 re-persists idempotently without double-counting.
+    await screen.unmount();
+    const remounted = await renderScreen('light');
+    expect(remounted.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(350)
+    );
+    expect(remounted.getByTestId('hero-lifetime-total')).toHaveTextContent(
+      formatWeightKgLabel(350)
+    );
+    expect(remounted.getByTestId('lifetime-sessions-count')).toHaveTextContent(
+      '1'
+    );
+    await flushLedgerPersistence();
+    expect(useSessionStore.getState().lifetimeBankKg).toBe(350);
+    expect(useSessionStore.getState().sessionsBanked).toBe(1);
+    expect(await loadLifetimeLedger()).toMatchObject({
+      lifetimeBankKg: 350,
+      sessionsBanked: 1,
+    });
   });
 
   it('renders missed-rep work sets as a comma-joined row without slash fractions', async () => {
