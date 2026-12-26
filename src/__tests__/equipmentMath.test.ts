@@ -1,5 +1,8 @@
 import { formatNextUpLabel, formatRoundedWeightNote } from '../copy/format';
-import { STATION_SHIFT_COPY } from '../copy/stationShiftCopy';
+import {
+  STATION_SHIFT_COPY,
+  STATION_SHIFT_POLICY,
+} from '../copy/stationShiftCopy';
 import { formatWeightKg } from '../copy/weight';
 import { buildNextUp } from '../ledger/ledgerMath';
 import {
@@ -548,8 +551,8 @@ describe('Equipment math', () => {
   it('removes J-cup, safety, and pin steps from station shift plans', () => {
     expect('pins' in STATION_SHIFT_COPY).toBe(false);
     expect('checkmark' in STATION_SHIFT_COPY).toBe(false);
-    expect(STATION_SHIFT_COPY.directives.benchToOverheadPress).toBe(
-      'Set up at collarbone height. Empty bar setup.'
+    expect('benchToOverheadPress' in STATION_SHIFT_COPY.directives).toBe(
+      false
     );
 
     const plans = [
@@ -558,35 +561,72 @@ describe('Equipment math', () => {
         toLiftId: 'bench-press',
         fromWeightKg: 70,
         toWeightKg: 20,
+        nextSetRole: 'work',
+        nextSetOrdinal: 1,
         environment: 'same-rack',
       }),
       buildStationShiftPlan({
-        fromLiftId: 'bench-press',
+        fromLiftId: 'squat',
         toLiftId: 'overhead-press',
         fromWeightKg: 70,
         toWeightKg: 20,
+        nextSetRole: 'work',
+        nextSetOrdinal: 1,
         environment: 'same-rack',
       }),
       buildStationShiftPlan({
         fromLiftId: 'bench-press',
         toLiftId: 'barbell-row',
         fromWeightKg: 40,
-        toWeightKg: 40,
+        toWeightKg: 20,
+        nextSetRole: 'work',
+        nextSetOrdinal: 1,
         environment: 'separate-station',
+      }),
+      buildStationShiftPlan({
+        fromLiftId: 'overhead-press',
+        toLiftId: 'deadlift',
+        fromWeightKg: 40,
+        toWeightKg: 40,
+        nextSetRole: 'warmup',
+        nextSetOrdinal: 1,
+        environment: 'same-rack',
       }),
       buildStationShiftPlan({
         fromLiftId: 'squat',
         toLiftId: 'deadlift',
         fromWeightKg: 70,
-        toWeightKg: 60,
+        toWeightKg: 25,
+        nextSetRole: 'warmup',
+        nextSetOrdinal: 1,
         environment: 'same-rack',
       }),
     ];
     for (const plan of plans) {
       expect(plan.steps.some((step) => step.id === 'pins')).toBe(false);
-      expect(plan.directive).not.toMatch(/J-cup|safeties|\bpins?\b/i);
+      expect(plan.directive).not.toMatch(
+        STATION_SHIFT_POLICY.bannedHardwarePattern
+      );
       for (const step of plan.steps) {
-        expect(step.text).not.toMatch(/J-cup|safeties|\bpins?\b/i);
+        expect(step.text).not.toMatch(
+          STATION_SHIFT_POLICY.bannedHardwarePattern
+        );
+      }
+    }
+
+    const benchMentionPattern = new RegExp(
+      STATION_SHIFT_POLICY.benchMentionTerm,
+      'i'
+    );
+    const noBenchPlans = plans.filter(
+      (plan) =>
+        plan.toLiftId === 'overhead-press' ||
+        plan.fromLiftId === 'overhead-press'
+    );
+    for (const plan of noBenchPlans) {
+      expect(plan.directive).not.toMatch(benchMentionPattern);
+      for (const step of plan.steps) {
+        expect(step.text).not.toMatch(benchMentionPattern);
       }
     }
 

@@ -1,5 +1,9 @@
 import { formatWeightKg } from './weight';
 
+function capitalizeFirst(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
 export const STATION_SHIFT_COPY = {
   environment: {
     sameRack: 'Same rack',
@@ -7,11 +11,16 @@ export const STATION_SHIFT_COPY = {
   },
   environmentLabel: 'Environment',
   transitionPlanLabel: 'Transition plan',
+  stations: {
+    bench: 'bench',
+    press: 'press',
+  },
   stepKindLabels: {
     unload: '− Unload',
     adjust: '↕ Adjust',
     setup: 'Setup',
     load: '+ Load',
+    keep: 'Keep',
     check: 'Check',
   },
   plates: {
@@ -23,12 +32,6 @@ export const STATION_SHIFT_COPY = {
       `${formatWeightKg(weightKg)} kg × ${count}`,
     listSeparator: ', ',
     pairSeparator: ' and ',
-  },
-  groundBar: {
-    empty: 'empty bar',
-    bigPlates: (weightKg: number) =>
-      `${formatWeightKg(weightKg)} kg big plates`,
-    plates: (weightsText: string) => `${weightsText} plates`,
   },
   setup: {
     rollBenchIntoRack: 'Roll flat bench into rack',
@@ -42,22 +45,32 @@ export const STATION_SHIFT_COPY = {
       `Move to ${liftNameLower} station`,
   },
   directives: {
-    weightDropEmpty: 'Drop weight down: Strip bar to empty',
-    weightDropHeavy: (liftNameLower: string) =>
-      `Drop weight down: Remove heavy plates for ${liftNameLower}`,
+    rackToRack: {
+      setupEmptyBar: (liftNameLower: string) =>
+        `Set up ${liftNameLower} with the empty bar.`,
+      adjustPlates: (liftNameLower: string) =>
+        `Adjust plates for ${liftNameLower}.`,
+      stripToEmpty: 'Drop weight down: Strip bar to empty',
+      keepLoaded: 'Keep plates loaded — weight matches next target.',
+      dropHeavyPlates: (liftNameLower: string) =>
+        `Drop weight down: Remove heavy plates for ${liftNameLower}`,
+    },
     floorPlatform: 'Transition to ground platform.',
-    benchToOverheadPress:
-      'Set up at collarbone height. Empty bar setup.',
-    directTransferSame: 'Keep plates loaded (weight matches next target).',
-    directTransferAdjust: (liftNameLower: string) =>
-      `Adjust plates for ${liftNameLower} and reuse your station.`,
+    separateStation: {
+      setupEmptyBar: (liftNameLower: string) =>
+        `Set up ${liftNameLower} with the empty bar.`,
+      moveToStationForEmptyTarget: (stationName: string) =>
+        `Move to ${stationName} station · empty bar target.`,
+      moveToStationForLift: (stationName: string, liftNameLower: string) =>
+        `Move to ${stationName} station for ${liftNameLower}.`,
+      unloadAndMoveToStation: (stationName: string) =>
+        `Unload and move to ${stationName} station.`,
+    },
   },
   steps: {
-    weightDropUnloadAll: (platesDescription: string) =>
-      `Remove all plates: slide off the ${platesDescription} per side · return plates to tree`,
-    weightDropUnloadHeavy: (platesDescription: string) =>
-      `Remove heavy plates: slide off the ${platesDescription} per side · return plates to tree`,
-    weightDropLoadAdd: (
+    barAlreadyEmpty: (barWeightKg: number) =>
+      `Bar is already empty (${formatWeightKg(barWeightKg)} kg).`,
+    addPerSide: (
       platesDescription: string,
       weightKg: number,
       liftNameLower: string
@@ -65,65 +78,102 @@ export const STATION_SHIFT_COPY = {
       `Add ${platesDescription} per side · ${formatWeightKg(
         weightKg
       )} kg for ${liftNameLower}`,
-    weightDropLoadKeep: (
+    removeAllToTree: (platesDescription: string) =>
+      `Remove all plates: slide off ${platesDescription} per side · return plates to tree`,
+    keepPlates: (
       platesDescription: string,
       weightKg: number,
       liftNameLower: string
     ) =>
-      `Keep the ${platesDescription} per side · ${formatWeightKg(
+      `Keep ${platesDescription} per side · ${formatWeightKg(
         weightKg
       )} kg for ${liftNameLower}`,
-    floorUnloadWithPlates: (platesDescription: string) =>
-      `Unload rack bar completely: remove the ${platesDescription} per side · leave station tidy`,
-    floorUnloadEmpty: (barWeightKg: number) =>
-      `Unload rack bar completely · bar is already empty (${formatWeightKg(
+    adjustPlates: (
+      deltaDescription: string,
+      weightKg: number,
+      liftNameLower: string
+    ) =>
+      `Adjust plates: ${deltaDescription} · ${formatWeightKg(
+        weightKg
+      )} kg for ${liftNameLower}`,
+    unloadSourceBar: (sourceBar: string, platesDescription: string) =>
+      `Unload ${sourceBar}: slide off ${platesDescription} per side · leave station tidy`,
+    sourceBarAlreadyEmpty: (sourceBar: string, barWeightKg: number) =>
+      `${capitalizeFirst(
+        sourceBar
+      )} is already empty (${formatWeightKg(
         barWeightKg
-      )} kg), leave station tidy`,
-    floorPlatformSameRack: (liftNameLower: string) =>
+      )} kg) · leave station tidy`,
+    unloadRackBarCompletely: (platesDescription: string) =>
+      `Unload rack bar completely: slide off ${platesDescription} per side · leave station tidy`,
+    rackBarAlreadyEmpty: (barWeightKg: number) =>
+      `Rack bar is already empty (${formatWeightKg(
+        barWeightKg
+      )} kg) · leave station tidy`,
+    unloadSourceBarCompletely: (
+      sourceBar: string,
+      platesDescription: string
+    ) =>
+      `Unload ${sourceBar} completely: slide off ${platesDescription} per side · leave station tidy`,
+    platformSameRack: (liftNameLower: string) =>
       `Move to floor platform by your rack for ${liftNameLower} · set up ground bar`,
-    floorPlatformSeparate: (liftNameLower: string) =>
+    platformSeparate: (liftNameLower: string) =>
       `Move to floor platform for ${liftNameLower} · set up ground bar`,
-    floorTargetEmpty: (
-      liftName: string,
-      reps: number,
-      weightKg: number
-    ) =>
-      `Next target: ${liftName} empty bar (${reps} reps × ${formatWeightKg(
-        weightKg
-      )} kg) · set up ground bar empty`,
-    floorTargetLoaded: (
-      liftName: string,
-      weightKg: number,
-      groundBarPlates: string
-    ) =>
-      `Next target: ${liftName} ${formatWeightKg(
-        weightKg
-      )} kg (${groundBarPlates} on ground bar)`,
-    benchToOverheadUnload: (
-      platesDescription: string,
-      barWeightKg: number
-    ) =>
-      `Remove all plates: slide off the ${platesDescription} per side · strip bench bar to empty (${formatWeightKg(
-        barWeightKg
-      )} kg)`,
-    benchToOverheadLoad: (
+    addOnGroundBar: (
       platesDescription: string,
       weightKg: number,
       liftNameLower: string
     ) =>
-      `Load the ${platesDescription} per side · ${formatWeightKg(
+      `Add ${platesDescription} per side on ground bar · ${formatWeightKg(
         weightKg
       )} kg for ${liftNameLower}`,
-    adjustPlates: (instruction: string) =>
-      `Adjust plates: ${instruction}`,
   },
 } as const;
 
 export const STATION_SHIFT_POLICY = {
   bannedStepPhrases: ['pairs per side'],
+  bannedHardwareTerms: [
+    'J-cup',
+    'rack pin',
+    'pin',
+    'hook',
+    'safety',
+    'catch arm',
+  ],
+  bannedHardwarePattern:
+    /\b(?:j-?cups?|rack[\s-]?pins?|pins?|hooks?|safet(?:y|ies)|catch[\s-]?arms?)\b/i,
   benchMentionTerm: 'bench',
+  /** Separate station never reuses plates: no Keep/Adjust wording anywhere. */
+  bannedSeparateStationTerms: ['Keep plates loaded', 'Adjust plates'],
+  bannedSeparateStationPattern: /\b(?:keep|adjust)(?:\s+plates)?\b/i,
+  bannedSeparateStationStepKinds: ['keep', 'adjust'],
   legacyPhrases: ['Bar stack synced', 'Keep current plates on'],
 } as const;
+
+/**
+ * Source bar label used in Separate station / floor copy:
+ * e.g. `squat` -> `squat bar`, `bench-press` -> `bench bar`,
+ * `overhead-press` -> `press bar`.
+ */
+export function formatStationSourceBarName(liftKey: string): string {
+  const normalized = liftKey.trim().toLowerCase().replace(/_/g, '-');
+  if (normalized === 'bench-press' || normalized === 'bench press') {
+    return 'bench bar';
+  }
+  if (
+    normalized === 'overhead-press' ||
+    normalized === 'overhead press'
+  ) {
+    return 'press bar';
+  }
+  if (normalized === 'barbell-row' || normalized === 'barbell row') {
+    return 'row bar';
+  }
+  if (normalized === 'power-clean' || normalized === 'power clean') {
+    return 'power clean bar';
+  }
+  return `${normalized.replace(/-/g, ' ')} bar`;
+}
 
 function formatPlateWeights(
   plates: readonly number[],
@@ -153,12 +203,15 @@ function formatPlateWeights(
   }${parts[parts.length - 1]}`;
 }
 
-/** e.g. [20, 5] -> "20 kg and 5 kg plates", [20] -> "20 kg plate". */
+/**
+ * Describes an inside -> outside target stack in physical loading order
+ * (innermost plate first): e.g. [20, 5] -> "20 kg and 5 kg plates".
+ */
 export function describePlatesPerSide(plates: readonly number[]): string {
   if (plates.length === 0) {
     return STATION_SHIFT_COPY.plates.none;
   }
-  const weights = formatPlateWeights(plates);
+  const weights = formatPlateWeights(plates, true);
   return `${weights}${
     plates.length === 1
       ? STATION_SHIFT_COPY.plates.singleSuffix
@@ -183,16 +236,4 @@ export function describePlatesForUnload(
       ? STATION_SHIFT_COPY.plates.singleSuffix
       : STATION_SHIFT_COPY.plates.pluralSuffix
   }`;
-}
-
-export function describeGroundBarPlates(
-  plates: readonly number[]
-): string {
-  if (plates.length === 0) {
-    return STATION_SHIFT_COPY.groundBar.empty;
-  }
-  if (plates.length === 1 && plates[0] >= 20) {
-    return STATION_SHIFT_COPY.groundBar.bigPlates(plates[0]);
-  }
-  return STATION_SHIFT_COPY.groundBar.plates(formatPlateWeights(plates));
 }

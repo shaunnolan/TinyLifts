@@ -21,6 +21,7 @@ import {
   PlannedSet,
   ProgramId,
   SessionPlan,
+  SetRole,
   WorkoutId,
 } from '../program/programEngine';
 import {
@@ -154,6 +155,12 @@ export interface PendingStationShift {
   fromWeightKg: number;
   toWeightKg: number;
   nextReps: number;
+  /** Role of Lift N+1's actual first set (warm-up or work). */
+  nextSetRole?: SetRole;
+  /** Ordinal of Lift N+1's actual first set. */
+  nextSetOrdinal?: number;
+  /** Number of sets in Lift N+1's first-set role. */
+  nextSetTotalInRole?: number;
 }
 
 export interface ShortSetFeedback {
@@ -652,6 +659,9 @@ export const useSessionStore = create<SessionStoreState>((set) => ({
             fromWeightKg: currentWeightKg,
             toWeightKg: nextWeightKg,
             nextReps: nextSet.reps,
+            nextSetRole: nextSet.role,
+            nextSetOrdinal: nextSet.ordinal,
+            nextSetTotalInRole: nextSet.totalInRole,
           },
         };
       }
