@@ -12,7 +12,6 @@ import { STATION_SHIFT_COPY } from '../copy/stationShiftCopy';
 import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { fontFamilies, radii, spacing, touchTargets } from '../theme/tokens';
-import { CueModeToggle } from './CueModeToggle';
 import {
   AppText,
   PrimaryButton,
@@ -80,7 +79,7 @@ export function StationShiftScreen() {
         </View>
       }
     >
-      <View style={styles.topRow}>
+      <View testID="station-top-row" style={styles.topRow}>
         <StatusPill
           testID="station-context-pill"
           label={formatStationContextPill(
@@ -88,7 +87,6 @@ export function StationShiftScreen() {
             plan.toLiftName
           )}
         />
-        <CueModeToggle />
       </View>
       <AppText variant="h1">{plan.header}</AppText>
 
@@ -222,7 +220,7 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     gap: 8,
   },
   envBlock: {

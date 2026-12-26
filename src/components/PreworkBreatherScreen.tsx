@@ -39,7 +39,6 @@ import {
 import { useTheme } from '../theme/ThemeProvider';
 import { fontFamilies } from '../theme/tokens';
 import { BarbellSleeve } from './BarbellSleeve';
-import { CueModeToggle } from './CueModeToggle';
 import { EmptyBarSleeve } from './EmptyBarSleeve';
 import { PlateChangeStrip } from './PlateChangeStrip';
 import {
@@ -216,7 +215,7 @@ export function PreworkBreatherScreen() {
         />
       }
     >
-      <View style={styles.topRow}>
+      <View testID="breather-top-row" style={styles.topRow}>
         <StatusPill
           testID="breather-context-pill"
           label={
@@ -225,7 +224,6 @@ export function PreworkBreatherScreen() {
               : formatBreatherStatusLabel(upcomingSet.liftName)
           }
         />
-        <CueModeToggle />
       </View>
 
       <SurfaceCard testID="breather-card">
@@ -315,7 +313,7 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     gap: 8,
   },
   cardBody: {

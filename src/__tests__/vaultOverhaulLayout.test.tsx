@@ -8,7 +8,6 @@ import {
   formatEffortAccessibilityLabel,
   formatLifetimeSessionsLabel,
   formatLocalizedNumber,
-  formatMuteToggleLabel,
   formatNextUpLabel,
   formatRepsWeight,
   formatSessionCompletePill,
@@ -446,12 +445,6 @@ describe('Screen 5 vault overhaul layout (issue #39)', () => {
 
         expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
         expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
-        expect(
-          screen.queryByLabelText(formatMuteToggleLabel(false))
-        ).toBeNull();
-        expect(
-          screen.queryByLabelText(formatMuteToggleLabel(true))
-        ).toBeNull();
         expect(screen.queryByTestId(/gear|settings|mute/i)).toBeNull();
 
         const orderedIds = collectTestIds(screen.toJSON());

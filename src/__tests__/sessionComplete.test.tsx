@@ -17,7 +17,6 @@ import { LAUNCH_POLICY } from '../copy/launchCopy';
 import {
   formatActiveSetPill,
   formatLocalizedNumber,
-  formatMuteToggleLabel,
   formatProgramWorkoutPill,
   formatSessionCompletePill,
   formatVolumeDeltaKg,
@@ -877,23 +876,17 @@ describe('Session Complete & Banked payoff', () => {
     expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
   });
 
-  it('toggles feedback mute from the Launch header and persists it', async () => {
+  it('omits inline audio/mute toggles from the Launch header while keeping Settings', async () => {
     const screen = await renderScreen('light');
     expect(screen.getByTestId('launch-screen')).toBeTruthy();
-    expect(useSessionStore.getState().feedbackMuted).toBe(false);
-
-    await fireEvent.press(screen.getByTestId('feedback-mute-toggle'));
-    expect(useSessionStore.getState().feedbackMuted).toBe(true);
-
-    await flushLedgerPersistence();
+    expect(screen.getByTestId('settings-entry-button')).toBeTruthy();
+    expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+    expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
     await screen.unmount();
-    resetStore();
-    await hydrateLedgerFromStorage();
-    expect(useSessionStore.getState().feedbackMuted).toBe(true);
   });
 
   it.each(['light', 'dark'] as const)(
-    'omits the speaker/mute toggle from the Screen 5 header in %s theme',
+    'omits inline audio/mute toggles from the Screen 5 header in %s theme',
     async (theme) => {
       const screen = await renderScreen(theme);
       await bankAfterWarmup(screen);
@@ -906,12 +899,6 @@ describe('Session Complete & Banked payoff', () => {
       ).toBeTruthy();
       expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
       expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
-      expect(
-        screen.queryByLabelText(formatMuteToggleLabel(false))
-      ).toBeNull();
-      expect(
-        screen.queryByLabelText(formatMuteToggleLabel(true))
-      ).toBeNull();
     }
   );
 

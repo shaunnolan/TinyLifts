@@ -272,6 +272,8 @@ describe('Settings screens', () => {
         for (const label of Object.values(FEEDBACK_LABELS)) {
           expect(screen.getByText(label)).toBeTruthy();
         }
+        expect(screen.queryByTestId('cue-mode-toggle')).toBeNull();
+        expect(screen.queryByTestId('feedback-mute-toggle')).toBeNull();
         expect(screen.queryByText('✓')).toBeNull();
         expect(screen.queryByText('✔')).toBeNull();
 
