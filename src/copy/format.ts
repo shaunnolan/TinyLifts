@@ -311,12 +311,25 @@ export function formatLocalizedNumber(value: number): string {
   });
 }
 
+/**
+ * Format a volume total with en-US grouping and exactly two decimal places,
+ * except that whole values drop the `.00` suffix (e.g. 1920 -> "1,920",
+ * 72.5 -> "72.50", 1000.25 -> "1,000.25").
+ */
+export function formatVolumeNumber(value: number): string {
+  const formatted = roundVolumeKg(value).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return formatted.endsWith('.00') ? formatted.slice(0, -3) : formatted;
+}
+
 export function formatVolumeDeltaKg(addedKg: number): string {
-  return `+${formatLocalizedNumber(addedKg)} kg`;
+  return `+${formatVolumeNumber(addedKg)} kg`;
 }
 
 export function formatWeightKgLabel(weightKg: number): string {
-  return `${formatLocalizedNumber(weightKg)} kg`;
+  return `${formatVolumeNumber(weightKg)} kg`;
 }
 
 export function formatSessionCompletePill(

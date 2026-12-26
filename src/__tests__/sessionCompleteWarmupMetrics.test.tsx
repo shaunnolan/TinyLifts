@@ -3,7 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import EmptyBarSmokeScreen from '../../app/index';
-import { formatVolumeDeltaKg, sentenceCaseLiftName } from '../copy/format';
+import {
+  formatVolumeDeltaKg,
+  formatWeightKgLabel,
+  sentenceCaseLiftName,
+} from '../copy/format';
 import { HERO_SUMMARY_COPY } from '../copy/ledgerCopy';
 import { SESSION_COMPLETE_COPY } from '../copy/sessionCompleteCopy';
 import { formatWeightKg } from '../copy/weight';
@@ -263,6 +267,55 @@ describe('Screen 5 work-set metrics exclude warm-ups across all lifts', () => {
     );
     expect(screen.getByTestId('today-volume-label')).toHaveTextContent(
       SESSION_COMPLETE_COPY.volumeTodayWithWarmups
+    );
+  });
+
+  it('renders a compact barbell-row summary for differing work weights and fixed-decimal volumes', async () => {
+    const completedSets: CompletedSetRecord[] = [
+      {
+        liftId: 'barbell-row',
+        role: 'work',
+        ordinal: 1,
+        reps: 5,
+        targetReps: 5,
+        targetWeightKg: 22.5,
+        achievedWeightKg: 22.5,
+      },
+      {
+        liftId: 'barbell-row',
+        role: 'work',
+        ordinal: 2,
+        reps: 5,
+        targetReps: 5,
+        targetWeightKg: 25,
+        achievedWeightKg: 25,
+      },
+      {
+        liftId: 'barbell-row',
+        role: 'work',
+        ordinal: 3,
+        reps: 5,
+        targetReps: 5,
+        targetWeightKg: 25,
+        achievedWeightKg: 25,
+      },
+    ];
+    seedBankedSession(completedSets);
+
+    const screen = await renderScreen();
+    const expectedSummary = `3${HERO_SUMMARY_COPY.timesSeparator}5${
+      HERO_SUMMARY_COPY.atSeparator
+    }${HERO_SUMMARY_COPY.topPrefix} ${formatWeightKg(25)} kg`;
+    const summary = screen.getByTestId('hero-lift-summary-barbell-row');
+    expect(summary).toHaveTextContent(expectedSummary);
+    expect(summary).not.toHaveTextContent(HERO_SUMMARY_COPY.setsWord);
+
+    const expectedVolume = 5 * 22.5 + 5 * 25 + 5 * 25;
+    expect(screen.getByTestId('hero-volume-delta')).toHaveTextContent(
+      formatVolumeDeltaKg(expectedVolume)
+    );
+    expect(screen.getByTestId('hero-lifetime-total')).toHaveTextContent(
+      formatWeightKgLabel(expectedVolume)
     );
   });
 });

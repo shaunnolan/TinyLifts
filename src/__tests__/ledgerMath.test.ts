@@ -1,6 +1,7 @@
 import {
   formatLocalizedNumber,
   formatNextUpLabel,
+  formatVolumeNumber,
   formatVolumeDeltaKg,
   formatWeightKgLabel,
   roundVolumeKg,
@@ -84,15 +85,23 @@ function heroRepsListSummary(
 }
 
 function heroTopWeightSummary(
-  sets: number,
-  totalReps: number,
+  repsLabel: string,
   topWeightKg: number
 ): string {
-  return `${sets} ${HERO_SUMMARY_COPY.setsWord}${
-    HERO_SUMMARY_COPY.setsSeparator
-  }${totalReps} ${HERO_SUMMARY_COPY.repPlural}${
-    HERO_SUMMARY_COPY.atSeparator
-  }${HERO_SUMMARY_COPY.topPrefix} ${heroWeight(topWeightKg)}`;
+  return `${repsLabel}${HERO_SUMMARY_COPY.atSeparator}${
+    HERO_SUMMARY_COPY.topPrefix
+  } ${heroWeight(topWeightKg)}`;
+}
+
+function heroTopWeightUniformSummary(
+  sets: number,
+  reps: number,
+  topWeightKg: number
+): string {
+  return heroTopWeightSummary(
+    `${sets}${HERO_SUMMARY_COPY.timesSeparator}${reps}`,
+    topWeightKg
+  );
 }
 
 function heroWarmupOnlySummary(sets: number, totalReps: number): string {
@@ -446,7 +455,7 @@ describe('Lifetime ledger math', () => {
     expect(missedRepSummary).not.toMatch(/\d\/\d/);
   });
 
-  it('falls back to sets · reps @ top weight when work sets differ in weight', () => {
+  it('formats work sets at differing weights with top weight', () => {
     const rows = buildHeroLiftRows(
       [
         set('warmup', 5, 1, 20),
@@ -457,8 +466,20 @@ describe('Lifetime ledger math', () => {
       20
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0].summary).toBe(heroTopWeightSummary(3, 14, 75));
+    expect(rows[0].summary).toBe(
+      heroTopWeightSummary([5, 5, 4].join(HERO_SUMMARY_COPY.repsSeparator), 75)
+    );
     expect(rows[0].summary).not.toContain('•');
+
+    const uniformReps = buildHeroLiftRows(
+      [
+        set('work', 5, 1, 30),
+        set('work', 5, 2, 32.5),
+        set('work', 5, 3, 32.5),
+      ],
+      20
+    )[0].summary;
+    expect(uniformReps).toBe(heroTopWeightUniformSummary(3, 5, 32.5));
   });
 
   it('formats warm-up-only lifts with singular and plural counts', () => {
@@ -566,28 +587,30 @@ describe('Localized number and compact bridge formatting', () => {
     expect(formatVolumeDeltaKg(100)).toBe('+100 kg');
     expect(formatVolumeDeltaKg(0)).toBe('+0 kg');
     expect(formatVolumeDeltaKg(1000.25)).toBe('+1,000.25 kg');
-    expect(formatVolumeDeltaKg(1000.5)).toBe('+1,000.5 kg');
+    expect(formatVolumeDeltaKg(1000.5)).toBe('+1,000.50 kg');
     expect(formatWeightKgLabel(1920)).toBe('1,920 kg');
-    expect(formatWeightKgLabel(72.5)).toBe('72.5 kg');
+    expect(formatWeightKgLabel(72.5)).toBe('72.50 kg');
     expect(formatWeightKgLabel(1000.25)).toBe('1,000.25 kg');
-    expect(formatWeightKgLabel(1000.5)).toBe('1,000.5 kg');
+    expect(formatWeightKgLabel(1000.5)).toBe('1,000.50 kg');
     expect(formatWeightKgLabel(0)).toBe('0 kg');
   });
 
-  it('formats fractional volume with up to two decimals and drift-safe rounding', () => {
-    expect(formatLocalizedNumber(1000.25)).toBe('1,000.25');
-    expect(formatLocalizedNumber(1000.5)).toBe('1,000.5');
-    expect(formatLocalizedNumber(14.5 * 5)).toBe('72.5');
-    expect(formatLocalizedNumber(0.1 + 0.2)).toBe('0.3');
-    expect(formatLocalizedNumber(1.005)).toBe('1.01');
-    expect(formatLocalizedNumber(1.2345)).toBe('1.23');
+  it('formats fractional volume with two decimals unless both are zero', () => {
+    expect(formatVolumeNumber(1920)).toBe('1,920');
+    expect(formatVolumeNumber(0)).toBe('0');
+    expect(formatVolumeNumber(1000.25)).toBe('1,000.25');
+    expect(formatVolumeNumber(1000.5)).toBe('1,000.50');
+    expect(formatVolumeNumber(14.5 * 5)).toBe('72.50');
+    expect(formatVolumeNumber(0.1 + 0.2)).toBe('0.30');
+    expect(formatVolumeNumber(1.005)).toBe('1.01');
+    expect(formatVolumeNumber(1.2345)).toBe('1.23');
     expect(roundVolumeKg(0.1 + 0.2)).toBe(0.3);
     expect(roundVolumeKg(1.005)).toBe(1.01);
     const repeatedHalfKgSets = Array.from({ length: 5 }, (_, index) =>
       set('work', 5, index + 1, 14.5)
     );
     expect(formatVolumeDeltaKg(computeBankedKg(repeatedHalfKgSets, 20))).toBe(
-      '+362.5 kg'
+      '+362.50 kg'
     );
   });
 
