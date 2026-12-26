@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { AdjustWeightTrigger } from '../src/components/AdjustWeightTrigger';
 import { BarbellSleeve } from '../src/components/BarbellSleeve';
 import { BatterySelector } from '../src/components/BatterySelector';
 import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
+import { PauseWorkoutSheet } from '../src/components/PauseWorkoutSheet';
 import { PlateChangeStrip } from '../src/components/PlateChangeStrip';
 import { PreworkBreatherScreen } from '../src/components/PreworkBreatherScreen';
 import { ReentryCard } from '../src/components/ReentryCard';
@@ -53,6 +54,7 @@ import {
   solvePlateLoading,
 } from '../src/solver/plateSolver';
 import {
+  resolveSessionBackDecision,
   selectSessionPlan,
   selectSetWeightKg,
   useSessionStore,
@@ -380,29 +382,111 @@ export default function EmptyBarSmokeScreen() {
   useWidgetIntegration();
   const {
     phase,
+    completedSets,
     programId,
     workoutId,
     battery,
     setBattery,
     startEmptyBar,
+    saveAndLeaveSession,
+    discardActiveSession,
     equipmentConfig,
     liftWeights,
   } = useSessionStore();
+  const [pauseSheetOpen, setPauseSheetOpen] = useState(false);
+  const pauseSheetOpenRef = useRef(pauseSheetOpen);
+  pauseSheetOpenRef.current = pauseSheetOpen;
+  const backDecision = resolveSessionBackDecision({ phase, completedSets });
+  const pauseSheetEligible = backDecision.kind === 'pause-sheet';
+
+  useEffect(() => {
+    if (phase === 'launch' || phase === 'banked') {
+      setPauseSheetOpen(false);
+    }
+  }, [phase]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        const state = useSessionStore.getState();
+        const decision = resolveSessionBackDecision(state);
+        if (decision.kind === 'exit-to-launch') {
+          // Screen 2 with 0 logged sets: straight back to Launch, no sheet.
+          setPauseSheetOpen(false);
+          state.discardActiveSession();
+          return true;
+        }
+        if (decision.kind === 'pause-sheet') {
+          if (pauseSheetOpenRef.current) {
+            // Back while the sheet is open behaves as Keep lifting.
+            setPauseSheetOpen(false);
+          } else {
+            setPauseSheetOpen(true);
+          }
+          return true;
+        }
+        if (decision.kind === 'finish-session-complete') {
+          // Screen 5 owns back handling so an open quick-note keyboard is
+          // dismissed before matching Done.
+          return false;
+        }
+        // Launch keeps default OS back behavior.
+        return false;
+      }
+    );
+    return () => subscription.remove();
+  }, []);
+
+  const pauseSheet = (
+    <PauseWorkoutSheet
+      visible={pauseSheetOpen && pauseSheetEligible}
+      onRequestClose={() => setPauseSheetOpen(false)}
+      onSaveAndLeave={() => {
+        setPauseSheetOpen(false);
+        saveAndLeaveSession();
+      }}
+      onDiscard={() => {
+        setPauseSheetOpen(false);
+        discardActiveSession();
+      }}
+    />
+  );
 
   if (phase === 'active') {
-    return <ActiveSetScreen />;
+    return (
+      <>
+        <ActiveSetScreen />
+        {pauseSheet}
+      </>
+    );
   }
 
   if (phase === 'breather') {
-    return <PreworkBreatherScreen />;
+    return (
+      <>
+        <PreworkBreatherScreen />
+        {pauseSheet}
+      </>
+    );
   }
 
   if (phase === 'rest') {
-    return <RestTimerScreen />;
+    return (
+      <>
+        <RestTimerScreen />
+        {pauseSheet}
+      </>
+    );
   }
 
   if (phase === 'stationShift') {
-    return <StationShiftScreen />;
+    return (
+      <>
+        <StationShiftScreen />
+        {pauseSheet}
+      </>
+    );
   }
 
   if (phase === 'banked') {
