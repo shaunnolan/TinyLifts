@@ -14,6 +14,7 @@ import {
   touchTargets,
 } from '../theme/tokens';
 import { AppText } from './ui';
+import { MaintenanceCue } from './MaintenanceCue';
 
 function BatteryCellIcon({
   filled,
@@ -125,14 +126,17 @@ export function BatterySelector({
       </View>
 
       {showDetail ? (
-        <AppText
-          testID="battery-detail-strip"
-          variant="body-sm"
-          color="secondary"
-          style={[styles.detailText, { color: colors.inkSecondary }]}
-        >
-          {activeMeta.detail}
-        </AppText>
+        <View style={styles.detailGroup}>
+          <AppText
+            testID="battery-detail-strip"
+            variant="body-sm"
+            color="secondary"
+            style={[styles.detailText, { color: colors.inkSecondary }]}
+          >
+            {activeMeta.detail}
+          </AppText>
+          <MaintenanceCue batteryMode={value} />
+        </View>
       ) : null}
     </View>
   );
@@ -198,5 +202,8 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontFamily: fontFamilies.medium,
     textAlign: 'left',
+  },
+  detailGroup: {
+    gap: 4,
   },
 });

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AdjustWeightTrigger } from '../src/components/AdjustWeightTrigger';
 import { BarbellSleeve } from '../src/components/BarbellSleeve';
+import { BatteryChoiceScreen } from '../src/components/BatteryChoiceScreen';
 import { BatterySelector } from '../src/components/BatterySelector';
 import { CueModeToggle } from '../src/components/CueModeToggle';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
@@ -408,6 +409,10 @@ export default function EmptyBarSmokeScreen() {
 
   if (phase === 'stationShift') {
     return <StationShiftScreen />;
+  }
+
+  if (phase === 'batteryChoice') {
+    return <BatteryChoiceScreen />;
   }
 
   if (phase === 'banked') {

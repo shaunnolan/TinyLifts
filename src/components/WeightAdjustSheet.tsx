@@ -409,6 +409,7 @@ function WeightAdjustMultiSheet(
         liftWeights: props.liftWeights,
         equipmentConfig: props.equipmentConfig,
         dropPct: props.dropPct,
+        programId: props.programId,
       }).suggestedWeightKg;
     }
     return initial;
