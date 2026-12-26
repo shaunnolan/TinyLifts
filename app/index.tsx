@@ -4,6 +4,7 @@ import { AdjustWeightTrigger } from '../src/components/AdjustWeightTrigger';
 import { BarbellSleeve } from '../src/components/BarbellSleeve';
 import { BatteryChoiceScreen } from '../src/components/BatteryChoiceScreen';
 import { BatterySelector } from '../src/components/BatterySelector';
+import { BrandWordmark } from '../src/components/BrandWordmark';
 import { EmptyBarSleeve } from '../src/components/EmptyBarSleeve';
 import { NeutralRepGrid } from '../src/components/NeutralRepGrid';
 import { PauseWorkoutSheet } from '../src/components/PauseWorkoutSheet';
@@ -550,7 +551,7 @@ export default function EmptyBarSmokeScreen() {
           />
           <SettingsEntryButton />
         </View>
-        <AppText variant="h1">{ACTIVE_SET_COPY.appName}</AppText>
+        <BrandWordmark />
         <AppText variant="body-md" color="secondary">
           {ACTIVE_SET_COPY.launchSubtitle}
         </AppText>

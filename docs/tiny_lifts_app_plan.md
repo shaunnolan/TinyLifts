@@ -219,7 +219,7 @@
 ### Screen 1: Launch & Energy Triage
 1. **Top Header:**
    - Program context: `StrongLifts 5x5 • Workout A`
-   - App branding: `Tiny Lifts`
+   - App branding: text-only two-tone `Tiny Lifts` wordmark matching the logo lettering minus the weight-bar icon—`Tiny` in medium `Primary Ink` and `Lifts` in bold logo emerald (`#059669` Light / `#34D399` Dark).
    - Subtitle: *"Welcome back. Zero pressure today."*
    - Settings entry: `48×48` gear button (`Open settings`) flush-right in the top row (the only top-right control; no inline audio/mute toggle sits beside it); opens Root Settings. Shown on Launch only—never on Active Set, Breather, Rest, Station shift, or Screen 5.
    - No homepage carryover card: do not render a `Last session banked` card, text line, banner, or placeholder between the greeting and Quick prep. Two conditional cards slot between the greeting and Quick prep in fixed order: the automatic Shame-Free Re-entry Card (§2.K), then the stale-session `Unfinished workout` card (§2.N and Screen 1 item 6). When either is hidden it renders nothing with zero gap, so the greeting flows directly into the other visible card or Quick prep. Persisted session history, last-session effort/note, and `bankedAt` timestamps remain stored for Screen 5 and re-entry tier evaluation.
