@@ -102,7 +102,7 @@ function ActiveSetScreen() {
   useEffect(() => {
     setShowRepGrid(false);
     setAdjustSheetOpen(false);
-  }, [currentSet?.key]);
+  }, [currentSet?.key, currentSet?.liftId]);
 
   const handleCompleteSet = (actualReps?: number) => {
     setShowRepGrid(false);
@@ -137,6 +137,7 @@ function ActiveSetScreen() {
     }
     const adjustedWeights: WorkingWeightsKg = {};
     adjustedWeights[currentSet.liftId] = weightKg;
+    setShowRepGrid(false);
     applyWeightAdjustments(adjustedWeights);
     setAdjustSheetOpen(false);
   };
@@ -232,6 +233,16 @@ function ActiveSetScreen() {
       nextPlatesPerSide={platePlan.targetPlatesPerSideKg}
     />
   );
+  const activeSetRoundedNote = platePlan.note ? (
+    <AppText
+      testID="active-set-rounded-note"
+      variant="caption"
+      color="secondary"
+      tabular
+    >
+      {platePlan.note}
+    </AppText>
+  ) : null;
 
   return (
     <>
@@ -244,32 +255,32 @@ function ActiveSetScreen() {
               label={formatDoneButtonLabel(currentSet.reps, isWarmupSet)}
               onPress={() => handleCompleteSet()}
             />
-            {!isWarmupSet ? (
-              showRepGrid ? (
-                <NeutralRepGrid
-                  targetReps={currentSet.reps}
-                  onSelect={handleCompleteSet}
-                />
-              ) : currentSet.reps > 1 ? (
-                <Pressable
-                  testID="hit-fewer-reps-button"
-                  accessibilityRole="button"
-                  cancelable={false}
-                  onPress={() => setShowRepGrid(true)}
-                  style={({ pressed }) => [
-                    styles.secondaryAction,
-                    {
-                      backgroundColor: colors.card,
-                      borderColor: colors.border,
-                      opacity: pressed ? 0.85 : 1,
-                    },
-                  ]}
-                >
-                  <AppText variant="body-md" color="secondary">
-                    {formatHitFewerRepsLabel(currentSet.reps)}
-                  </AppText>
-                </Pressable>
-              ) : null
+            {!isWarmupSet && currentSet.reps > 1 ? (
+              <Pressable
+                testID="hit-fewer-reps-button"
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showRepGrid }}
+                cancelable={false}
+                onPress={() => setShowRepGrid((open) => !open)}
+                style={({ pressed }) => [
+                  styles.secondaryAction,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                <AppText variant="body-md" color="secondary">
+                  {formatHitFewerRepsLabel(currentSet.reps)}
+                </AppText>
+              </Pressable>
+            ) : null}
+            {!isWarmupSet && showRepGrid ? (
+              <NeutralRepGrid
+                targetReps={currentSet.reps}
+                onSelect={handleCompleteSet}
+              />
             ) : null}
             <Pressable
               testID="bank-today-button"
@@ -342,24 +353,19 @@ function ActiveSetScreen() {
                 testID="active-barbell-sleeve"
                 plan={platePlan}
                 unchangedCount={activePlateChange.unchangedCount}
+                caption={activeSetRoundedNote}
+                showNote={false}
               >
                 {activePlateChangeStrip}
               </BarbellSleeve>
             ) : (
-              <EmptyBarSleeve weightKg={equipmentConfig.barWeightKg}>
+              <EmptyBarSleeve
+                weightKg={equipmentConfig.barWeightKg}
+                caption={activeSetRoundedNote}
+              >
                 {activePlateChangeStrip}
               </EmptyBarSleeve>
             )}
-            {platePlan.note ? (
-              <AppText
-                testID="active-set-rounded-note"
-                variant="caption"
-                color="secondary"
-                tabular
-              >
-                {platePlan.note}
-              </AppText>
-            ) : null}
           </View>
         </SurfaceCard>
       </ScreenContainer>
