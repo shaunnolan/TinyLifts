@@ -19,6 +19,7 @@ import {
   SINGLE_CUE_REARM_THRESHOLD_MS,
   SINGLE_CUE_THRESHOLD_MS,
 } from '../rest/restTimer';
+import { REST_SNACK_COPY_POLICY } from '../copy/restCopy';
 
 describe('Rest timer helpers', () => {
   it('derives remaining time from a saved restEndsAt timestamp', () => {
@@ -52,6 +53,18 @@ describe('Rest timer helpers', () => {
     expect(getRestSnack(0)).toBe(REST_SNACKS[0]);
     expect(getRestSnack(20_000)).toBe(REST_SNACKS[1]);
     expect(getRestSnack(40_000)).toBe(REST_SNACKS[2]);
+  });
+
+  it('uses the standardized three-snack pool and none of the retired variants', () => {
+    expect(REST_SNACKS).toEqual([
+      'Mobility snack: 3 deep bodyweight hip hinges',
+      'Bar check: Are collars locked?',
+      'Focus: Where are your eyes looking on rep 1?',
+    ]);
+    const poolText = REST_SNACKS.join(' ');
+    for (const retired of REST_SNACK_COPY_POLICY.retiredVariants) {
+      expect(poolText).not.toContain(retired);
+    }
   });
 
   it('shows Rest Snacks only before the 00:30 single-cue window', () => {

@@ -14,6 +14,7 @@ import {
   SINGLE_CUE_HEADLINE,
   SINGLE_CUE_SUBTEXT,
 } from '../copy/restCopy';
+import { PLATE_CHANGE_COPY } from '../copy/activeSetCopy';
 import { buildDeltaPreview } from '../rest/deltaPreview';
 import {
   canExtendRest,
@@ -416,11 +417,23 @@ export function RestTimerScreen() {
             </AppText>
             <AppText
               testID="delta-preview-instruction"
-              variant="body-md"
+              variant={
+                deltaPreview.change === 'keep' ? 'body-sm' : 'body-md'
+              }
               color="secondary"
               accessibilityLabel={deltaPreview.accessibilityLabel}
+              style={
+                deltaPreview.change === 'keep'
+                  ? [
+                      styles.noPlateChange,
+                      { color: colors.inkSecondary },
+                    ]
+                  : undefined
+              }
             >
-              {deltaPreview.instruction}
+              {deltaPreview.change === 'keep'
+                ? PLATE_CHANGE_COPY.noChange
+                : deltaPreview.instruction}
             </AppText>
             {deltaPreview.roundedNote ? (
               <AppText variant="caption" color="muted">
@@ -501,5 +514,10 @@ const styles = StyleSheet.create({
   missedNoticeCard: {
     borderRadius: radii.card,
     borderWidth: 1,
+  },
+  noPlateChange: {
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'left',
   },
 });
