@@ -248,6 +248,10 @@ export interface BarbellSleeveProps {
   reduceMotion?: boolean;
   /** Number of inner plates that stay unchanged (defaults to the plan prefix). */
   unchangedCount?: number;
+  /** Optional caption rendered directly beneath the sleeve SVG and above the children. */
+  caption?: React.ReactNode;
+  /** Render the solver rounding note below the children (defaults to true). */
+  showNote?: boolean;
   children?: React.ReactNode;
 }
 
@@ -256,6 +260,8 @@ export function BarbellSleeve({
   testID,
   reduceMotion: reduceMotionOverride,
   unchangedCount,
+  caption,
+  showNote = true,
   children,
 }: BarbellSleeveProps) {
   const { mode } = useTheme();
@@ -702,9 +708,11 @@ export function BarbellSleeve({
         </RightSleeveBase>
       </View>
 
+      {caption}
+
       {children}
 
-      {plan.note ? (
+      {showNote && plan.note ? (
         <AppText
           testID="sleeve-note"
           variant="caption"

@@ -204,7 +204,7 @@ export function formatDeltaInstruction(
 ): string {
   switch (params.change) {
     case 'keep':
-      return formatKeepCurrentWeightInstruction(params.setNumber);
+      return PLATE_CHANGE_COPY.noChange;
     case 'increase':
       return `${NEXT_CHANGE_PREFIX}${formatAddPerSide(params.addPerSideKg)}`;
     case 'decrease':

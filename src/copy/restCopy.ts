@@ -6,6 +6,14 @@ export const REST_SNACKS = [
   'Focus: Where are your eyes looking on rep 1?',
 ] as const;
 
+export const REST_SNACK_COPY_POLICY = {
+  retiredVariants: [
+    'Active rest: 3 deep hip hinges',
+    'Bar check: Are collars tight?',
+    'Focus check: Where will your gaze rest on rep 1?',
+  ],
+} as const;
+
 export const SINGLE_CUE_HEADLINE = 'Time to step up';
 export const SINGLE_CUE_BODY =
   "Get positioned and lift whenever you're ready — don't wait on the timer.";

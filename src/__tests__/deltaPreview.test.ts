@@ -2,8 +2,10 @@ import {
   formatDeltaInstruction,
   formatDeltaPreviewAccessibilityLabel,
   formatDeltaPreviewTitle,
+  formatKeepCurrentWeightInstruction,
   formatRoundedWeightNote,
 } from '../copy/format';
+import { PLATE_CHANGE_COPY } from '../copy/activeSetCopy';
 import { buildDeltaPreview } from '../rest/deltaPreview';
 
 const upcomingSet = {
@@ -27,6 +29,8 @@ describe('Delta Preview', () => {
     expect(preview.instruction).toBe(
       formatDeltaInstruction({ change: 'keep', setNumber: 2 })
     );
+    expect(preview.instruction).toBe(PLATE_CHANGE_COPY.noChange);
+    expect(preview.instruction).not.toBe(formatKeepCurrentWeightInstruction(2));
     expect(preview.roundedNote).toBeNull();
     expect(preview.accessibilityLabel).toBe(
       formatDeltaPreviewAccessibilityLabel(preview.instruction, null)

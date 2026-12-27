@@ -1,4 +1,6 @@
 import {
+  ACTIVE_REST_TIMER_CHANNEL_COPY,
+  allActiveRestCountdownCopy,
   NOTIFICATION_PREFERENCES_COPY,
   allNotificationUiCopy,
 } from '../copy/notificationsCopy';
@@ -159,6 +161,9 @@ export function allNotificationCopy(): string[] {
     ...settingsRows,
     REENGAGEMENT_NOTIFICATION_TITLE,
     ...REENGAGEMENT_NUDGE_COPY,
+    ACTIVE_REST_TIMER_CHANNEL_COPY.name,
+    ACTIVE_REST_TIMER_CHANNEL_COPY.description,
+    ...allActiveRestCountdownCopy(),
     ...allNotificationUiCopy(),
   ];
 }

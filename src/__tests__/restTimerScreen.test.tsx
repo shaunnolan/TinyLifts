@@ -26,6 +26,7 @@ import {
   SINGLE_CUE_HEADLINE,
   SINGLE_CUE_SUBTEXT,
 } from '../copy/restCopy';
+import { PLATE_CHANGE_COPY } from '../copy/activeSetCopy';
 import { resetSingleCueFeedbackForTests } from '../rest/restCueFeedback';
 import { generateWarmupRamp } from '../program/programEngine';
 import {
@@ -506,6 +507,38 @@ describe('Rest Timer screen', () => {
 
     screen.unmount();
   });
+
+  it.each(['light', 'dark'] as const)(
+    'renders the quiet No plate change line for unchanged straight work sets in %s theme',
+    async (theme) => {
+      jest.useFakeTimers();
+      jest.setSystemTime(baseTime);
+      resetStore({
+        phase: 'rest',
+        completedSets: afterWorkSet,
+        loadedPlatesPerSideKg: [25],
+        restEndsAt: baseTime + REST_DURATION_MS,
+        restCuePlayed: true,
+      });
+
+      const palette = theme === 'light' ? lightPalette : darkPalette;
+      const screen = await renderScreen(theme);
+      const instruction = screen.getByTestId('delta-preview-instruction');
+
+      expect(instruction).toHaveTextContent(PLATE_CHANGE_COPY.noChange);
+      expect(instruction).not.toHaveTextContent(/Keep current weight on bar/);
+      expect(flattenedStyle(instruction)).toMatchObject({
+        color: palette.inkSecondary,
+        fontSize: 13,
+        lineHeight: 18,
+      });
+      expect(screen.queryByTestId('plate-change-each-side')).toBeNull();
+      expect(screen.queryByTestId('plate-change-add')).toBeNull();
+      expect(screen.queryByTestId('plate-change-remove')).toBeNull();
+
+      screen.unmount();
+    }
+  );
 
   it.each(['light', 'dark'] as const)(
     'styles both rest controls with quiet secondary tokens in %s theme',

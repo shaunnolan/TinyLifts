@@ -11,10 +11,12 @@ import {
 
 export function EmptyBarSleeve({
   weightKg = 20,
+  caption,
   children,
   testID = 'empty-bar-sleeve',
 }: {
   weightKg?: number;
+  caption?: React.ReactNode;
   children?: React.ReactNode;
   testID?: string;
 }) {
@@ -43,6 +45,7 @@ export function EmptyBarSleeve({
           accessibilityLabel={formatEmptyBarSleeveAccessibilityLabel(weightKg)}
         />
       </View>
+      {caption}
       {children}
     </View>
   );
