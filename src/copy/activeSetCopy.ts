@@ -16,8 +16,14 @@ const FIRST_SET_CONTRACT_COPY =
   'Hit just this first set. If you choose to stop right after, you bank the workout. No guilt.';
 const START_FIRST_SET_COPY = 'Start first set';
 
+export const APP_BRAND_COPY = {
+  name: 'tiny lifts',
+  firstWord: 'tiny',
+  secondWord: 'lifts',
+} as const;
+
 export const ACTIVE_SET_COPY = {
-  appName: 'Tiny Lifts',
+  appName: APP_BRAND_COPY.name,
   launchSubtitle: 'Welcome back. Zero pressure today.',
   firstSetContract: FIRST_SET_CONTRACT_COPY,
   startFirstSet: START_FIRST_SET_COPY,

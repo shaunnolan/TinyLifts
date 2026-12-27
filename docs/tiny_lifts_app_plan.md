@@ -218,10 +218,9 @@
 
 ### Screen 1: Launch & Energy Triage
 1. **Top Header:**
-   - Program context: `StrongLifts 5x5 • Workout A`
-   - App branding: `Tiny Lifts`
-   - Subtitle: *"Welcome back. Zero pressure today."*
-   - Settings entry: `48×48` gear button (`Open settings`) flush-right in the top row (the only top-right control; no inline audio/mute toggle sits beside it); opens Root Settings. Shown on Launch only—never on Active Set, Breather, Rest, Station shift, or Screen 5.
+   - Top row: lowercase text-only two-tone `tiny lifts` wordmark matching the logo lettering minus the weight-bar icon—`tiny` in medium `Primary Ink` and `lifts` in bold logo emerald (`#059669` Light / `#34D399` Dark)—on the left, inline with the `48×48` Settings gear button (`Open settings`) flush right (`flexDirection: 'row'`, `justifyContent: 'space-between'`, `alignItems: 'center'`); the gear is the only top-right control (no inline audio/mute toggle sits beside it) and opens Root Settings. Shown on Launch only—never on Active Set, Breather, Rest, Station shift, or Screen 5.
+   - Greeting subtitle directly beneath the wordmark: *"Welcome back. Zero pressure today."* (small regular muted slate `Secondary Ink`).
+   - No program/workout status pill in the Launch header: remove the old floating `StrongLifts 5x5 • Workout A` pill entirely; the active workout label appears only in the first-set card header row below.
    - No homepage carryover card: do not render a `Last session banked` card, text line, banner, or placeholder between the greeting and Quick prep. Two conditional cards slot between the greeting and Quick prep in fixed order: the automatic Shame-Free Re-entry Card (§2.K), then the stale-session `Unfinished workout` card (§2.N and Screen 1 item 6). When either is hidden it renders nothing with zero gap, so the greeting flows directly into the other visible card or Quick prep. Persisted session history, last-session effort/note, and `bankedAt` timestamps remain stored for Screen 5 and re-entry tier evaluation.
 2. **The 2-Minute Runway (Optional Prep):**
    - Optional and collapsed by default directly beneath the greeting (or directly beneath the active re-entry card slot; never below a carryover card or placeholder); never placed above the app title and never gates the first lift.
@@ -238,7 +237,7 @@
    - Sets the starting session scope; do not re-prompt during active sets, rest, or station shifts.
    - Visual rendering of the battery state indicator is governed by the style guide.
   4. **Homepage First-Set Card (shared `getFirstSetPreview()`):**
-    - Header: `{exerciseName} — {firstSetLabel}` where the label comes from the actual first logged set: `Empty bar`, `First warm-up`, or `First work set`. StrongLifts day-one defaults are bar-relative: on a 20 kg bar Squat/Bench Press/Overhead Press start at `20 kg` (`Squat — Empty bar`, 0 warm-ups), Row at `30 kg` (first warm-up `20 kg`), and Deadlift at `40 kg` (first warm-up `20 kg`); on a `7 kg` bar Row/Deadlift start at `17`/`27 kg`. The examples below are explicit working-weight overrides/ramp checks:
+    - Header row: horizontal flex row (`justifyContent: 'space-between'`, `alignItems: 'center'`, clear gap on narrow viewports) with bold `{exerciseName} — {firstSetLabel}` on the left (wraps before touching the pill) and a subtle quiet `Workout {A|B}` pill on the right (soft light tint fill, small `12px` semibold muted-slate text, compact `4px 10px` padding, rounded pill; e.g. `Workout A`). `firstSetLabel` comes from the actual first logged set: `Empty bar`, `First warm-up`, or `First work set`. StrongLifts day-one defaults are bar-relative: on a 20 kg bar Squat/Bench Press/Overhead Press start at `20 kg` (`Squat — Empty bar`, 0 warm-ups), Row at `30 kg` (first warm-up `20 kg`), and Deadlift at `40 kg` (first warm-up `20 kg`); on a `7 kg` bar Row/Deadlift start at `17`/`27 kg`. The examples below are explicit working-weight overrides/ramp checks:
      - 70 kg Squat / 7 kg bar -> `Squat — First warm-up`, `5 reps × 27 kg` (loaded sleeve showing 10 kg per side).
      - 30 kg OHP / 20 kg bar -> `Overhead press — Empty bar`, `5 reps × 20 kg` (bare sleeve).
      - 20 kg Squat / 20 kg bar -> `Squat — Empty bar`, `5 reps × 20 kg` (bare sleeve; 0 warm-up sets after Start).
