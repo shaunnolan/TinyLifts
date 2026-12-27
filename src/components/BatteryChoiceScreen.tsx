@@ -41,12 +41,6 @@ export function BatteryChoiceScreen() {
       testID="battery-choice-screen"
       footer={
         <View testID="battery-choice-actions" style={styles.actions}>
-          <PrimaryButton
-            testID="battery-choice-finish-button"
-            label={copy.finishLabel}
-            accessibilityLabel={copy.finishAccessibilityLabel}
-            onPress={finishReducedSession}
-          />
           {canKeepGoing ? (
             <SecondaryButton
               testID="battery-choice-keep-going-button"
@@ -55,6 +49,12 @@ export function BatteryChoiceScreen() {
               onPress={keepGoing}
             />
           ) : null}
+          <PrimaryButton
+            testID="battery-choice-finish-button"
+            label={copy.finishLabel}
+            accessibilityLabel={copy.finishAccessibilityLabel}
+            onPress={finishReducedSession}
+          />
         </View>
       }
     >
@@ -89,7 +89,6 @@ export function BatteryChoiceScreen() {
 const styles = StyleSheet.create({
   actions: {
     gap: 8,
-    marginTop: 4,
   },
   topRow: {
     flexDirection: 'row',

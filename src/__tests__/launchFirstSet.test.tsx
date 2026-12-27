@@ -300,7 +300,7 @@ describe('Launch first-set card', () => {
     expect(queryByTestId('empty-bar-primer-cue')).toBeNull();
   });
 
-  it("ends beneath Start first set with the today's-workout link and no gentle reminder controls on Launch", async () => {
+  it("pins the today's-workout link above Start first set in the Launch footer with no gentle reminder controls", async () => {
     const screen = await renderLaunch();
 
     expect(screen.getByTestId('start-empty-bar-button')).toBeTruthy();
@@ -318,10 +318,16 @@ describe('Launch first-set card', () => {
     }
 
     const ids = collectTestIds(screen.toJSON());
-    expect(ids[ids.length - 1]).toBe('launch-today-overview-link');
-    expect(ids.indexOf('launch-today-overview-link')).toBeGreaterThan(
-      ids.indexOf('start-empty-bar-button')
-    );
+    const overviewLinkIndex = ids.indexOf('launch-today-overview-link');
+    const startButtonIndex = ids.indexOf('start-empty-bar-button');
+    expect(overviewLinkIndex).toBeGreaterThanOrEqual(0);
+    expect(startButtonIndex).toBeGreaterThan(overviewLinkIndex);
+    expect(ids[ids.length - 1]).toBe('start-empty-bar-button');
+    const scroll = screen.getByTestId('launch-screen-scroll');
+    expect(
+      within(scroll).queryByTestId('launch-today-overview-link')
+    ).toBeNull();
+    expect(within(scroll).queryByTestId('start-empty-bar-button')).toBeNull();
     await screen.unmount();
   });
 });
