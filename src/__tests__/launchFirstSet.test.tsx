@@ -300,7 +300,7 @@ describe('Launch first-set card', () => {
     expect(queryByTestId('empty-bar-primer-cue')).toBeNull();
   });
 
-  it("places the today's-workout link above Start first set at the end of Launch with no gentle reminder controls", async () => {
+  it("pins the today's-workout link above Start first set in the Launch footer with no gentle reminder controls", async () => {
     const screen = await renderLaunch();
 
     expect(screen.getByTestId('start-empty-bar-button')).toBeTruthy();
@@ -323,6 +323,11 @@ describe('Launch first-set card', () => {
     expect(overviewLinkIndex).toBeGreaterThanOrEqual(0);
     expect(startButtonIndex).toBeGreaterThan(overviewLinkIndex);
     expect(ids[ids.length - 1]).toBe('start-empty-bar-button');
+    const scroll = screen.getByTestId('launch-screen-scroll');
+    expect(
+      within(scroll).queryByTestId('launch-today-overview-link')
+    ).toBeNull();
+    expect(within(scroll).queryByTestId('start-empty-bar-button')).toBeNull();
     await screen.unmount();
   });
 });

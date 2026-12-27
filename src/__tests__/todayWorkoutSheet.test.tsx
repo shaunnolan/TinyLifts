@@ -253,6 +253,9 @@ describe("Today's workout sheet", () => {
     expect(overviewLinkIndex).toBeGreaterThanOrEqual(0);
     expect(startButtonIndex).toBeGreaterThan(overviewLinkIndex);
     expect(ids[ids.length - 1]).toBe('start-empty-bar-button');
+    const scroll = screen.getByTestId('launch-screen-scroll');
+    expect(within(scroll).queryByTestId('launch-today-overview-link')).toBeNull();
+    expect(within(scroll).queryByTestId('start-empty-bar-button')).toBeNull();
     expect(renderedText(screen)).not.toContain('View full overview');
     expect(renderedText(screen)).not.toContain(
       'Squat first • Bench next • Row last'

@@ -275,7 +275,7 @@ describe('Workflow footer CTA placement (#88)', () => {
     [390, false],
     [360, true],
   ] as const)(
-    'orders the Launch overview link above Start first set and keeps it in the scroll at %spx (Quick prep expanded: %s)',
+    'pins the Launch overview link above Start first set in the shared footer at %spx (Quick prep expanded: %s)',
     async (width, runwayExpanded) => {
       resetStore({ phase: 'launch', runwayExpanded });
       const screen = await renderApp('light', width);
@@ -304,15 +304,16 @@ describe('Workflow footer CTA placement (#88)', () => {
       expect(flattenedStyle(start).minHeight).toBe(
         touchTargets.primaryButton
       );
-      const actions = start.parent!;
-      expect(flattenedStyle(actions)).toMatchObject({
-        gap: 12,
-      });
-      expect(flattenedStyle(actions).gap).toBeGreaterThanOrEqual(8);
-      expect(flattenedStyle(actions).gap).toBeLessThanOrEqual(12);
-      expect(flattenedStyle(actions).flexDirection).not.toBe(
-        'column-reverse'
+      const { footer, stack } = expectPinnedFooterGeometry(
+        screen,
+        'start-empty-bar-button',
+        'launch-screen-scroll'
       );
+      expect(flattenedStyle(stack).gap).toBeGreaterThanOrEqual(8);
+      expect(flattenedStyle(stack).gap).toBeLessThanOrEqual(12);
+      expect(
+        within(footer).getByTestId('launch-today-overview-link')
+      ).toBeTruthy();
 
       const scroll = screen.getByTestId('launch-screen-scroll');
       const contentStyle = StyleSheet.flatten(
@@ -320,9 +321,9 @@ describe('Workflow footer CTA placement (#88)', () => {
       ) as Record<string, any>;
       expect(contentStyle.padding).toBe(spacing.outerMargin);
       expect(
-        within(scroll).getByTestId('launch-today-overview-link')
-      ).toBeTruthy();
-      expect(within(scroll).getByTestId('start-empty-bar-button')).toBeTruthy();
+        within(scroll).queryByTestId('launch-today-overview-link')
+      ).toBeNull();
+      expect(within(scroll).queryByTestId('start-empty-bar-button')).toBeNull();
       await screen.unmount();
     }
   );

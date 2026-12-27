@@ -574,7 +574,38 @@ export default function EmptyBarSmokeScreen() {
 
   return (
     <>
-      <ScreenContainer testID="launch-screen">
+      <ScreenContainer
+        testID="launch-screen"
+        footer={
+          <View style={styles.actions}>
+            <Pressable
+              ref={todayOverviewLinkRef}
+              testID="launch-today-overview-link"
+              accessibilityRole="button"
+              accessibilityLabel={TODAY_WORKOUT_COPY.linkAccessibilityLabel}
+              cancelable={false}
+              onPress={() => setTodayWorkoutOpen(true)}
+              style={({ pressed }) => [
+                styles.overviewLink,
+                { opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <AppText
+                variant="body-md"
+                color="secondary"
+                style={styles.overviewLinkLabel}
+              >
+                {TODAY_WORKOUT_COPY.linkLabel}
+              </AppText>
+            </Pressable>
+            <PrimaryButton
+              testID="start-empty-bar-button"
+              label={ACTIVE_SET_COPY.startFirstSet}
+              onPress={startEmptyBar}
+            />
+          </View>
+        }
+      >
         <View testID="launch-header-top-row" style={styles.topRow}>
           <View testID="launch-header-brand" style={styles.brandColumn}>
             <BrandWordmark />
@@ -628,34 +659,6 @@ export default function EmptyBarSmokeScreen() {
             </AppText>
           </View>
         </SurfaceCard>
-
-        <View style={styles.actions}>
-          <Pressable
-            ref={todayOverviewLinkRef}
-            testID="launch-today-overview-link"
-            accessibilityRole="button"
-            accessibilityLabel={TODAY_WORKOUT_COPY.linkAccessibilityLabel}
-            cancelable={false}
-            onPress={() => setTodayWorkoutOpen(true)}
-            style={({ pressed }) => [
-              styles.overviewLink,
-              { opacity: pressed ? 0.7 : 1 },
-            ]}
-          >
-            <AppText
-              variant="body-md"
-              color="secondary"
-              style={styles.overviewLinkLabel}
-            >
-              {TODAY_WORKOUT_COPY.linkLabel}
-            </AppText>
-          </Pressable>
-          <PrimaryButton
-            testID="start-empty-bar-button"
-            label={ACTIVE_SET_COPY.startFirstSet}
-            onPress={startEmptyBar}
-          />
-        </View>
       </ScreenContainer>
       <TodayWorkoutSheet
         visible={todayWorkoutOpen}
