@@ -134,11 +134,6 @@ export function StationShiftScreen() {
       testID="station-shift-screen"
       footer={
         <View style={styles.actions}>
-          <PrimaryButton
-            testID="continue-station-shift-button"
-            label={plan.ctaLabel}
-            onPress={continueStationShift}
-          />
           {undoableSet ? (
             <InlineUndoLink
               testID="station-shift-undo-button"
@@ -146,6 +141,11 @@ export function StationShiftScreen() {
               onPress={undoLastSet}
             />
           ) : null}
+          <PrimaryButton
+            testID="continue-station-shift-button"
+            label={plan.ctaLabel}
+            onPress={continueStationShift}
+          />
         </View>
       }
     >
@@ -294,8 +294,7 @@ export function StationShiftScreen() {
 
 const styles = StyleSheet.create({
   actions: {
-    gap: 8,
-    marginTop: 4,
+    gap: 12,
   },
   topRow: {
     flexDirection: 'row',

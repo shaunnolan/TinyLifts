@@ -221,7 +221,7 @@ describe("Today's workout sheet", () => {
     resetLaunch();
   });
 
-  it("renders the quiet See today's workout link below Start first set without stale artifacts", async () => {
+  it("renders the quiet See today's workout link above Start first set without stale artifacts", async () => {
     const screen = await renderLaunch();
     const link = screen.getByTestId('launch-today-overview-link');
     const palette = lightPalette;
@@ -248,10 +248,11 @@ describe("Today's workout sheet", () => {
     });
 
     const ids = collectTestIds(screen.toJSON());
-    expect(ids.indexOf('launch-today-overview-link')).toBeGreaterThan(
-      ids.indexOf('start-empty-bar-button')
-    );
-    expect(ids[ids.length - 1]).toBe('launch-today-overview-link');
+    const overviewLinkIndex = ids.indexOf('launch-today-overview-link');
+    const startButtonIndex = ids.indexOf('start-empty-bar-button');
+    expect(overviewLinkIndex).toBeGreaterThanOrEqual(0);
+    expect(startButtonIndex).toBeGreaterThan(overviewLinkIndex);
+    expect(ids[ids.length - 1]).toBe('start-empty-bar-button');
     expect(renderedText(screen)).not.toContain('View full overview');
     expect(renderedText(screen)).not.toContain(
       'Squat first • Bench next • Row last'

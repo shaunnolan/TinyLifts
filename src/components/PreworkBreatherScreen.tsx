@@ -220,6 +220,13 @@ export function PreworkBreatherScreen() {
       testID={isTransitionRest ? 'transition-rest-screen' : 'breather-screen'}
       footer={
         <View style={styles.footerActions}>
+          {!isTransitionRest && undoableSet ? (
+            <InlineUndoLink
+              testID="breather-undo-button"
+              label={formatUndoLinkForSet(undoableSet.set)}
+              onPress={undoLastSet}
+            />
+          ) : null}
           <PrimaryButton
             testID="breather-skip-button"
             label={
@@ -229,13 +236,6 @@ export function PreworkBreatherScreen() {
             }
             onPress={finishBreather}
           />
-          {!isTransitionRest && undoableSet ? (
-            <InlineUndoLink
-              testID="breather-undo-button"
-              label={formatUndoLinkForSet(undoableSet.set)}
-              onPress={undoLastSet}
-            />
-          ) : null}
         </View>
       }
     >
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   footerActions: {
-    gap: 4,
+    gap: 12,
   },
   cardBody: {
     alignItems: 'center',
