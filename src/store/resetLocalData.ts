@@ -1,4 +1,5 @@
 import { DEFAULT_EFFORT_LEVEL } from '../ledger/ledgerMath';
+import { clearActiveRestCountdownNotification } from '../notifications/activeRestCountdownNotification';
 import { cancelAllTinyLiftsNotifications } from '../notifications/notificationScheduler';
 import {
   cancelRestCueNotification,
@@ -112,6 +113,7 @@ export async function resetLocalData(): Promise<void> {
   await Promise.allSettled([
     cancelAllTinyLiftsNotifications(),
     cancelRestCueNotification(),
+    clearActiveRestCountdownNotification(),
     flushRestCueNotificationQueue(),
     flushActiveSessionPersistence(),
     flushSettingsPersistence(),
