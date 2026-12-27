@@ -16,7 +16,7 @@ import {
 import { AppText } from './ui';
 import { MaintenanceCue } from './MaintenanceCue';
 
-function BatteryCellIcon({
+export function BatteryCellIcon({
   filled,
   color,
   emptyColor,

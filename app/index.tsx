@@ -15,6 +15,7 @@ import { RestTimerScreen } from '../src/components/RestTimerScreen';
 import { RunwayChecklist } from '../src/components/RunwayChecklist';
 import { SessionCompleteScreen } from '../src/components/SessionCompleteScreen';
 import { StationShiftScreen } from '../src/components/StationShiftScreen';
+import { TodayWorkoutSheet } from '../src/components/TodayWorkoutSheet';
 import { UnfinishedWorkoutCard } from '../src/components/UnfinishedWorkoutCard';
 import { WeightAdjustSheet } from '../src/components/WeightAdjustSheet';
 import { WorkoutPill } from '../src/components/WorkoutPill';
@@ -29,6 +30,7 @@ import {
 import { useNotificationLifecycle } from '../src/hooks/useNotificationLifecycle';
 import { useWidgetIntegration } from '../src/hooks/useWidgetIntegration';
 import { ACTIVE_SET_COPY } from '../src/copy/activeSetCopy';
+import { TODAY_WORKOUT_COPY } from '../src/copy/todayWorkoutCopy';
 import {
   formatDoneButtonLabel,
   formatFirstSetCardTitle,
@@ -39,7 +41,7 @@ import {
   formatSetRoleLabel,
 } from '../src/copy/format';
 import { useTheme } from '../src/theme/ThemeProvider';
-import { radii } from '../src/theme/tokens';
+import { fontFamilies, radii } from '../src/theme/tokens';
 import {
   getWorkingWeightKg,
   type WorkingWeightsKg,
@@ -407,6 +409,9 @@ export default function EmptyBarSmokeScreen() {
     liftWeights,
   } = useSessionStore();
   const [pauseSheetOpen, setPauseSheetOpen] = useState(false);
+  const [todayWorkoutOpen, setTodayWorkoutOpen] = useState(false);
+  const todayOverviewLinkRef =
+    useRef<React.ComponentRef<typeof Pressable> | null>(null);
   const pauseSheetOpenRef = useRef(pauseSheetOpen);
   pauseSheetOpenRef.current = pauseSheetOpen;
   const backDecision = resolveSessionBackDecision({ phase, completedSets });
@@ -417,6 +422,24 @@ export default function EmptyBarSmokeScreen() {
       setPauseSheetOpen(false);
     }
   }, [phase]);
+
+  useEffect(() => {
+    if (phase !== 'launch') {
+      setTodayWorkoutOpen(false);
+    }
+  }, [phase]);
+
+  const handleCloseTodayWorkout = () => {
+    setTodayWorkoutOpen(false);
+    try {
+      const target = todayOverviewLinkRef.current as unknown as {
+        focus?: () => void;
+      } | null;
+      target?.focus?.();
+    } catch {
+      // Returning focus to the trigger is best-effort.
+    }
+  };
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
@@ -550,66 +573,95 @@ export default function EmptyBarSmokeScreen() {
       : null;
 
   return (
-    <ScreenContainer testID="launch-screen">
-      <View testID="launch-header-top-row" style={styles.topRow}>
-        <View testID="launch-header-brand" style={styles.brandColumn}>
-          <BrandWordmark />
-          <AppText
-            testID="launch-greeting"
-            variant="body-md"
-            color="secondary"
-          >
-            {ACTIVE_SET_COPY.launchSubtitle}
-          </AppText>
-        </View>
-        <SettingsEntryButton />
-      </View>
-
-      <ReentryCard />
-
-      <UnfinishedWorkoutCard />
-
-      <RunwayChecklist />
-
-      <BatterySelector value={battery} onChange={setBattery} />
-
-      <SurfaceCard testID="launch-first-set-card">
-        <View style={styles.cardStack}>
-          <View testID="launch-first-set-header" style={styles.firstSetHeader}>
+    <>
+      <ScreenContainer testID="launch-screen">
+        <View testID="launch-header-top-row" style={styles.topRow}>
+          <View testID="launch-header-brand" style={styles.brandColumn}>
+            <BrandWordmark />
             <AppText
-              testID="launch-first-set-title"
-              variant="h2"
-              style={styles.firstSetTitle}
+              testID="launch-greeting"
+              variant="body-md"
+              color="secondary"
             >
-              {formatFirstSetCardTitle(firstExercise.name, firstSet.label)}
+              {ACTIVE_SET_COPY.launchSubtitle}
             </AppText>
-            <WorkoutPill workoutId={workoutId} />
           </View>
-          <AppText variant="display-1" tabular>
-            {formatRepsWeight(firstSet.reps, firstSet.weightKg)}
-          </AppText>
-          {firstSetPlatePlan ? (
-            <BarbellSleeve
-              testID="launch-barbell-sleeve"
-              plan={firstSetPlatePlan}
-            />
-          ) : (
-            <EmptyBarSleeve weightKg={barWeightKg} />
-          )}
-          <AppText variant="body-md" color="secondary">
-            {ACTIVE_SET_COPY.firstSetContract}
-          </AppText>
+          <SettingsEntryButton />
         </View>
-      </SurfaceCard>
 
-      <View style={styles.actions}>
-        <PrimaryButton
-          testID="start-empty-bar-button"
-          label={ACTIVE_SET_COPY.startFirstSet}
-          onPress={startEmptyBar}
-        />
-      </View>
-    </ScreenContainer>
+        <ReentryCard />
+
+        <UnfinishedWorkoutCard />
+
+        <RunwayChecklist />
+
+        <BatterySelector value={battery} onChange={setBattery} />
+
+        <SurfaceCard testID="launch-first-set-card">
+          <View style={styles.cardStack}>
+            <View
+              testID="launch-first-set-header"
+              style={styles.firstSetHeader}
+            >
+              <AppText
+                testID="launch-first-set-title"
+                variant="h2"
+                style={styles.firstSetTitle}
+              >
+                {formatFirstSetCardTitle(firstExercise.name, firstSet.label)}
+              </AppText>
+              <WorkoutPill workoutId={workoutId} />
+            </View>
+            <AppText variant="display-1" tabular>
+              {formatRepsWeight(firstSet.reps, firstSet.weightKg)}
+            </AppText>
+            {firstSetPlatePlan ? (
+              <BarbellSleeve
+                testID="launch-barbell-sleeve"
+                plan={firstSetPlatePlan}
+              />
+            ) : (
+              <EmptyBarSleeve weightKg={barWeightKg} />
+            )}
+            <AppText variant="body-md" color="secondary">
+              {ACTIVE_SET_COPY.firstSetContract}
+            </AppText>
+          </View>
+        </SurfaceCard>
+
+        <View style={styles.actions}>
+          <PrimaryButton
+            testID="start-empty-bar-button"
+            label={ACTIVE_SET_COPY.startFirstSet}
+            onPress={startEmptyBar}
+          />
+          <Pressable
+            ref={todayOverviewLinkRef}
+            testID="launch-today-overview-link"
+            accessibilityRole="button"
+            accessibilityLabel={TODAY_WORKOUT_COPY.linkAccessibilityLabel}
+            cancelable={false}
+            onPress={() => setTodayWorkoutOpen(true)}
+            style={({ pressed }) => [
+              styles.overviewLink,
+              { opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <AppText
+              variant="body-md"
+              color="secondary"
+              style={styles.overviewLinkLabel}
+            >
+              {TODAY_WORKOUT_COPY.linkLabel}
+            </AppText>
+          </Pressable>
+        </View>
+      </ScreenContainer>
+      <TodayWorkoutSheet
+        visible={todayWorkoutOpen}
+        onRequestClose={handleCloseTodayWorkout}
+      />
+    </>
   );
 }
 
@@ -660,6 +712,16 @@ const styles = StyleSheet.create({
   actions: {
     gap: 8,
     marginTop: 4,
+  },
+  overviewLink: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  overviewLinkLabel: {
+    fontFamily: fontFamilies.medium,
+    textAlign: 'center',
   },
   secondaryAction: {
     width: '100%',
